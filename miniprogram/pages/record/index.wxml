@@ -1,4 +1,9 @@
-<view class="page home" wx:if="{{!loading}}">
+<view class="page" wx:if="{{error}}">
+  <view class="heading">暂时无法读取记录</view>
+  <view class="muted">{{error}}</view>
+</view>
+<view class="page muted" wx:elif="{{loading}}">正在读取今天的记录…</view>
+<view class="page home" wx:else>
   <button class="profile-switch" bindtap="openProfiles">{{profile.nickname}}⌄</button>
   <view class="status">{{status}}</view>
   <view class="voice" aria-label="语音记录即将开放">
@@ -7,7 +12,4 @@
     <text class="voice-hint">以后可以直接说出户外时间</text>
   </view>
   <button class="manual secondary" bindtap="openManual">手动记录</button>
-  <view class="error" wx:if="{{error}}">{{error}}</view>
 </view>
-<view class="page muted" wx:else>正在读取今天的记录…</view>
-

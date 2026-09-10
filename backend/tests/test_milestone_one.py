@@ -39,4 +39,13 @@ def test_time_pair_validation(client, auth):
     profile = make_profile(client, headers)
     payload = {"profile_id": profile["id"], "date": date.today().isoformat(), "duration_minutes": 30, "start_time": "10:00:00"}
     assert client.post("/outdoor-logs", headers=headers, json=payload).status_code == 422
-
+    mismatch = {
+        **payload,
+        "start_time": "10:00:00",
+        "end_time": "11:00:00",
+        "duration_minutes": 30,
+    }
+    assert client.post("/outdoor-logs", headers=headers, json=mismatch).status_code == 422
+    assert client.patch(
+        f"/profiles/{profile['id']}", headers=headers, json={"nickname": None}
+    ).status_code == 422

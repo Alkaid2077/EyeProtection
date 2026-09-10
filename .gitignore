@@ -9,3 +9,4 @@ __pycache__/
 miniprogram/miniprogram_npm/
 node_modules/
 .pnpm-store/
+project.private.config.json
