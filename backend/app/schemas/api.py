@@ -23,6 +23,13 @@ class ProfileUpdate(BaseModel):
     birth_year: int | None = Field(default=None, ge=1900, le=2100)
     daily_outdoor_goal_minutes: int | None = Field(default=None, ge=1, le=1440)
 
+    @model_validator(mode="before")
+    @classmethod
+    def reject_explicit_null(cls, data):
+        if isinstance(data, dict) and any(value is None for value in data.values()):
+            raise ValueError("更新字段不能为 null")
+        return data
+
 
 class ProfileRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -47,6 +54,11 @@ class OutdoorLogCreate(BaseModel):
             raise ValueError("开始时间和结束时间需同时填写或同时留空")
         if self.start_time and self.end_time and self.end_time <= self.start_time:
             raise ValueError("结束时间必须晚于开始时间")
+        if self.start_time and self.end_time:
+            start_minutes = self.start_time.hour * 60 + self.start_time.minute
+            end_minutes = self.end_time.hour * 60 + self.end_time.minute
+            if end_minutes - start_minutes != self.duration_minutes:
+                raise ValueError("时长必须与开始和结束时间一致")
         return self
 
 
@@ -70,4 +82,3 @@ class DailyMetrics(BaseModel):
     daily_goal_minutes: int
     remaining_minutes: int
     goal_met: bool
-

@@ -1,6 +1,7 @@
 import type { DailyMetrics, Profile } from '../types/models'
 
 const API_BASE = 'http://127.0.0.1:8000'
+let authInFlight: Promise<void> | null = null
 
 function request<T>(options: any): Promise<T> {
   return new Promise((resolve, reject) => wx.request({
@@ -12,10 +13,14 @@ function request<T>(options: any): Promise<T> {
   }))
 }
 
-export async function ensureAuth(): Promise<void> {
-  if (wx.getStorageSync('accessToken')) return
-  const result = await request<{ access_token: string }>({ url: '/auth/dev', method: 'POST', data: { dev_subject: 'miniprogram-local-parent' }, header: { Authorization: '' } })
-  wx.setStorageSync('accessToken', result.access_token)
+export function ensureAuth(): Promise<void> {
+  if (wx.getStorageSync('accessToken')) return Promise.resolve()
+  if (!authInFlight) {
+    authInFlight = request<{ access_token: string }>({ url: '/auth/dev', method: 'POST', data: { dev_subject: 'miniprogram-local-parent' }, header: { Authorization: '' } })
+      .then((result) => { wx.setStorageSync('accessToken', result.access_token) })
+      .finally(() => { authInFlight = null })
+  }
+  return authInFlight
 }
 
 async function ready(): Promise<void> { await ensureAuth() }
@@ -23,4 +28,3 @@ export async function getProfiles(): Promise<Profile[]> { await ready(); return 
 export async function createProfile(data: Omit<Profile, 'id'>): Promise<Profile> { await ready(); return request({ url: '/profiles', method: 'POST', data }) }
 export async function getDailyMetrics(profileId: number, date: string): Promise<DailyMetrics> { await ready(); return request({ url: `/metrics/daily?profile_id=${profileId}&date=${date}` }) }
 export async function createOutdoorLog(data: any): Promise<void> { await ready(); await request({ url: '/outdoor-logs', method: 'POST', data }) }
-

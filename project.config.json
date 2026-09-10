@@ -1,7 +1,13 @@
 {
   "description": "户眼侠 Milestone 1",
   "miniprogramRoot": "miniprogram/",
-  "setting": { "es6": true, "minified": true, "urlCheck": false },
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "minified": true,
+    "urlCheck": false,
+    "useCompilerPlugins": ["typescript"]
+  },
   "compileType": "miniprogram",
   "appid": "wx1c1267ca4dc9950e",
   "projectname": "huyanxia"
