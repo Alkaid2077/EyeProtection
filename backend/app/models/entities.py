@@ -1,0 +1,45 @@
+from datetime import date, datetime, time
+
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Time, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+
+
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dev_subject: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
+    wechat_openid: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
+    nickname: Mapped[str] = mapped_column(String(50), default="开发家长")
+    profiles: Mapped[list["Profile"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+
+
+class Profile(TimestampMixin, Base):
+    __tablename__ = "profiles"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    profile_type: Mapped[str] = mapped_column(String(20), default="child")
+    nickname: Mapped[str] = mapped_column(String(30))
+    birth_year: Mapped[int] = mapped_column(Integer)
+    daily_outdoor_goal_minutes: Mapped[int] = mapped_column(Integer, default=120)
+    user: Mapped[User] = relationship(back_populates="profiles")
+    outdoor_logs: Mapped[list["OutdoorLog"]] = relationship(cascade="all, delete-orphan")
+
+
+class OutdoorLog(TimestampMixin, Base):
+    __tablename__ = "outdoor_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    start_time: Mapped[time | None] = mapped_column(Time, nullable=True)
+    end_time: Mapped[time | None] = mapped_column(Time, nullable=True)
+    duration_minutes: Mapped[int] = mapped_column(Integer)
+    location_text: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    source: Mapped[str] = mapped_column(String(20), default="manual")
+

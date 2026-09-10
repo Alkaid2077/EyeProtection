@@ -1,0 +1,12 @@
+.home { text-align: center; }
+.profile-switch { display: inline-block; margin: 0; padding: 0 16rpx; background: transparent; font-size: 34rpx; font-weight: 600; line-height: 1.8; }
+.profile-switch::after { border: none; }
+.status { margin-top: 48rpx; font-size: 44rpx; font-weight: 600; }
+.voice { margin: 112rpx auto 96rpx; display: flex; align-items: center; flex-direction: column; }
+.sun-mark { width: 240rpx; height: 240rpx; border-radius: 50%; background: #f4b942; display: flex; align-items: center; justify-content: center; }
+.mic { width: 44rpx; height: 76rpx; border: 8rpx solid #fffdf8; border-radius: 30rpx; position: relative; }
+.mic::after { content: ''; position: absolute; width: 76rpx; height: 50rpx; left: -24rpx; bottom: -28rpx; border: 8rpx solid #fffdf8; border-top: 0; border-radius: 0 0 48rpx 48rpx; }
+.voice-title { margin-top: 36rpx; font-size: 32rpx; font-weight: 600; }
+.voice-hint { margin-top: 12rpx; color: #77776f; font-size: 26rpx; }
+.manual { width: 260rpx; font-size: 28rpx; }
+

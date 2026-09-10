@@ -1,0 +1,8 @@
+<view class="page">
+  <view class="heading">儿童档案</view><view class="muted">选择首页正在记录的孩子</view>
+  <button wx:for="{{profiles}}" wx:key="id" class="profile-row {{selectedId === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="select">
+    <text>{{item.nickname}}</text><text>{{item.birth_year}} 年 · 目标 {{item.daily_outdoor_goal_minutes}} 分钟</text>
+  </button>
+  <button class="primary add" bindtap="create">创建儿童档案</button><view class="error" wx:if="{{error}}">{{error}}</view>
+</view>
+

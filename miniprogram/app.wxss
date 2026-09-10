@@ -1,0 +1,11 @@
+page { background: #fffdf8; color: #252522; font-family: "PingFang SC", system-ui, sans-serif; font-size: 30rpx; }
+.page { min-height: 100vh; box-sizing: border-box; padding: 48rpx 40rpx 64rpx; }
+.heading { font-size: 42rpx; font-weight: 600; margin-bottom: 16rpx; }
+.muted { color: #6f6f68; }
+.primary { background: #f4b942; color: #252522; border-radius: 999rpx; font-weight: 600; }
+.secondary { background: transparent; color: #6b501d; border: 2rpx solid #e8d7ae; border-radius: 999rpx; }
+.field { margin: 32rpx 0; }
+.label { display: block; font-size: 28rpx; margin-bottom: 12rpx; }
+.input { background: #faf9f5; border: 2rpx solid #ece9e0; border-radius: 16rpx; padding: 24rpx; }
+.error { color: #9d3f35; font-size: 26rpx; margin: 20rpx 0; }
+
