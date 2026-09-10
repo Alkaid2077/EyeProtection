@@ -17,7 +17,7 @@ function toTime(minutes: number): string | null {
 }
 
 Page({
-  data: { date: localDate(), isToday: true, startTime: currentTime(), endTime: currentTime(), duration: '', location: '', useTimes: true, saving: false, error: '' },
+  data: { date: localDate(), isToday: true, startTime: currentTime(), endTime: currentTime(), duration: '0', location: '', useTimes: true, saving: false, error: '' },
   field(e: any) { this.setData({ [e.currentTarget.dataset.field]: e.detail.value }) },
   dateChange(e: any) {
     const date = e.detail.value
@@ -51,7 +51,7 @@ Page({
     this.setData(update)
   },
   omitTimes() { this.setData({ useTimes: false, startTime: '', endTime: '', error: '' }) },
-  restoreTimes() { const now = currentTime(); this.setData({ useTimes: true, startTime: now, endTime: now, duration: '', error: '' }) },
+  restoreTimes() { const now = currentTime(); this.setData({ useTimes: true, startTime: now, endTime: now, duration: '0', error: '' }) },
   async save() {
     const duration = Number(this.data.duration)
     if (!Number.isInteger(duration) || duration <= 0 || duration > 1440) { this.setData({ error: '时长需为 1–1440 分钟的整数' }); return }
