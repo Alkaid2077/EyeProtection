@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, Db
@@ -54,6 +54,16 @@ def update_profile(profile_id: int, payload: ProfileUpdate, user: CurrentUser, d
     return profile
 
 
+@router.delete("/profiles/{profile_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_profile(profile_id: int, user: CurrentUser, db: Db) -> Response:
+    profile = owned_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    db.delete(profile)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/outdoor-logs", response_model=OutdoorLogRead, status_code=201)
 def create_outdoor_log(payload: OutdoorLogCreate, user: CurrentUser, db: Db):
     if owned_profile(db, payload.profile_id, user.id) is None:
@@ -91,4 +101,3 @@ def daily_metrics(
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
     return calculate_daily_metrics(db, profile, target_date)
-

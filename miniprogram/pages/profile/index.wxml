@@ -1,8 +1,14 @@
 <view class="page">
   <view class="heading">儿童档案</view><view class="muted">选择首页正在记录的孩子</view>
-  <button wx:for="{{profiles}}" wx:key="id" class="profile-row {{selectedId === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="select">
-    <text>{{item.nickname}}</text><text>{{item.birth_year}} 年 · 目标 {{item.daily_outdoor_goal_minutes}} 分钟</text>
-  </button>
+  <view wx:for="{{profiles}}" wx:key="id" class="profile-row {{selectedId === item.id ? 'selected' : ''}}">
+    <view class="profile-main" data-id="{{item.id}}" bindtap="select">
+      <view class="profile-name">{{item.nickname}}<text class="current" wx:if="{{selectedId === item.id}}">当前</text></view>
+      <view class="profile-meta">{{item.birth_year}} 年 · 目标 {{item.daily_outdoor_goal_minutes}} 分钟</view>
+    </view>
+    <view class="profile-actions">
+      <button class="text-action" data-id="{{item.id}}" catchtap="edit">编辑</button>
+      <button class="text-action danger" data-id="{{item.id}}" catchtap="remove">删除</button>
+    </view>
+  </view>
   <button class="primary add" bindtap="create">创建儿童档案</button><view class="error" wx:if="{{error}}">{{error}}</view>
 </view>
-

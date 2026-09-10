@@ -15,6 +15,14 @@ def test_create_profile_and_isolation(client, auth):
     assert [item["nickname"] for item in client.get("/profiles", headers=first).json()] == ["大宝"]
     assert client.get("/profiles", headers=second).json() == []
     assert client.patch(f"/profiles/{profile['id']}", headers=second, json={"nickname": "越权"}).status_code == 404
+    updated = client.patch(
+        f"/profiles/{profile['id']}", headers=first, json={"nickname": "小星星"}
+    )
+    assert updated.status_code == 200
+    assert updated.json()["nickname"] == "小星星"
+    assert client.delete(f"/profiles/{profile['id']}", headers=second).status_code == 404
+    assert client.delete(f"/profiles/{profile['id']}", headers=first).status_code == 204
+    assert client.get("/profiles", headers=first).json() == []
 
 
 def test_outdoor_logs_metrics_dates_validation_and_permissions(client, auth):
