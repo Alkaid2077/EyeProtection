@@ -1,7 +1,6 @@
-<view class="page"><view class="heading">孩子怎么称呼？</view><view class="muted">建议使用“大宝”“小星星”等昵称，请勿填写儿童真实姓名。</view>
+<view class="page"><view class="heading">{{editing ? '编辑儿童档案' : '孩子怎么称呼？'}}</view><view class="muted">建议使用“大宝”“小星星”等昵称，请勿填写儿童真实姓名。</view>
   <view class="field"><text class="label">昵称</text><input class="input" maxlength="30" value="{{nickname}}" data-field="nickname" bindinput="field" placeholder="例如：大宝" /></view>
   <view class="field"><text class="label">出生年份</text><input class="input" type="number" value="{{birthYear}}" data-field="birthYear" bindinput="field" /></view>
   <view class="field"><text class="label">每日户外目标（分钟）</text><input class="input" type="number" value="{{goal}}" data-field="goal" bindinput="field" /></view>
-  <view class="error" wx:if="{{error}}">{{error}}</view><button class="primary" loading="{{saving}}" bindtap="save">保存档案</button>
+  <view class="error" wx:if="{{error}}">{{error}}</view><button class="primary" loading="{{saving}}" bindtap="save">{{editing ? '保存修改' : '保存档案'}}</button>
 </view>
-

@@ -26,5 +26,7 @@ export function ensureAuth(): Promise<void> {
 async function ready(): Promise<void> { await ensureAuth() }
 export async function getProfiles(): Promise<Profile[]> { await ready(); return request({ url: '/profiles' }) }
 export async function createProfile(data: Omit<Profile, 'id'>): Promise<Profile> { await ready(); return request({ url: '/profiles', method: 'POST', data }) }
+export async function updateProfile(profileId: number, data: Omit<Profile, 'id'>): Promise<Profile> { await ready(); return request({ url: `/profiles/${profileId}`, method: 'PATCH', data }) }
+export async function deleteProfile(profileId: number): Promise<void> { await ready(); await request({ url: `/profiles/${profileId}`, method: 'DELETE' }) }
 export async function getDailyMetrics(profileId: number, date: string): Promise<DailyMetrics> { await ready(); return request({ url: `/metrics/daily?profile_id=${profileId}&date=${date}` }) }
 export async function createOutdoorLog(data: any): Promise<void> { await ready(); await request({ url: '/outdoor-logs', method: 'POST', data }) }

@@ -4,7 +4,13 @@
 </view>
 <view class="page muted" wx:elif="{{loading}}">正在读取今天的记录…</view>
 <view class="page home" wx:else>
-  <button class="profile-switch" bindtap="openProfiles">{{profile.nickname}}⌄</button>
+  <button class="profile-switch" bindtap="openProfiles">
+    <view class="profile-switch-content">
+      <text>{{profile.nickname}}</text>
+      <text class="switch-label">切换档案</text>
+      <view class="chevron"></view>
+    </view>
+  </button>
   <view class="status">{{status}}</view>
   <view class="voice" aria-label="语音记录即将开放">
     <view class="sun-mark"><view class="mic"></view></view>
