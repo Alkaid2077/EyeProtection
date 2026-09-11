@@ -5,7 +5,8 @@
     "pages/reports/index",
     "pages/profile/index",
     "pages/profile/create",
-    "pages/manual-log/index"
+    "pages/manual-log/index",
+    "pages/timer/index"
   ],
   "window": {
     "navigationBarTitleText": "户眼侠",
@@ -28,4 +29,3 @@
   "style": "v2",
   "sitemapLocation": "sitemap.json"
 }
-

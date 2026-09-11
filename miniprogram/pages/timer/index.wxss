@@ -1,0 +1,12 @@
+.timer-page { text-align: center; }
+.first-action { margin-top: 152rpx; }
+.action { width: 360rpx; margin: 64rpx auto 0; font-size: 32rpx; }
+.running-label { margin-top: 96rpx; color: #52745c; font-size: 32rpx; }
+.elapsed { margin-top: 24rpx; font-size: 76rpx; font-variant-numeric: tabular-nums; letter-spacing: 3rpx; }
+.confirm-title { margin: 48rpx 0; font-size: 36rpx; font-weight: 600; }
+.timer-page .field { text-align: left; }
+.cancel { width: 360rpx; margin: 24rpx auto 0; font-size: 28rpx; }
+.time-toggle { margin: -16rpx 0 24rpx; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; text-align: left; line-height: 1.6; }
+.time-toggle::after { border: none; }
+.warning { margin: 24rpx 0; padding: 20rpx; color: #6b501d; background: #fff5d9; border-radius: 12rpx; text-align: left; font-size: 26rpx; line-height: 1.6; }
+.timer-page .input { display: block; width: 100%; box-sizing: border-box; }

@@ -7,8 +7,12 @@
 .status { margin-top: 48rpx; font-size: 44rpx; font-weight: 600; }
 .voice { margin: 112rpx auto 96rpx; display: flex; align-items: center; flex-direction: column; }
 .sun-mark { width: 240rpx; height: 240rpx; border-radius: 50%; background: #f4b942; display: flex; align-items: center; justify-content: center; }
-.mic { width: 44rpx; height: 76rpx; border: 8rpx solid #fffdf8; border-radius: 30rpx; position: relative; }
-.mic::after { content: ''; position: absolute; width: 76rpx; height: 50rpx; left: -24rpx; bottom: -28rpx; border: 8rpx solid #fffdf8; border-top: 0; border-radius: 0 0 48rpx 48rpx; }
+.voice-symbol { color: #fffdf8; font-size: 34rpx; font-weight: 600; letter-spacing: 2rpx; }
 .voice-title { margin-top: 36rpx; font-size: 32rpx; font-weight: 600; }
 .voice-hint { margin-top: 12rpx; color: #77776f; font-size: 26rpx; }
 .manual { width: 260rpx; font-size: 28rpx; }
+.timer-start { width: 300rpx; margin-top: 20rpx; font-size: 28rpx; }
+.timer-entry { margin: 24rpx auto 0; padding: 18rpx 24rpx; max-width: 480rpx; background: #faf9f5; border: 2rpx solid #ece9e0; border-radius: 16rpx; display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.timer-entry-label { color: #6f6f68; font-size: 26rpx; }
+.timer-link { margin: 0; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
+.timer-link::after { border: none; }

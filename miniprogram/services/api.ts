@@ -1,4 +1,4 @@
-import type { DailyMetrics, Profile } from '../types/models'
+import type { DailyMetrics, OutdoorLog, Profile } from '../types/models'
 
 const API_BASE = 'http://127.0.0.1:8000'
 let authInFlight: Promise<void> | null = null
@@ -29,4 +29,4 @@ export async function createProfile(data: Omit<Profile, 'id'>): Promise<Profile>
 export async function updateProfile(profileId: number, data: Omit<Profile, 'id'>): Promise<Profile> { await ready(); return request({ url: `/profiles/${profileId}`, method: 'PATCH', data }) }
 export async function deleteProfile(profileId: number): Promise<void> { await ready(); await request({ url: `/profiles/${profileId}`, method: 'DELETE' }) }
 export async function getDailyMetrics(profileId: number, date: string): Promise<DailyMetrics> { await ready(); return request({ url: `/metrics/daily?profile_id=${profileId}&date=${date}` }) }
-export async function createOutdoorLog(data: any): Promise<void> { await ready(); await request({ url: '/outdoor-logs', method: 'POST', data }) }
+export async function createOutdoorLog(data: { profile_id: number; date: string; start_time: string | null; end_time: string | null; duration_minutes: number; location_text: string | null; source?: 'manual' | 'timer' }): Promise<OutdoorLog> { await ready(); return request({ url: '/outdoor-logs', method: 'POST', data }) }

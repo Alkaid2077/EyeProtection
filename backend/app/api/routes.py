@@ -68,7 +68,7 @@ def delete_profile(profile_id: int, user: CurrentUser, db: Db) -> Response:
 def create_outdoor_log(payload: OutdoorLogCreate, user: CurrentUser, db: Db):
     if owned_profile(db, payload.profile_id, user.id) is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
-    log = OutdoorLog(**payload.model_dump(), source="manual")
+    log = OutdoorLog(**payload.model_dump())
     db.add(log)
     db.commit()
     db.refresh(log)

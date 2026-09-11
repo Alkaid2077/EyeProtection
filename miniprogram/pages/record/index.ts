@@ -1,11 +1,12 @@
 import { getDailyMetrics, getProfiles } from '../../services/api'
 import { localDate } from '../../utils/date'
+import { readTimerState } from '../../utils/timer'
 
 Page({
-  data: { loading: true, profile: null as any, metrics: null as any, status: '', error: '' },
+  data: { loading: true, profile: null as any, metrics: null as any, status: '', error: '', timerState: null as any },
   onShow() { void this.load() },
   async load() {
-    this.setData({ loading: true, error: '' })
+    this.setData({ loading: true, error: '', timerState: readTimerState() })
     try {
       const profiles = await getProfiles()
       if (!profiles.length) { wx.redirectTo({ url: '/pages/profile/create?first=1' }); return }
@@ -20,4 +21,5 @@ Page({
   },
   openProfiles() { wx.switchTab({ url: '/pages/profile/index' }) },
   openManual() { wx.navigateTo({ url: '/pages/manual-log/index' }) },
+  openTimer() { wx.navigateTo({ url: '/pages/timer/index' }) },
 })

@@ -1,4 +1,5 @@
 from datetime import date, datetime, time
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -47,6 +48,7 @@ class OutdoorLogCreate(BaseModel):
     end_time: time | None = None
     duration_minutes: int = Field(gt=0, le=1440)
     location_text: str | None = Field(default=None, max_length=100)
+    source: Literal["manual", "timer"] = "manual"
 
     @model_validator(mode="after")
     def validate_times(self):

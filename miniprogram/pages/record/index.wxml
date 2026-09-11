@@ -13,9 +13,14 @@
   </button>
   <view class="status">{{status}}</view>
   <view class="voice" aria-label="语音记录即将开放">
-    <view class="sun-mark"><view class="mic"></view></view>
+    <view class="sun-mark"><text class="voice-symbol">语音</text></view>
     <text class="voice-title">语音记录即将开放</text>
     <text class="voice-hint">以后可以直接说出户外时间</text>
   </view>
   <button class="manual secondary" bindtap="openManual">手动记录</button>
+  <view class="timer-entry" wx:if="{{timerState}}">
+    <text class="timer-entry-label">{{timerState.phase === 'running' ? '户外计时进行中' : '有一段计时待确认'}}</text>
+    <button class="timer-link" bindtap="openTimer">继续处理</button>
+  </view>
+  <button class="timer-start secondary" wx:else bindtap="openTimer">开始户外计时</button>
 </view>
