@@ -1,9 +1,14 @@
-import { getDailyMetrics, getProfiles } from '../../services/api'
+import { createOutdoorLog, getAIQuota, getDailyMetrics, getProfiles, parseVoiceAudio, parseVoiceText } from '../../services/api'
+import type { AIQuota, VoiceParseResponse, VoiceParseResult } from '../../types/models'
 import { localDate } from '../../utils/date'
 import { readTimerState } from '../../utils/timer'
 
 Page({
-  data: { loading: true, profile: null as any, metrics: null as any, status: '', error: '', timerState: null as any },
+  data: { loading: true, profile: null as any, metrics: null as any, status: '', error: '', timerState: null as any, recording: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
+  recorder: null as any,
+  pressTimer: null as any,
+  recordingStartedAt: 0,
+  onLoad() { this.recorder = wx.getRecorderManager(); this.recorder.onStop((result: any) => { void this.handleRecording(result) }); this.recorder.onError(() => this.setData({ recording: false, processing: false, voiceError: '录音没有成功，请检查录音权限后再试。' })) },
   onShow() { void this.load() },
   async load() {
     this.setData({ loading: true, error: '', timerState: readTimerState() })
@@ -14,12 +19,96 @@ Page({
       const profile = profiles.find((item) => item.id === selected) || profiles[0]
       wx.setStorageSync('profileId', profile.id)
       const metrics = await getDailyMetrics(profile.id, localDate())
+      let quota: AIQuota | null = null
+      try { quota = await getAIQuota() } catch (_) { /* quota is supplementary to the record home */ }
       const status = metrics.goal_met ? `今天已完成 ${metrics.outdoor_minutes} 分钟户外活动时间` : `今天还差 ${metrics.remaining_minutes} 分钟户外活动时间`
-      this.setData({ profile, metrics, status })
+      this.setData({ profile, metrics, status, quota })
     } catch (error) { this.setData({ error: (error as Error).message }) }
     finally { this.setData({ loading: false }) }
   },
   openProfiles() { wx.switchTab({ url: '/pages/profile/index' }) },
   openManual() { wx.navigateTo({ url: '/pages/manual-log/index' }) },
   openTimer() { wx.navigateTo({ url: '/pages/timer/index' }) },
+  startVoice() {
+    if (this.data.recording || this.data.processing) return
+    if (this.data.voiceResult) { this.setData({ voiceError: '请先确认或取消当前语音记录。' }); return }
+    if (this.data.quota && this.data.quota.remaining <= 0) { this.setData({ voiceError: '今天的 AI 语音次数用完啦。你仍可使用手动记录和户外计时。' }); return }
+    this.setData({ voiceError: '' })
+    this.pressTimer = setTimeout(() => {
+      this.recordingStartedAt = Date.now()
+      this.setData({ recording: true })
+      this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1 })
+    }, 280)
+  },
+  stopVoice() {
+    if (this.pressTimer) { clearTimeout(this.pressTimer); this.pressTimer = null }
+    if (this.data.recording) this.recorder.stop()
+  },
+  async handleRecording(result: any) {
+    const profileId = this.data.profile?.id
+    if (!profileId || !result?.tempFilePath) { this.setData({ recording: false, voiceError: '没有获得录音文件，请再试一次。' }); return }
+    const duration = Number(result.duration) > 0 ? Number(result.duration) / 1000 : (Date.now() - this.recordingStartedAt) / 1000
+    this.setData({ recording: false, processing: true, voiceError: '' })
+    try {
+      const response = await parseVoiceAudio(result.tempFilePath, profileId, duration)
+      this.applyVoiceResult(response)
+    } catch (error) { this.setData({ voiceError: (error as Error).message }) }
+    finally { this.setData({ processing: false }) }
+  },
+  applyVoiceResult(response: VoiceParseResponse) {
+    const result = response.result
+    const quota = this.data.quota ? { ...this.data.quota, used: this.data.quota.limit - response.remaining_quota, remaining: response.remaining_quota } : null
+    this.setData({ voiceResult: response, draft: { ...result }, useVoiceTimes: !!result.start_time && !!result.end_time, quota, voiceError: '', clarificationInput: '' })
+  },
+  clarificationInput(e: any) { this.setData({ clarificationInput: e.detail.value }) },
+  async submitClarification() {
+    const answer = String(this.data.clarificationInput || '').trim()
+    const transcript = this.data.voiceResult?.transcript || ''
+    if (!answer || !transcript || this.data.processing) return
+    this.setData({ processing: true, voiceError: '' })
+    try { this.applyVoiceResult(await parseVoiceText(this.data.profile.id, `${transcript}，户外活动时长是${answer}`)) } catch (error) { this.setData({ voiceError: (error as Error).message }) }
+    finally { this.setData({ processing: false }) }
+  },
+  editVoiceField(e: any) { const field = e.currentTarget.dataset.field; this.setData({ [`draft.${field}`]: e.detail.value }) },
+  voiceDateChange(e: any) { this.setData({ 'draft.date': e.detail.value, voiceError: '' }) },
+  voiceTimeChange(e: any) {
+    if (!this.data.draft) return
+    const draft: any = { ...this.data.draft, [e.currentTarget.dataset.field]: e.detail.value }
+    if (draft.start_time && draft.end_time) {
+      const start = this.clockMinutes(draft.start_time)
+      const end = this.clockMinutes(draft.end_time)
+      if (end <= start) { this.setData({ draft, voiceError: '本阶段不支持跨日时间，请调整结束时间或省略起止时间。' }); return }
+      draft.duration_minutes = end - start
+    }
+    this.setData({ draft, voiceError: '' })
+  },
+  voiceDurationChange(e: any) {
+    if (!this.data.draft) return
+    const raw = e.detail.value
+    const duration = Number(raw)
+    const draft: any = { ...this.data.draft, duration_minutes: raw }
+    if (this.data.useVoiceTimes && draft.start_time && Number.isInteger(duration) && duration > 0) {
+      const end = this.clockMinutes(draft.start_time) + duration
+      if (end >= 24 * 60) { this.setData({ draft: { ...draft, start_time: null, end_time: null }, useVoiceTimes: false, voiceError: '修改后的时长会跨过午夜，已省略具体起止时间。' }); return }
+      draft.end_time = `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`
+    }
+    this.setData({ draft, voiceError: '' })
+  },
+  omitVoiceTimes() {
+    if (!this.data.draft) return
+    this.setData({ draft: { ...this.data.draft, start_time: null, end_time: null }, useVoiceTimes: false, voiceError: '' })
+  },
+  clockMinutes(value: string): number { const [hours, minutes] = value.split(':').map(Number); return hours * 60 + minutes },
+  async saveVoice() {
+    if (this.data.savingVoice || !this.data.draft || this.data.draft.needs_clarification || this.data.draft.intent !== 'outdoor_log') return
+    const draft = this.data.draft
+    if (!draft.date || !draft.duration_minutes || !Number.isInteger(Number(draft.duration_minutes)) || Number(draft.duration_minutes) <= 0) { this.setData({ voiceError: '请补充有效的户外日期和时长。' }); return }
+    if (!!draft.start_time !== !!draft.end_time) { this.setData({ voiceError: '开始和结束时间需同时填写或同时留空。' }); return }
+    if (draft.start_time && draft.end_time) {
+      if (!/^\d{2}:\d{2}$/.test(draft.start_time) || !/^\d{2}:\d{2}$/.test(draft.end_time) || this.clockMinutes(draft.end_time) <= this.clockMinutes(draft.start_time) || this.clockMinutes(draft.end_time) - this.clockMinutes(draft.start_time) !== Number(draft.duration_minutes)) { this.setData({ voiceError: '起止时间必须为同一天，且时长需与时间差一致。' }); return }
+    }
+    this.setData({ savingVoice: true, voiceError: '' })
+    try { await createOutdoorLog({ profile_id: this.data.profile.id, date: draft.date, start_time: draft.start_time, end_time: draft.end_time, duration_minutes: Number(draft.duration_minutes), location_text: draft.location || null, activity_type: draft.activity || null, source: 'voice' }); wx.showToast({ title: '语音记录已保存', icon: 'success' }); this.setData({ voiceResult: null, draft: null }); void this.load() } catch (error) { this.setData({ voiceError: (error as Error).message }) } finally { this.setData({ savingVoice: false }) }
+  },
+  cancelVoice() { if (!this.data.savingVoice) this.setData({ voiceResult: null, draft: null, useVoiceTimes: false, voiceError: '' }) },
 })

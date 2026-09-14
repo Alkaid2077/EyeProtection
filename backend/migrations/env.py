@@ -3,7 +3,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.config import get_settings
 from app.db.base import Base
-from app.models import OutdoorLog, Profile, User  # noqa: F401
+from app.models import AIUsage, OutdoorLog, Profile, User  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
@@ -25,4 +25,3 @@ def run_migrations_online():
 
 
 run_migrations_offline() if context.is_offline_mode() else run_migrations_online()
-

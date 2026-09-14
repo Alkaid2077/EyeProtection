@@ -48,7 +48,8 @@ class OutdoorLogCreate(BaseModel):
     end_time: time | None = None
     duration_minutes: int = Field(gt=0, le=1440)
     location_text: str | None = Field(default=None, max_length=100)
-    source: Literal["manual", "timer"] = "manual"
+    activity_type: str | None = Field(default=None, max_length=50)
+    source: Literal["manual", "timer", "voice"] = "manual"
 
     @model_validator(mode="after")
     def validate_times(self):
@@ -73,6 +74,7 @@ class OutdoorLogRead(BaseModel):
     end_time: time | None
     duration_minutes: int
     location_text: str | None
+    activity_type: str | None
     source: str
     created_at: datetime
 

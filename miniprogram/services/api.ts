@@ -1,4 +1,4 @@
-import type { DailyMetrics, OutdoorLog, Profile } from '../types/models'
+import type { AIQuota, DailyMetrics, OutdoorLog, Profile, VoiceParseResponse } from '../types/models'
 
 const API_BASE = 'http://127.0.0.1:8000'
 let authInFlight: Promise<void> | null = null
@@ -29,4 +29,11 @@ export async function createProfile(data: Omit<Profile, 'id'>): Promise<Profile>
 export async function updateProfile(profileId: number, data: Omit<Profile, 'id'>): Promise<Profile> { await ready(); return request({ url: `/profiles/${profileId}`, method: 'PATCH', data }) }
 export async function deleteProfile(profileId: number): Promise<void> { await ready(); await request({ url: `/profiles/${profileId}`, method: 'DELETE' }) }
 export async function getDailyMetrics(profileId: number, date: string): Promise<DailyMetrics> { await ready(); return request({ url: `/metrics/daily?profile_id=${profileId}&date=${date}` }) }
-export async function createOutdoorLog(data: { profile_id: number; date: string; start_time: string | null; end_time: string | null; duration_minutes: number; location_text: string | null; source?: 'manual' | 'timer' }): Promise<OutdoorLog> { await ready(); return request({ url: '/outdoor-logs', method: 'POST', data }) }
+export async function createOutdoorLog(data: { profile_id: number; date: string; start_time: string | null; end_time: string | null; duration_minutes: number; location_text: string | null; activity_type?: string | null; source?: 'manual' | 'timer' | 'voice' }): Promise<OutdoorLog> { await ready(); return request({ url: '/outdoor-logs', method: 'POST', data }) }
+export async function getAIQuota(): Promise<AIQuota> { await ready(); return request({ url: '/ai/quota' }) }
+export async function parseVoiceText(profileId: number, text: string): Promise<VoiceParseResponse> { await ready(); return request({ url: '/ai/voice/parse-text', method: 'POST', data: { profile_id: profileId, text } }) }
+export function parseVoiceAudio(filePath: string, profileId: number, durationSeconds: number): Promise<VoiceParseResponse> {
+  return new Promise((resolve, reject) => {
+    void ensureAuth().then(() => wx.uploadFile({ url: `${API_BASE}/ai/voice/parse`, filePath, name: 'audio', formData: { profile_id: String(profileId), duration_seconds: String(Math.max(1, Math.round(durationSeconds))) }, header: { Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}` }, success: (response: any) => { try { const data = JSON.parse(response.data); response.statusCode >= 200 && response.statusCode < 300 ? resolve(data) : reject(new Error(data?.detail || '语音解析失败')) } catch (_) { reject(new Error('语音解析返回格式错误')) } }, fail: () => reject(new Error('暂时无法连接服务，请稍后再试')) })).catch((error) => reject(error instanceof Error ? error : new Error('语音上传失败')))
+  })
+}
