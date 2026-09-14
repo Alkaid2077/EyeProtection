@@ -1,2 +1,47 @@
-<view class="page"><view class="heading">报告</view><view class="muted">积累一些户外记录后，这里会呈现简洁报告。</view></view>
+<view class="page" wx:if="{{error}}">
+  <view class="heading">暂时无法读取报告</view>
+  <view class="muted">{{error}}</view>
+  <button class="secondary retry" bindtap="load">重新连接</button>
+</view>
+<view class="page muted" wx:elif="{{loading}}">正在整理报告…</view>
+<view class="page reports" wx:else>
+  <view class="topline">
+    <view>
+      <view class="heading">报告</view>
+      <view class="muted">{{profile.nickname}} · 用简短数字回看户外习惯</view>
+    </view>
+    <button class="switch" bindtap="switchProfile" aria-label="切换儿童档案">切换档案</button>
+  </view>
 
+  <view class="tabs" role="tablist" aria-label="报告周期">
+    <button class="tab {{activeTab === 'day' ? 'active' : ''}}" data-tab="day" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'day'}}" aria-label="查看日报">今天</button>
+    <button class="tab {{activeTab === 'week' ? 'active' : ''}}" data-tab="week" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'week'}}" aria-label="查看周报">本周</button>
+    <button class="tab {{activeTab === 'month' ? 'active' : ''}}" data-tab="month" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'month'}}" aria-label="查看月报">本月</button>
+  </view>
+
+  <block wx:if="{{activeTab === 'day' && daily}}">
+    <view class="period-label">{{daily.date}} · 日报</view>
+    <view class="lead-metric"><text>{{daily.outdoor_minutes}}</text><text class="unit"> / {{daily.daily_goal_minutes}} 分钟</text></view>
+    <view class="metric-caption">今日户外</view>
+    <view class="status-line {{daily.goal_met ? 'positive' : ''}}">{{daily.goal_met ? '今日目标已完成' : '还可以再安排一段户外时间'}}</view>
+    <view class="detail-row"><text>30 分钟有效打卡</text><text>{{daily.checkin_earned ? '已获得' : '还未获得'}}</text></view>
+    <view class="interpretation">{{daily.suggestion}}</view>
+    <view class="empty-note" wx:if="{{daily.outdoor_minutes === 0}}">记录一次户外活动后，这里的数字会更新。</view>
+  </block>
+
+  <block wx:if="{{activeTab !== 'day' && activeReport}}">
+    <view class="period-label">{{activeReport.start_date}} – {{activeReport.end_date}}</view>
+    <view class="lead-metric"><text>{{activeReport.outdoor_total_minutes}}</text><text class="unit"> 分钟</text></view>
+    <view class="metric-caption">{{activeTab === 'week' ? '本周户外总时长' : '本月户外总时长'}}</view>
+    <view class="metric-list">
+      <view class="detail-row"><text>日均户外</text><text>{{activeReport.daily_average_minutes}} 分钟</text></view>
+      <view class="detail-row"><text>达到每日目标</text><text>{{activeReport.goal_days}} 天</text></view>
+      <view class="detail-row"><text>有效打卡</text><text>{{activeReport.checkin_days}} 天</text></view>
+      <view class="detail-row"><text>最长连续打卡</text><text>{{activeReport.longest_streak}} 天</text></view>
+      <view class="detail-row" wx:if="{{activeTab === 'week'}}"><text>工作日 / 周末日均</text><text>{{activeReport.weekday_average_minutes}} / {{activeReport.weekend_average_minutes}} 分钟</text></view>
+    </view>
+    <view class="comparison">{{comparisonText}}</view>
+    <view class="interpretation">{{activeReport.interpretation}}</view>
+    <view class="muted source-note" wx:if="{{activeReport.interpretation_source === 'template'}}">AI 解读暂不可用，先展示已计算好的数据。</view>
+  </block>
+</view>

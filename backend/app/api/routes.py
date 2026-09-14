@@ -15,9 +15,12 @@ from app.repositories.outdoor import owned_profile
 from app.schemas.api import (
     AuthResponse,
     DailyMetrics,
+    DailyReport,
     DevAuthRequest,
     OutdoorLogCreate,
     OutdoorLogRead,
+    PeriodMetrics,
+    PeriodReport,
     ProfileCreate,
     ProfileRead,
     ProfileUpdate,
@@ -28,9 +31,10 @@ from app.schemas.api import (
 from app.schemas.voice import AIQuotaRead, OutdoorParseResult, VoiceParseResponse, VoiceTextRequest
 from app.services.ai_providers import ProviderError, get_asr_provider, get_llm_provider
 from app.services.auth import auth_service
-from app.services.metrics import calculate_daily_metrics
+from app.services.metrics import calculate_daily_metrics, calculate_period_metrics
 from app.services.quota import consume, ensure_available, quota
 from app.services.recommendation import find_suitable_slots
+from app.services.reports import build_daily_report, build_period_report
 from app.services.voice_parser import parse_outdoor_text
 from app.services.weather import get_weather_provider
 
@@ -119,6 +123,70 @@ def daily_metrics(
     return calculate_daily_metrics(db, profile, target_date)
 
 
+
+@router.get("/metrics/weekly", response_model=PeriodMetrics)
+def weekly_metrics(
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    target_date: date | None = Query(default=None, alias="date"),
+):
+    profile = owned_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    return calculate_period_metrics(db, profile, "week", target_date or date.today())
+
+
+@router.get("/metrics/monthly", response_model=PeriodMetrics)
+def monthly_metrics(
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    target_date: date | None = Query(default=None, alias="date"),
+):
+    profile = owned_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    return calculate_period_metrics(db, profile, "month", target_date or date.today())
+
+
+@router.get("/reports/daily", response_model=DailyReport)
+def daily_report(
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    target_date: date | None = Query(default=None, alias="date"),
+):
+    profile = owned_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    return build_daily_report(db, profile, target_date or date.today())
+
+
+@router.get("/reports/weekly", response_model=PeriodReport)
+async def weekly_report(
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    target_date: date | None = Query(default=None, alias="date"),
+):
+    profile = owned_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    return await build_period_report(db, profile, "week", target_date or date.today())
+
+
+@router.get("/reports/monthly", response_model=PeriodReport)
+async def monthly_report(
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    target_date: date | None = Query(default=None, alias="date"),
+):
+    profile = owned_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    return await build_period_report(db, profile, "month", target_date or date.today())
 
 @router.get("/weather/recommendation", response_model=WeatherRecommendation)
 async def weather_recommendation(

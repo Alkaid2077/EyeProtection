@@ -33,3 +33,35 @@ export interface WeatherRecommendation {
   recommended_slots: RecommendationSlot[]
   message: string
 }
+
+export interface DailyReport {
+  profile_id: number
+  date: string
+  outdoor_minutes: number
+  daily_goal_minutes: number
+  goal_met: boolean
+  checkin_earned: boolean
+  suggestion: string
+}
+
+export type ReportPeriod = 'week' | 'month'
+
+export interface PeriodReport {
+  profile_id: number
+  period_type: ReportPeriod
+  start_date: string
+  end_date: string
+  days_in_period: number
+  outdoor_total_minutes: number
+  daily_average_minutes: number
+  goal_days: number
+  checkin_days: number
+  longest_streak: number
+  weekday_average_minutes: number
+  weekend_average_minutes: number
+  period_over_period_change: number | null
+  change_vs_last_week: number | null
+  change_vs_last_month: number | null
+  interpretation: string
+  interpretation_source: 'template' | 'llm'
+}

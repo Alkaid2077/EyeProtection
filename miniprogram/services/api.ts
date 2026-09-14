@@ -1,4 +1,4 @@
-import type { AIQuota, DailyMetrics, OutdoorLog, Profile, VoiceParseResponse, WeatherRecommendation } from '../types/models'
+import type { AIQuota, DailyMetrics, DailyReport, OutdoorLog, PeriodReport, Profile, ReportPeriod, VoiceParseResponse, WeatherRecommendation } from '../types/models'
 
 const API_BASE = 'http://127.0.0.1:8000'
 let authInFlight: Promise<void> | null = null
@@ -42,4 +42,14 @@ export async function getWeatherRecommendation(profileId: number, location?: { l
   await ready()
   const locationQuery = location ? `&latitude=${location.latitude}&longitude=${location.longitude}` : ''
   return request({ url: `/weather/recommendation?profile_id=${profileId}${locationQuery}` })
+}
+
+export async function getDailyReport(profileId: number, date: string): Promise<DailyReport> {
+  await ready()
+  return request({ url: `/reports/daily?profile_id=${profileId}&date=${date}` })
+}
+
+export async function getPeriodReport(profileId: number, period: ReportPeriod, date: string): Promise<PeriodReport> {
+  await ready()
+  return request({ url: `/reports/${period === 'week' ? 'weekly' : 'monthly'}?profile_id=${profileId}&date=${date}` })
 }

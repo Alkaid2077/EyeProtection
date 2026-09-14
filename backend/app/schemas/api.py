@@ -89,6 +89,54 @@ class DailyMetrics(BaseModel):
     remaining_minutes: int
     goal_met: bool
 
+class PeriodMetrics(BaseModel):
+    """Deterministic outdoor metrics for one complete calendar period."""
+
+    profile_id: int
+    period_type: Literal["week", "month"]
+    start_date: date
+    end_date: date
+    days_in_period: int
+    outdoor_total_minutes: int
+    daily_average_minutes: float
+    goal_days: int
+    checkin_days: int
+    longest_streak: int
+    weekday_average_minutes: float
+    weekend_average_minutes: float
+    period_over_period_change: float | None = None
+
+
+class DailyReport(BaseModel):
+    profile_id: int
+    date: date
+    outdoor_minutes: int
+    daily_goal_minutes: int
+    goal_met: bool
+    checkin_earned: bool
+    suggestion: str
+
+
+class PeriodReport(BaseModel):
+    profile_id: int
+    period_type: Literal["week", "month"]
+    start_date: date
+    end_date: date
+    days_in_period: int
+    outdoor_total_minutes: int
+    daily_average_minutes: float
+    goal_days: int
+    checkin_days: int
+    longest_streak: int
+    weekday_average_minutes: float
+    weekend_average_minutes: float
+    period_over_period_change: float | None = None
+    change_vs_last_week: float | None = None
+    change_vs_last_month: float | None = None
+    interpretation: str
+    interpretation_source: Literal["template", "llm"]
+
+
 class WeatherHourRead(BaseModel):
     time: datetime
     temperature_c: float

@@ -26,6 +26,9 @@ class LLMProvider(ABC):
     async def parse_outdoor_log(self, text: str, context: dict) -> dict:
         raise NotImplementedError
 
+    async def generate_report(self, metrics: dict) -> str:
+        raise ProviderError("报告解读服务尚未配置")
+
 
 class FakeASRProvider(ASRProvider):
     """Development-only provider: treats UTF-8 audio fixtures as transcript text."""
@@ -46,6 +49,14 @@ class FakeLLMProvider(LLMProvider):
         from app.services.voice_parser import parse_outdoor_text
 
         return parse_outdoor_text(text).model_dump(mode="json")
+
+    async def generate_report(self, metrics: dict) -> str:
+        total = int(metrics.get("outdoor_total_minutes", 0))
+        goals = int(metrics.get("goal_days", 0))
+        checkins = int(metrics.get("checkin_days", 0))
+        if total == 0:
+            return "这段时间还没有户外记录，可以从一次轻松的户外活动开始。"
+        return f"这段时间共记录 {total} 分钟户外活动，其中 {goals} 天达到每日目标，{checkins} 天获得有效打卡。"
 
 
 class OpenAICompatibleASRProvider(ASRProvider):
@@ -118,6 +129,37 @@ class OpenAICompatibleLLMProvider(LLMProvider):
                 return OutdoorParseResult.model_validate(parsed).model_dump(mode="json")
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as exc:
             raise ProviderError("AI 解析服务暂不可用，请稍后再试") from exc
+
+    async def generate_report(self, metrics: dict) -> str:
+        api_key = self.settings.ai_api_key.get_secret_value() if self.settings.ai_api_key else ""
+        if not api_key or not self.settings.llm_model:
+            raise ProviderError("报告解读服务尚未配置")
+        system_prompt = (
+            "你只负责解释已经计算好的儿童户外行为统计。只根据输入数字写不超过两句的中性中文。"
+            "不得重算、修改或补充数字，不得诊断近视，不得建立因果关系，不得生成医疗建议。"
+        )
+        payload = {
+            "model": self.settings.llm_model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": json.dumps(metrics, ensure_ascii=False)},
+            ],
+            "max_tokens": min(self.settings.llm_max_output_tokens, 180),
+        }
+        try:
+            async with httpx.AsyncClient(
+                base_url=self.settings.ai_base_url.rstrip("/"),
+                timeout=self.settings.ai_timeout_seconds,
+                headers={"Authorization": f"Bearer {api_key}"},
+            ) as client:
+                response = await client.post("/chat/completions", json=payload)
+                response.raise_for_status()
+                content = response.json()["choices"][0]["message"]["content"]
+                if not isinstance(content, str) or not content.strip():
+                    raise ValueError("empty report")
+                return content.strip()
+        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise ProviderError("报告解读服务暂不可用") from exc
 
 
 def get_asr_provider(name: str) -> ASRProvider:
