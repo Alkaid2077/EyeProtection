@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     voice_max_duration_seconds: int = 120
     voice_max_text_length: int = 1000
     voice_rate_limit_seconds: int = 3
+    weather_provider: str = "fake"
+    weather_timeout_seconds: float = 10
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

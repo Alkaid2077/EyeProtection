@@ -88,3 +88,33 @@ class DailyMetrics(BaseModel):
     daily_goal_minutes: int
     remaining_minutes: int
     goal_met: bool
+
+class WeatherHourRead(BaseModel):
+    time: datetime
+    temperature_c: float
+    precipitation_mm: float
+    precipitation_probability: int
+    uv_index: float
+    condition: str
+
+
+class RecommendationSlotRead(BaseModel):
+    start: datetime
+    end: datetime
+    duration_minutes: int
+    weather: WeatherHourRead
+
+
+class WeatherRecommendation(BaseModel):
+    profile_id: int
+    date: date
+    current_time: datetime
+    outdoor_minutes: int
+    daily_goal_minutes: int
+    remaining_minutes: int
+    checkin_earned: bool
+    location_available: bool
+    weather_available: bool
+    current_weather: WeatherHourRead | None = None
+    recommended_slots: list[RecommendationSlotRead] = Field(default_factory=list)
+    message: str

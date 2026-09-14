@@ -1,4 +1,4 @@
-import type { AIQuota, DailyMetrics, OutdoorLog, Profile, VoiceParseResponse } from '../types/models'
+import type { AIQuota, DailyMetrics, OutdoorLog, Profile, VoiceParseResponse, WeatherRecommendation } from '../types/models'
 
 const API_BASE = 'http://127.0.0.1:8000'
 let authInFlight: Promise<void> | null = null
@@ -36,4 +36,10 @@ export function parseVoiceAudio(filePath: string, profileId: number, durationSec
   return new Promise((resolve, reject) => {
     void ensureAuth().then(() => wx.uploadFile({ url: `${API_BASE}/ai/voice/parse`, filePath, name: 'audio', formData: { profile_id: String(profileId), duration_seconds: String(Math.max(1, Math.round(durationSeconds))) }, header: { Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}` }, success: (response: any) => { try { const data = JSON.parse(response.data); response.statusCode >= 200 && response.statusCode < 300 ? resolve(data) : reject(new Error(data?.detail || '语音解析失败')) } catch (_) { reject(new Error('语音解析返回格式错误')) } }, fail: () => reject(new Error('暂时无法连接服务，请稍后再试')) })).catch((error) => reject(error instanceof Error ? error : new Error('语音上传失败')))
   })
+}
+
+export async function getWeatherRecommendation(profileId: number, location?: { latitude: number; longitude: number }): Promise<WeatherRecommendation> {
+  await ready()
+  const locationQuery = location ? `&latitude=${location.latitude}&longitude=${location.longitude}` : ''
+  return request({ url: `/weather/recommendation?profile_id=${profileId}${locationQuery}` })
 }

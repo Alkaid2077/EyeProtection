@@ -1,5 +1,5 @@
 import os
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import monotonic
@@ -21,13 +21,18 @@ from app.schemas.api import (
     ProfileCreate,
     ProfileRead,
     ProfileUpdate,
+    RecommendationSlotRead,
+    WeatherHourRead,
+    WeatherRecommendation,
 )
 from app.schemas.voice import AIQuotaRead, OutdoorParseResult, VoiceParseResponse, VoiceTextRequest
 from app.services.ai_providers import ProviderError, get_asr_provider, get_llm_provider
 from app.services.auth import auth_service
 from app.services.metrics import calculate_daily_metrics
 from app.services.quota import consume, ensure_available, quota
+from app.services.recommendation import find_suitable_slots
 from app.services.voice_parser import parse_outdoor_text
+from app.services.weather import get_weather_provider
 
 router = APIRouter()
 _voice_last_request: dict[int, float] = {}
@@ -112,6 +117,68 @@ def daily_metrics(
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
     return calculate_daily_metrics(db, profile, target_date)
+
+
+
+@router.get("/weather/recommendation", response_model=WeatherRecommendation)
+async def weather_recommendation(
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    latitude: float | None = Query(default=None, ge=-90, le=90),
+    longitude: float | None = Query(default=None, ge=-180, le=180),
+    current_time: datetime | None = Query(default=None),
+):
+    profile = owned_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    now = current_time or datetime.now().astimezone()
+    metrics = calculate_daily_metrics(db, profile, now.date())
+    checkin_earned = metrics.outdoor_minutes >= 30
+    location_available = latitude is not None and longitude is not None
+    response = WeatherRecommendation(
+        profile_id=profile.id, date=now.date(), current_time=now,
+        outdoor_minutes=metrics.outdoor_minutes, daily_goal_minutes=metrics.daily_goal_minutes,
+        remaining_minutes=metrics.remaining_minutes, checkin_earned=checkin_earned,
+        location_available=location_available, weather_available=False, message="",
+    )
+    if metrics.remaining_minutes <= 0:
+        response.weather_available = True
+        response.message = "今日户外目标已完成，按孩子状态自由活动即可。"
+        return response
+    coarse_location = (
+        {"latitude": round(latitude, 1), "longitude": round(longitude, 1)} if location_available else None
+    )
+    try:
+        weather = await get_weather_provider(get_settings().weather_provider).get_hourly_weather(
+            coarse_location, start=now,
+        )
+    except Exception:
+        response.message = "天气建议暂时不可用，户外记录仍可正常使用。"
+        return response
+    if not weather:
+        response.message = "天气建议暂时不可用，户外记录仍可正常使用。"
+        return response
+    candidates = find_suitable_slots(weather, current_time=now, remaining_minutes=metrics.remaining_minutes)
+    response.weather_available = True
+    current = next((item for item in weather if item.time >= now.replace(minute=0, second=0, microsecond=0)), None)
+    response.current_weather = WeatherHourRead.model_validate(current.__dict__) if current else None
+    response.recommended_slots = [
+        RecommendationSlotRead.model_validate({
+            "start": item.start,
+            "end": item.end,
+            "duration_minutes": item.duration_minutes,
+            "weather": WeatherHourRead.model_validate(item.weather.__dict__),
+        })
+        for item in candidates
+    ]
+    if candidates:
+        first = candidates[0]
+        location_hint = "，已按当前位置参考" if location_available else "（未开启定位，先按通用天气参考）"
+        response.message = f"今天还差 {metrics.remaining_minutes} 分钟，{first.start:%H:%M} 后天气较适合，可以安排约 {first.duration_minutes} 分钟户外活动{location_hint}。"
+    else:
+        response.message = "今天暂时没有合适的天气时段，可以晚些再看看。"
+    return response
 
 
 async def _voice_response_async(db, user_id: int, profile_id: int, text: str) -> VoiceParseResponse:
