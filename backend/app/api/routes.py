@@ -6,11 +6,12 @@ from time import monotonic
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile, status
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, Db
 from app.core.config import get_settings
-from app.models import OutdoorLog, Profile
+from app.models import OutdoorLog, Profile, VisionRecord
 from app.repositories.outdoor import owned_profile
 from app.schemas.api import (
     AuthResponse,
@@ -25,6 +26,11 @@ from app.schemas.api import (
     ProfileRead,
     ProfileUpdate,
     RecommendationSlotRead,
+    VisionRecordBase,
+    VisionRecordCreate,
+    VisionRecordRead,
+    VisionRecordUpdate,
+    VisionTrend,
     WeatherHourRead,
     WeatherRecommendation,
 )
@@ -35,6 +41,7 @@ from app.services.metrics import calculate_daily_metrics, calculate_period_metri
 from app.services.quota import consume, ensure_available, quota
 from app.services.recommendation import find_suitable_slots
 from app.services.reports import build_daily_report, build_period_report
+from app.services.vision import build_vision_trend, list_vision_records
 from app.services.voice_parser import parse_outdoor_text
 from app.services.weather import get_weather_provider
 
@@ -109,6 +116,64 @@ def list_outdoor_logs(
         query = query.where(OutdoorLog.date == target_date)
     return db.scalars(query.order_by(OutdoorLog.date.desc(), OutdoorLog.id.desc())).all()
 
+
+@router.post("/vision-records", response_model=VisionRecordRead, status_code=status.HTTP_201_CREATED)
+def create_vision_record(payload: VisionRecordCreate, user: CurrentUser, db: Db):
+    if owned_profile(db, payload.profile_id, user.id) is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    record = VisionRecord(**payload.model_dump())
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+@router.get("/vision-records", response_model=list[VisionRecordRead])
+def get_vision_records(user: CurrentUser, db: Db, profile_id: int = Query()):
+    profile = owned_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    return list_vision_records(db, profile)
+
+
+@router.get("/vision-trend", response_model=VisionTrend)
+def get_vision_trend(user: CurrentUser, db: Db, profile_id: int = Query()):
+    profile = owned_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    return build_vision_trend(db, profile)
+
+
+@router.patch("/vision-records/{record_id}", response_model=VisionRecordRead)
+def update_vision_record(record_id: int, payload: VisionRecordUpdate, user: CurrentUser, db: Db):
+    record = db.scalar(
+        select(VisionRecord).join(Profile).where(VisionRecord.id == record_id, Profile.user_id == user.id)
+    )
+    if record is None:
+        raise HTTPException(status_code=404, detail="视力记录不存在")
+    values = {field: getattr(record, field) for field in VisionRecordBase.model_fields}
+    values.update(payload.model_dump(exclude_unset=True))
+    try:
+        validated = VisionRecordBase.model_validate(values)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+    for field, value in validated.model_dump().items():
+        setattr(record, field, value)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+@router.delete("/vision-records/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_vision_record(record_id: int, user: CurrentUser, db: Db) -> Response:
+    record = db.scalar(
+        select(VisionRecord).join(Profile).where(VisionRecord.id == record_id, Profile.user_id == user.id)
+    )
+    if record is None:
+        raise HTTPException(status_code=404, detail="视力记录不存在")
+    db.delete(record)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 @router.get("/metrics/daily", response_model=DailyMetrics)
 def daily_metrics(

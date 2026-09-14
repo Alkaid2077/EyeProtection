@@ -81,6 +81,58 @@ class OutdoorLogRead(BaseModel):
     created_at: datetime
 
 
+class VisionRecordBase(BaseModel):
+    exam_date: date
+    left_visual_acuity: float = Field(ge=0, le=6)
+    right_visual_acuity: float = Field(ge=0, le=6)
+    left_sphere: float | None = Field(default=None, ge=-30, le=30)
+    right_sphere: float | None = Field(default=None, ge=-30, le=30)
+    left_cylinder: float | None = Field(default=None, ge=-30, le=30)
+    right_cylinder: float | None = Field(default=None, ge=-30, le=30)
+    left_axis: int | None = Field(default=None, ge=0, le=180)
+    right_axis: int | None = Field(default=None, ge=0, le=180)
+    left_axial_length: float | None = Field(default=None, ge=10, le=40)
+    right_axial_length: float | None = Field(default=None, ge=10, le=40)
+    notes: str | None = Field(default=None, max_length=500)
+
+
+class VisionRecordCreate(VisionRecordBase):
+    profile_id: int
+
+
+class VisionRecordUpdate(BaseModel):
+    exam_date: date | None = None
+    left_visual_acuity: float | None = Field(default=None, ge=0, le=6)
+    right_visual_acuity: float | None = Field(default=None, ge=0, le=6)
+    left_sphere: float | None = Field(default=None, ge=-30, le=30)
+    right_sphere: float | None = Field(default=None, ge=-30, le=30)
+    left_cylinder: float | None = Field(default=None, ge=-30, le=30)
+    right_cylinder: float | None = Field(default=None, ge=-30, le=30)
+    left_axis: int | None = Field(default=None, ge=0, le=180)
+    right_axis: int | None = Field(default=None, ge=0, le=180)
+    left_axial_length: float | None = Field(default=None, ge=10, le=40)
+    right_axial_length: float | None = Field(default=None, ge=10, le=40)
+    notes: str | None = Field(default=None, max_length=500)
+
+
+class VisionRecordRead(VisionRecordBase):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    profile_id: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class VisionTrendPoint(BaseModel):
+    exam_date: date
+    left_visual_acuity: float
+    right_visual_acuity: float
+
+
+class VisionTrend(BaseModel):
+    profile_id: int
+    points: list[VisionTrendPoint] = Field(default_factory=list)
+
 class DailyMetrics(BaseModel):
     profile_id: int
     date: date

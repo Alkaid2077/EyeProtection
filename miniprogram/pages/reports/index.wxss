@@ -21,3 +21,6 @@
 .source-note { margin-top: 16rpx; font-size: 24rpx; line-height: 1.5; }
 .empty-note { margin-top: 34rpx; color: #77776f; font-size: 26rpx; line-height: 1.6; }
 .retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }
+
+.vision-entry { min-height: 72rpx; margin: 40rpx auto 0; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
+.vision-entry::after { border: 0; }

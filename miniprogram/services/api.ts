@@ -1,4 +1,4 @@
-import type { AIQuota, DailyMetrics, DailyReport, OutdoorLog, PeriodReport, Profile, ReportPeriod, VoiceParseResponse, WeatherRecommendation } from '../types/models'
+import type { AIQuota, DailyMetrics, DailyReport, OutdoorLog, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
 
 const API_BASE = 'http://127.0.0.1:8000'
 let authInFlight: Promise<void> | null = null
@@ -52,4 +52,31 @@ export async function getDailyReport(profileId: number, date: string): Promise<D
 export async function getPeriodReport(profileId: number, period: ReportPeriod, date: string): Promise<PeriodReport> {
   await ready()
   return request({ url: `/reports/${period === 'week' ? 'weekly' : 'monthly'}?profile_id=${profileId}&date=${date}` })
+}
+
+export type VisionRecordInput = Omit<VisionRecord, 'id' | 'profile_id' | 'created_at' | 'updated_at'>
+
+export async function getVisionRecords(profileId: number): Promise<VisionRecord[]> {
+  await ready()
+  return request({ url: `/vision-records?profile_id=${profileId}` })
+}
+
+export async function createVisionRecord(profileId: number, data: VisionRecordInput): Promise<VisionRecord> {
+  await ready()
+  return request({ url: '/vision-records', method: 'POST', data: { profile_id: profileId, ...data } })
+}
+
+export async function updateVisionRecord(recordId: number, data: VisionRecordInput): Promise<VisionRecord> {
+  await ready()
+  return request({ url: `/vision-records/${recordId}`, method: 'PATCH', data })
+}
+
+export async function deleteVisionRecord(recordId: number): Promise<void> {
+  await ready()
+  await request({ url: `/vision-records/${recordId}`, method: 'DELETE' })
+}
+
+export async function getVisionTrend(profileId: number): Promise<VisionTrend> {
+  await ready()
+  return request({ url: `/vision-trend?profile_id=${profileId}` })
 }

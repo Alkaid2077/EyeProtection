@@ -3,6 +3,7 @@
     "pages/record/index",
     "pages/sunshine/index",
     "pages/reports/index",
+    "pages/vision/index",
     "pages/profile/index",
     "pages/profile/create",
     "pages/manual-log/index",

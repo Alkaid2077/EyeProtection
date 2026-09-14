@@ -13,6 +13,7 @@
     <button class="switch" bindtap="switchProfile" aria-label="切换儿童档案">切换档案</button>
   </view>
 
+
   <view class="tabs" role="tablist" aria-label="报告周期">
     <button class="tab {{activeTab === 'day' ? 'active' : ''}}" data-tab="day" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'day'}}" aria-label="查看日报">今天</button>
     <button class="tab {{activeTab === 'week' ? 'active' : ''}}" data-tab="week" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'week'}}" aria-label="查看周报">本周</button>
@@ -44,4 +45,6 @@
     <view class="interpretation">{{activeReport.interpretation}}</view>
     <view class="muted source-note" wx:if="{{activeReport.interpretation_source === 'template'}}">AI 解读暂不可用，先展示已计算好的数据。</view>
   </block>
+
+  <button class="vision-entry" bindtap="openVision" aria-label="打开视力记录">查看与记录视力</button>
 </view>

@@ -1,0 +1,37 @@
+.vision { padding-top: 40rpx; }
+.topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 20rpx; }
+.topline .heading { margin-bottom: 8rpx; }
+.switch { min-height: 72rpx; margin: 0; padding: 8rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 999rpx; background: #fffdf8; color: #6f6f68; font-size: 24rpx; line-height: 1.5; white-space: nowrap; }
+.switch::after { border: 0; }
+.form-section, .trend-section, .history-section { margin-top: 48rpx; }
+.section-title { color: #252522; font-size: 32rpx; font-weight: 600; }
+.field { margin: 28rpx 0 0; }
+.label { display: block; margin-bottom: 12rpx; color: #45453f; font-size: 26rpx; }
+.input { width: 100%; min-height: 76rpx; box-sizing: border-box; padding: 18rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 16rpx; background: #faf9f5; color: #252522; font-size: 28rpx; }
+.picker-value { line-height: 40rpx; }
+.eye-row { display: flex; gap: 20rpx; }
+.eye-field { flex: 1; min-width: 0; }
+.eye-field .input { width: 100%; }
+.notes { min-height: 120rpx; }
+.advanced-toggle { margin: 30rpx 0 4rpx; padding: 14rpx 0; background: transparent; color: #8a6b32; font-size: 27rpx; text-align: left; }
+.advanced-toggle::after { border: 0; }
+.advanced-fields { padding-bottom: 6rpx; border-bottom: 1rpx solid #ece9e0; }
+.form-actions { display: flex; gap: 20rpx; margin-top: 32rpx; }
+.save { flex: 1; margin: 0; }
+.reset { min-width: 180rpx; margin: 0; }
+.error { margin-top: 18rpx; color: #9d3f35; font-size: 26rpx; line-height: 1.5; }
+.legend { display: flex; gap: 28rpx; margin-top: 18rpx; color: #6f6f68; font-size: 24rpx; }
+.dot { display: inline-block; width: 16rpx; height: 16rpx; margin-right: 8rpx; border-radius: 50%; }
+.left-dot { background: #8fbf9f; }
+.right-dot { background: #a9cbe8; }
+.trend-canvas { width: 100%; height: 240rpx; margin-top: 14rpx; }
+.empty-note { margin-top: 18rpx; color: #77776f; font-size: 26rpx; line-height: 1.6; }
+.record-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; padding: 24rpx 0; border-bottom: 1rpx solid #ece9e0; }
+.record-date { color: #252522; font-size: 28rpx; font-weight: 600; }
+.acuity { margin-top: 8rpx; color: #45453f; font-size: 28rpx; }
+.record-notes { margin-top: 8rpx; color: #77776f; font-size: 24rpx; line-height: 1.5; }
+.record-actions { display: flex; flex-shrink: 0; gap: 4rpx; }
+.text-action { min-width: 80rpx; min-height: 68rpx; margin: 0; padding: 8rpx; background: transparent; color: #6f6f68; font-size: 24rpx; }
+.text-action::after { border: 0; }
+.text-action.danger { color: #8f5148; }
+.retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }

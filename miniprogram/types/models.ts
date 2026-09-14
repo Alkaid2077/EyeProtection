@@ -65,3 +65,33 @@ export interface PeriodReport {
   interpretation: string
   interpretation_source: 'template' | 'llm'
 }
+
+export interface VisionRecord {
+  id: number
+  profile_id: number
+  exam_date: string
+  left_visual_acuity: number
+  right_visual_acuity: number
+  left_sphere: number | null
+  right_sphere: number | null
+  left_cylinder: number | null
+  right_cylinder: number | null
+  left_axis: number | null
+  right_axis: number | null
+  left_axial_length: number | null
+  right_axial_length: number | null
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface VisionTrendPoint {
+  exam_date: string
+  left_visual_acuity: number
+  right_visual_acuity: number
+}
+
+export interface VisionTrend {
+  profile_id: number
+  points: VisionTrendPoint[]
+}

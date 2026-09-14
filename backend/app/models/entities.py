@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Time, UniqueConstraint, func
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Time, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -30,6 +30,7 @@ class Profile(TimestampMixin, Base):
     daily_outdoor_goal_minutes: Mapped[int] = mapped_column(Integer, default=120)
     user: Mapped[User] = relationship(back_populates="profiles")
     outdoor_logs: Mapped[list["OutdoorLog"]] = relationship(cascade="all, delete-orphan")
+    vision_records: Mapped[list["VisionRecord"]] = relationship(cascade="all, delete-orphan")
 
 
 class OutdoorLog(TimestampMixin, Base):
@@ -43,6 +44,23 @@ class OutdoorLog(TimestampMixin, Base):
     location_text: Mapped[str | None] = mapped_column(String(100), nullable=True)
     activity_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
     source: Mapped[str] = mapped_column(String(20), default="manual")
+
+class VisionRecord(TimestampMixin, Base):
+    __tablename__ = "vision_records"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    exam_date: Mapped[date] = mapped_column(Date, index=True)
+    left_visual_acuity: Mapped[float] = mapped_column(Float)
+    right_visual_acuity: Mapped[float] = mapped_column(Float)
+    left_sphere: Mapped[float | None] = mapped_column(Float, nullable=True)
+    right_sphere: Mapped[float | None] = mapped_column(Float, nullable=True)
+    left_cylinder: Mapped[float | None] = mapped_column(Float, nullable=True)
+    right_cylinder: Mapped[float | None] = mapped_column(Float, nullable=True)
+    left_axis: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    right_axis: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    left_axial_length: Mapped[float | None] = mapped_column(Float, nullable=True)
+    right_axial_length: Mapped[float | None] = mapped_column(Float, nullable=True)
+    notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class AIUsage(TimestampMixin, Base):

@@ -82,5 +82,6 @@ Page({
     this.setData({ [key]: report, activeReport: report, comparisonText: comparisonText(report, tab) })
   },
 
+  openVision() { wx.navigateTo({ url: '/pages/vision/index' }) },
   switchProfile() { wx.switchTab({ url: '/pages/profile/index' }) },
 })
