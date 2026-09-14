@@ -5,13 +5,13 @@
 </view>
 <view class="page muted" wx:elif="{{loading}}">正在读取今天的记录…</view>
 <view class="page home" wx:else>
-  <button class="profile-switch" bindtap="openProfiles">
-    <view class="profile-switch-content">
-      <text>{{profile.nickname}}</text>
-      <text class="switch-label">切换档案</text>
+  <view class="profile-selector">
+    <view class="profile-name-module"><text>{{profile.nickname}}</text></view>
+    <button class="profile-switch-module" bindtap="openProfiles" aria-label="切换儿童档案">
+      <text>切换档案</text>
       <view class="chevron"></view>
-    </view>
-  </button>
+    </button>
+  </view>
   <view class="status">{{status}}</view>
   <button class="voice {{recording ? 'is-recording' : ''}}" disabled="{{processing}}" bindtouchstart="startVoice" bindtouchend="stopVoice" bindtouchcancel="stopVoice" aria-label="按住说话记录户外时间">
     <view class="sun-mark"><text class="voice-symbol">{{recording ? '松开结束' : '按住说话'}}</text></view>

@@ -1,0 +1,1 @@
+export const PROFILE_NICKNAME_MAX_LENGTH = 12

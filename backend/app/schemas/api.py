@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.constants import PROFILE_NICKNAME_MAX_LENGTH
+
 
 class DevAuthRequest(BaseModel):
     dev_subject: str = Field(default="local-parent", min_length=1, max_length=100)
@@ -14,13 +16,13 @@ class AuthResponse(BaseModel):
 
 
 class ProfileCreate(BaseModel):
-    nickname: str = Field(min_length=1, max_length=30)
+    nickname: str = Field(min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
     birth_year: int = Field(ge=1900, le=2100)
     daily_outdoor_goal_minutes: int = Field(default=120, ge=1, le=1440)
 
 
 class ProfileUpdate(BaseModel):
-    nickname: str | None = Field(default=None, min_length=1, max_length=30)
+    nickname: str | None = Field(default=None, min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
     birth_year: int | None = Field(default=None, ge=1900, le=2100)
     daily_outdoor_goal_minutes: int | None = Field(default=None, ge=1, le=1440)
 

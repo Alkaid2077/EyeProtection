@@ -57,3 +57,14 @@ def test_time_pair_validation(client, auth):
     assert client.patch(
         f"/profiles/{profile['id']}", headers=headers, json={"nickname": None}
     ).status_code == 422
+
+
+def test_profile_nickname_length_is_limited(client, auth):
+    headers = auth()
+    too_long = "阳光小队员" * 3
+    response = client.post("/profiles", headers=headers, json={"nickname": too_long, "birth_year": 2018})
+    assert response.status_code == 422
+
+    profile = make_profile(client, headers)
+    updated = client.patch(f"/profiles/{profile['id']}", headers=headers, json={"nickname": too_long})
+    assert updated.status_code == 422
