@@ -1,4 +1,3 @@
-from app.models.entities import OutdoorLog, Profile, User
+from app.models.entities import AIUsage, OutdoorLog, Profile, User
 
-__all__ = ["User", "Profile", "OutdoorLog"]
-
+__all__ = ["User", "Profile", "OutdoorLog", "AIUsage"]

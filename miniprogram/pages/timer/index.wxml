@@ -1,0 +1,31 @@
+<view class="page timer-page">
+  <view class="heading">户外计时</view>
+  <view class="muted" wx:if="{{phase === 'idle'}}">走到户外后开始，回来时结束。</view>
+  <block wx:if="{{phase === 'idle'}}">
+    <button class="primary action first-action" bindtap="start">开始户外</button>
+  </block>
+  <block wx:elif="{{phase === 'running'}}">
+    <view class="running-label">正在计时</view>
+    <view class="elapsed">{{elapsed}}</view>
+    <view class="muted">开始于 {{startTime}}</view>
+    <button class="primary action" bindtap="stop">结束户外</button>
+    <button class="secondary cancel" bindtap="cancel">取消计时</button>
+  </block>
+  <block wx:else>
+    <view class="confirm-title">确认这段户外时间</view>
+    <view class="field"><text class="label">日期</text><picker mode="date" value="{{date}}" bindchange="dateChange"><view class="input">{{date}}</view></picker></view>
+    <block wx:if="{{useTimes}}">
+      <view class="field"><text class="label">开始时间（可修改）</text><picker mode="time" value="{{startTime}}" data-field="startTime" bindchange="timeChange"><view class="input">{{startTime}}</view></picker></view>
+      <view class="field"><text class="label">结束时间（可修改）</text><picker mode="time" value="{{endTime}}" data-field="endTime" bindchange="timeChange"><view class="input">{{endTime}}</view></picker></view>
+      <button class="time-toggle" bindtap="omitTimes">省略具体起止时间</button>
+    </block>
+    <button class="time-toggle" wx:else bindtap="restoreTimes">恢复开始和结束时间</button>
+    <view class="field"><text class="label">时长（分钟，可修改）</text><input class="input" type="number" value="{{duration}}" bindinput="durationChange" /></view>
+    <view class="field"><text class="label">地点（可选）</text><input class="input" maxlength="100" value="{{location}}" bindinput="locationChange" placeholder="例如：小区公园" /></view>
+    <view class="warning" wx:if="{{warning}}">{{warning}}</view>
+    <view class="error" wx:if="{{error}}">{{error}}</view>
+    <button class="primary action" loading="{{saving}}" disabled="{{saving}}" bindtap="save">确认保存</button>
+    <button class="secondary cancel" disabled="{{saving}}" bindtap="cancel">取消并放弃</button>
+  </block>
+  <view class="error" wx:if="{{phase !== 'confirm' && error}}">{{error}}</view>
+</view>

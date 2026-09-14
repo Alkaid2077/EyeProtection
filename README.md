@@ -17,6 +17,15 @@ python -m uvicorn app.main:app --reload
 API 文档位于 `http://127.0.0.1:8000/docs`。生产环境将 `DATABASE_URL` 设置为
 `postgresql+psycopg://...` 后运行同一迁移命令。
 
+完成一次依赖安装后，也可以在仓库根目录一键启动：
+
+```powershell
+pnpm dev:backend
+```
+
+请保持该终端窗口开启。若微信开发者工具显示“暂时无法连接服务器”，先确认该命令仍在运行；
+脚本会自动执行迁移，并在后端已启动时直接提示，不会重复占用 8000 端口。
+
 ## 小程序
 
 1. 安装 Node.js 后在仓库根目录运行 `npm install` 和 `npm run typecheck`。

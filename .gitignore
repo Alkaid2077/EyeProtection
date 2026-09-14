@@ -9,4 +9,5 @@ __pycache__/
 miniprogram/miniprogram_npm/
 node_modules/
 .pnpm-store/
+.timer-test-build/
 project.private.config.json

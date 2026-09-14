@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Time, func
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Time, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -41,5 +41,14 @@ class OutdoorLog(TimestampMixin, Base):
     end_time: Mapped[time | None] = mapped_column(Time, nullable=True)
     duration_minutes: Mapped[int] = mapped_column(Integer)
     location_text: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    activity_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
     source: Mapped[str] = mapped_column(String(20), default="manual")
 
+
+class AIUsage(TimestampMixin, Base):
+    __tablename__ = "ai_usage"
+    __table_args__ = (UniqueConstraint("user_id", "date", name="uq_ai_usage_user_date"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    voice_parse_count: Mapped[int] = mapped_column(Integer, default=0)

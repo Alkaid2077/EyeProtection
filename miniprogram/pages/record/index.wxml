@@ -1,21 +1,52 @@
 <view class="page" wx:if="{{error}}">
   <view class="heading">暂时无法读取记录</view>
   <view class="muted">{{error}}</view>
+  <button class="secondary retry" bindtap="load">重新连接</button>
 </view>
 <view class="page muted" wx:elif="{{loading}}">正在读取今天的记录…</view>
 <view class="page home" wx:else>
-  <button class="profile-switch" bindtap="openProfiles">
-    <view class="profile-switch-content">
-      <text>{{profile.nickname}}</text>
-      <text class="switch-label">切换档案</text>
+  <view class="profile-selector">
+    <view class="profile-name-module"><text>{{profile.nickname}}</text></view>
+    <button class="profile-switch-module" bindtap="openProfiles" aria-label="切换儿童档案">
+      <text>切换档案</text>
       <view class="chevron"></view>
-    </view>
-  </button>
+    </button>
+  </view>
   <view class="status">{{status}}</view>
-  <view class="voice" aria-label="语音记录即将开放">
-    <view class="sun-mark"><view class="mic"></view></view>
-    <text class="voice-title">语音记录即将开放</text>
-    <text class="voice-hint">以后可以直接说出户外时间</text>
+  <button class="voice {{recording ? 'is-recording' : ''}}" disabled="{{processing}}" bindtouchstart="startVoice" bindtouchend="stopVoice" bindtouchcancel="stopVoice" aria-label="按住说话记录户外时间">
+    <view class="sun-mark"><text class="voice-symbol">{{recording ? '松开结束' : '按住说话'}}</text></view>
+    <text class="voice-title">{{recording ? '正在听你说' : (processing ? '正在解析…' : '按住说话')}}</text>
+    <text class="voice-hint">{{recording ? '说完户外日期、时长和地点' : '例如：今天在公园玩了一个小时'}}</text>
+  </button>
+  <view class="quota" wx:if="{{quota}}">今日 AI 语音 {{quota.used}} / {{quota.limit}}</view>
+  <view class="voice-error" wx:if="{{voiceError}}">{{voiceError}}</view>
+  <view class="voice-card" wx:if="{{voiceResult}}">
+    <view class="voice-card-title" wx:if="{{voiceResult.status === 'parsed'}}">请确认这段户外记录</view>
+    <view class="voice-card-title" wx:elif="{{voiceResult.status === 'clarification'}}">还需要确认一件事</view>
+    <view class="voice-card-title" wx:else>这次没有识别成户外记录</view>
+    <view class="muted transcript" wx:if="{{voiceResult.transcript}}">“{{voiceResult.transcript}}”</view>
+    <block wx:if="{{voiceResult.status === 'clarification'}}">
+      <view class="clarification">{{voiceResult.result.clarification_question}}</view>
+      <input class="voice-input" placeholder="例如：大约 1 小时" value="{{clarificationInput}}" bindinput="clarificationInput" maxlength="30" />
+      <button class="primary voice-action" loading="{{processing}}" bindtap="submitClarification">提交补充</button>
+    </block>
+    <block wx:elif="{{voiceResult.status === 'parsed'}}">
+      <view class="field"><text class="label">日期</text><picker mode="date" value="{{draft.date}}" bindchange="voiceDateChange"><view class="voice-input">{{draft.date}}</view></picker></view>
+      <block wx:if="{{useVoiceTimes}}">
+        <view class="field"><text class="label">开始时间（可选）</text><picker mode="time" value="{{draft.start_time}}" data-field="start_time" bindchange="voiceTimeChange"><view class="voice-input">{{draft.start_time}}</view></picker></view>
+        <view class="field"><text class="label">结束时间（可选）</text><picker mode="time" value="{{draft.end_time}}" data-field="end_time" bindchange="voiceTimeChange"><view class="voice-input">{{draft.end_time}}</view></picker></view>
+        <button class="time-toggle" bindtap="omitVoiceTimes">省略具体起止时间</button>
+      </block>
+      <view class="field"><text class="label">户外时长（分钟）</text><input class="voice-input" type="number" value="{{draft.duration_minutes}}" bindinput="voiceDurationChange" /></view>
+      <view class="field"><text class="label">地点（可选）</text><input class="voice-input" value="{{draft.location}}" data-field="location" bindinput="editVoiceField" maxlength="100" placeholder="例如：公园" /></view>
+      <button class="primary voice-action" loading="{{savingVoice}}" disabled="{{savingVoice}}" bindtap="saveVoice">确认保存</button>
+    </block>
+    <button class="secondary voice-cancel" bindtap="cancelVoice">取消</button>
   </view>
   <button class="manual secondary" bindtap="openManual">手动记录</button>
+  <view class="timer-entry" wx:if="{{timerState}}">
+    <text class="timer-entry-label">{{timerState.phase === 'running' ? '户外计时进行中' : '有一段计时待确认'}}</text>
+    <button class="timer-link" bindtap="openTimer">继续处理</button>
+  </view>
+  <button class="timer-start secondary" wx:else bindtap="openTimer">开始户外计时</button>
 </view>

@@ -8,4 +8,5 @@ page { background: #fffdf8; color: #252522; font-family: "PingFang SC", system-u
 .label { display: block; font-size: 28rpx; margin-bottom: 12rpx; }
 .input { background: #faf9f5; border: 2rpx solid #ece9e0; border-radius: 16rpx; padding: 24rpx; }
 .error { color: #9d3f35; font-size: 26rpx; margin: 20rpx 0; }
-
+.field-hint { color: #6f6f68; font-size: 24rpx; line-height: 1.5; margin-top: 8rpx; }
+.field-hint.warning { color: #9d3f35; }
