@@ -1,6 +1,7 @@
 <view class="page" wx:if="{{error}}">
   <view class="heading">暂时无法读取记录</view>
   <view class="muted">{{error}}</view>
+  <button class="secondary retry" bindtap="load">重新连接</button>
 </view>
 <view class="page muted" wx:elif="{{loading}}">正在读取今天的记录…</view>
 <view class="page home" wx:else>
