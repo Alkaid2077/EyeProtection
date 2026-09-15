@@ -27,4 +27,6 @@
 .vision-entry { min-height: 72rpx; margin: 40rpx auto 0; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
 .vision-entry::after { border: 0; }
 .knowledge-entry { min-height: 72rpx; margin: 12rpx auto 0; padding: 8rpx 18rpx; background: transparent; color: #52745c; font-size: 26rpx; }
+.share-entry { min-height: 72rpx; margin: 12rpx auto 0; padding: 8rpx 18rpx; background: transparent; color: #6b501d; font-size: 26rpx; }
+.share-entry::after { border: 0; }
 .knowledge-entry::after { border: 0; }

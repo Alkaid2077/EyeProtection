@@ -49,4 +49,5 @@
 
   <button class="vision-entry" bindtap="openVision" aria-label="打开视力记录">查看与记录视力</button>
   <button class="knowledge-entry" bindtap="openKnowledge" aria-label="打开固定审核护眼知识卡">听护眼小知识</button>
+  <button class="share-entry" bindtap="openShareCard" aria-label="生成不含儿童敏感信息的分享卡片">分享户外进步</button>
 </view>

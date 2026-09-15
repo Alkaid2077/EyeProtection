@@ -50,5 +50,6 @@ pnpm test:timer
 pnpm test:exercise
 pnpm test:child-voice
 pnpm test:runtime
+pnpm test:share-card
 git diff --check
 ```

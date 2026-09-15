@@ -2,6 +2,8 @@
 
 当前已完成 Roadmap M1–M10 的代码基线：儿童档案、手动/计时/语音户外记录、天气时段建议、周月报告、视力趋势、眼保健操安全占位与计划、月度打卡榜、儿童语音交接、报告 TTS 接口，以及上线前的稳定性和隐私保护。
 
+M11 已完成首个 P2 增强：家长可生成不含儿童昵称、地点或视力信息的周报/月度打卡分享卡片。OCR、GPS 建议和家庭协作仍按 P2 保持延期。
+
 眼保健操和医学知识内容目前刻意保持 `ready=false`：仓库不包含未经权威来源与人工审核的医疗动作、示意图或音频，也不会让 LLM 动态生成这些内容。
 
 ## 后端（本地 SQLite）
@@ -50,6 +52,7 @@ npm run test:timer
 npm run test:exercise
 npm run test:child-voice
 npm run test:runtime
+npm run test:share-card
 ```
 
 ## 上线准备

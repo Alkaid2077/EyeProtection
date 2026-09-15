@@ -1,0 +1,9 @@
+.share-page { text-align: center; }
+.privacy-note { margin-top: 16rpx; color: #6f6f68; font-size: 25rpx; line-height: 1.6; }
+.tabs { display: flex; gap: 16rpx; margin-top: 38rpx; border-bottom: 1rpx solid #ece9e0; }
+.tab { flex: 1; min-height: 76rpx; margin: 0; padding: 8rpx; background: transparent; color: #77776f; font-size: 27rpx; }
+.tab::after { border: 0; }
+.tab.active { color: #6b501d; border-bottom: 4rpx solid #f4b942; font-weight: 600; }
+.share-canvas { width: 600rpx; height: 760rpx; max-width: 100%; margin: 34rpx auto 0; border: 1rpx solid #ece9e0; border-radius: 20rpx; box-shadow: 0 10rpx 30rpx rgba(66, 62, 50, 0.06); }
+.share-button { margin-top: 34rpx; }
+.hint { margin-top: 16rpx; font-size: 24rpx; line-height: 1.6; }
