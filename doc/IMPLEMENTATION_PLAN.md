@@ -64,7 +64,7 @@ Codex 在修改代码前应确认：
 - 原生微信小程序 + TypeScript 基础项目
 - 4 个底部 tab 占位：
   - 记录
-  - 户眼侠
+  - 护眼
   - 报告
   - 我的
 - 首页符合低视觉负担设计
@@ -205,7 +205,7 @@ GET  /metrics/daily
 
 ---
 
-# Milestone 4｜户眼侠页 + Weather Recommendation
+# Milestone 4｜护眼页 + Weather Recommendation
 
 ## 目标
 让产品从“记录工具”升级为“行为管理工具”。

@@ -1,10 +1,11 @@
-import { createOutdoorLog, getAIQuota, getDailyMetrics, getProfiles, parseVoiceAudio, parseVoiceText } from '../../services/api'
+import { createOutdoorLog, getAIQuota, getDailyMetrics, getProfiles, getWeatherRecommendation, parseVoiceAudio, parseVoiceText } from '../../services/api'
 import type { AIQuota, VoiceParseResponse, VoiceParseResult } from '../../types/models'
 import { localDate } from '../../utils/date'
 import { readTimerState } from '../../utils/timer'
+import { openProfileSwitcher } from '../../utils/profile-navigation'
 
 Page({
-  data: { loading: true, profile: null as any, metrics: null as any, status: '', error: '', timerState: null as any, recording: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
+  data: { loading: true, profile: null as any, metrics: null as any, goalLabel: '', goalMinutes: 0, weatherTrend: '', weatherTemperature: '', error: '', timerState: null as any, recording: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
   recorder: null as any,
   pressTimer: null as any,
   recordingStartedAt: 0,
@@ -18,15 +19,19 @@ Page({
       const selected = Number(wx.getStorageSync('profileId'))
       const profile = profiles.find((item) => item.id === selected) || profiles[0]
       wx.setStorageSync('profileId', profile.id)
-      const metrics = await getDailyMetrics(profile.id, localDate())
-      let quota: AIQuota | null = null
-      try { quota = await getAIQuota() } catch (_) { /* quota is supplementary to the record home */ }
-      const status = metrics.goal_met ? `今天已完成 ${metrics.outdoor_minutes} 分钟户外活动时间` : `今天还差 ${metrics.remaining_minutes} 分钟户外活动时间`
-      this.setData({ profile, metrics, status, quota })
+      const [metrics, quota, weather] = await Promise.all([
+        getDailyMetrics(profile.id, localDate()),
+        getAIQuota().catch(() => null as AIQuota | null),
+        getWeatherRecommendation(profile.id).catch(() => null),
+      ])
+      const currentWeather = weather?.current_weather || null
+      const nextWeather = weather?.recommended_slots?.[0]?.weather || null
+      const weatherTrend = currentWeather ? `${currentWeather.condition}${nextWeather && nextWeather.condition !== currentWeather.condition ? ` → ${nextWeather.condition}` : ''}` : ''
+      this.setData({ profile, metrics, goalLabel: metrics.goal_met ? '今天已完成户外' : '今天还需户外', goalMinutes: metrics.goal_met ? metrics.outdoor_minutes : metrics.remaining_minutes, quota, weatherTrend, weatherTemperature: currentWeather ? `${Math.round(currentWeather.temperature_c)}℃` : '' })
     } catch (error) { this.setData({ error: (error as Error).message }) }
     finally { this.setData({ loading: false }) }
   },
-  openProfiles() { wx.switchTab({ url: '/pages/profile/index' }) },
+  openProfiles() { openProfileSwitcher('/pages/record/index') },
   openManual() { wx.navigateTo({ url: '/pages/manual-log/index' }) },
   openTimer() { wx.navigateTo({ url: '/pages/timer/index' }) },
   openChildVoice() { wx.navigateTo({ url: '/pages/child-voice/index' }) },

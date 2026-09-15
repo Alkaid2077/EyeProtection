@@ -37,7 +37,7 @@ export function ensureAuth(): Promise<void> {
 
 async function ready(): Promise<void> { await ensureAuth() }
 export async function getProfiles(): Promise<Profile[]> { await ready(); return request({ url: '/profiles' }) }
-type ProfileInput = Pick<Profile, 'nickname' | 'birth_year' | 'daily_outdoor_goal_minutes'> & { leaderboard_enabled?: boolean; leaderboard_display_nickname?: string }
+type ProfileInput = Pick<Profile, 'nickname' | 'daily_outdoor_goal_minutes'> & { birth_date?: string; birth_year?: number; leaderboard_enabled?: boolean; leaderboard_display_nickname?: string }
 export async function createProfile(data: ProfileInput): Promise<Profile> { await ready(); return request({ url: '/profiles', method: 'POST', data }) }
 export async function updateProfile(profileId: number, data: Partial<ProfileInput>): Promise<Profile> { await ready(); return request({ url: `/profiles/${profileId}`, method: 'PATCH', data }) }
 export async function deleteProfile(profileId: number): Promise<void> { await ready(); await request({ url: `/profiles/${profileId}`, method: 'DELETE' }) }

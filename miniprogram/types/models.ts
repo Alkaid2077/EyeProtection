@@ -1,4 +1,4 @@
-export interface Profile { id: number; nickname: string; birth_year: number; daily_outdoor_goal_minutes: number; leaderboard_enabled: boolean; leaderboard_display_nickname: string | null }
+export interface Profile { id: number; nickname: string; birth_year: number; birth_date: string | null; daily_outdoor_goal_minutes: number; leaderboard_enabled: boolean; leaderboard_display_nickname: string | null }
 export interface DailyMetrics { outdoor_minutes: number; daily_goal_minutes: number; remaining_minutes: number; goal_met: boolean }
 export type TimerPhase = 'running' | 'confirm'
 export interface TimerState {

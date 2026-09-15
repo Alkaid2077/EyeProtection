@@ -1,5 +1,6 @@
 import { getMonthlyLeaderboard, getProfiles, updateProfile } from '../../services/api'
 import type { LeaderboardType, MonthlyLeaderboard, Profile } from '../../types/models'
+import { openProfileSwitcher } from '../../utils/profile-navigation'
 
 Page({
   data: {
@@ -62,5 +63,5 @@ Page({
     }
   },
   displayNicknameInput(e: any) { this.setData({ displayNickname: e.detail.value, error: '' }) },
-  switchProfile() { wx.switchTab({ url: '/pages/profile/index' }) },
+  switchProfile() { openProfileSwitcher('/pages/leaderboard/index') },
 })

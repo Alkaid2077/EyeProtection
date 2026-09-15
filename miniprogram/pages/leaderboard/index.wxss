@@ -1,5 +1,5 @@
 .leaderboard { padding-top: 40rpx; }
-.topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 20rpx; }
+.topline { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
 .topline .heading { margin-bottom: 8rpx; }
 .switch { min-height: 72rpx; margin: 0; padding: 8rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 999rpx; background: #fffdf8; color: #6f6f68; font-size: 24rpx; line-height: 1.5; white-space: nowrap; }
 .switch::after, .privacy-button::after, .tab::after { border: 0; }

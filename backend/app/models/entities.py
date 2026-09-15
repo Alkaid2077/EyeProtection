@@ -27,6 +27,7 @@ class Profile(TimestampMixin, Base):
     profile_type: Mapped[str] = mapped_column(String(20), default="child")
     nickname: Mapped[str] = mapped_column(String(30))
     birth_year: Mapped[int] = mapped_column(Integer)
+    birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     daily_outdoor_goal_minutes: Mapped[int] = mapped_column(Integer, default=120)
     # Nationwide ranking is an explicit opt-in. Keep the default private.
     leaderboard_enabled: Mapped[bool] = mapped_column(default=False, nullable=False)

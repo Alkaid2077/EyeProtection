@@ -2,6 +2,7 @@ import { completeExercise, createExercisePlan, deleteExercisePlan, getExerciseCo
 import type { ExerciseContent, ExerciseLog, ExercisePlan, Profile } from '../../types/models'
 import { localDate } from '../../utils/date'
 import { canStartExercise, exerciseIndexAtElapsed, totalExerciseDuration } from '../../utils/exercise'
+import { openProfileSwitcher } from '../../utils/profile-navigation'
 
 type Mode = 'learn' | 'practice'
 type AudioState = 'ready' | 'playing' | 'paused' | 'unavailable'
@@ -63,7 +64,7 @@ Page({
   displayPlans(plans: ExercisePlan[]): DisplayPlan[] {
     return plans.map((plan) => ({ ...plan, dayLabel: WEEKDAYS[plan.weekday] || '未设置', timeLabel: String(plan.planned_time).slice(0, 5) }))
   },
-  switchProfile() { wx.switchTab({ url: '/pages/profile/index' }) },
+  switchProfile() { openProfileSwitcher('/pages/exercise/index') },
   setMode(event: any) {
     const mode = event.currentTarget.dataset.mode as Mode
     if (mode === 'learn') { this.stopTimer(); if (this.audio) this.audio.stop() }

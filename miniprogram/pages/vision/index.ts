@@ -1,6 +1,7 @@
 import { createVisionRecord, deleteVisionRecord, getProfiles, getVisionRecords, getVisionTrend, updateVisionRecord } from '../../services/api'
 import type { Profile, VisionRecord, VisionTrendPoint } from '../../types/models'
 import { localDate } from '../../utils/date'
+import { openProfileSwitcher } from '../../utils/profile-navigation'
 
 type VisionForm = {
   exam_date: string
@@ -160,5 +161,5 @@ Page({
     context.draw()
   },
 
-  switchProfile() { wx.switchTab({ url: '/pages/profile/index' }) },
+  switchProfile() { openProfileSwitcher('/pages/vision/index') },
 })

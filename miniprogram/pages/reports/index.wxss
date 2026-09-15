@@ -1,5 +1,5 @@
 .reports { padding-top: 40rpx; }
-.topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 20rpx; }
+.topline { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
 .topline .heading { margin-bottom: 8rpx; }
 .switch { min-height: 72rpx; margin: 0; padding: 8rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 999rpx; background: #fffdf8; color: #6f6f68; font-size: 24rpx; line-height: 1.5; white-space: nowrap; }
 .switch::after { border: 0; }
@@ -24,8 +24,6 @@
 .empty-note { margin-top: 34rpx; color: #77776f; font-size: 26rpx; line-height: 1.6; }
 .retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }
 
-.vision-entry { min-height: 72rpx; margin: 40rpx auto 0; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
-.vision-entry::after { border: 0; }
 .knowledge-entry { min-height: 72rpx; margin: 12rpx auto 0; padding: 8rpx 18rpx; background: transparent; color: #52745c; font-size: 26rpx; }
 .share-entry { min-height: 72rpx; margin: 12rpx auto 0; padding: 8rpx 18rpx; background: transparent; color: #6b501d; font-size: 26rpx; }
 .share-entry::after { border: 0; }

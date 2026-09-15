@@ -28,7 +28,7 @@
     "borderStyle": "white",
     "list": [
       { "pagePath": "pages/record/index", "text": "记录" },
-      { "pagePath": "pages/sunshine/index", "text": "户眼侠" },
+      { "pagePath": "pages/sunshine/index", "text": "护眼" },
       { "pagePath": "pages/reports/index", "text": "报告" },
       { "pagePath": "pages/profile/index", "text": "我的" }
     ]

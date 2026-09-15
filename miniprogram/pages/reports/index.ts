@@ -1,6 +1,7 @@
 import { downloadReportAudio, getDailyReport, getPeriodReport, getProfiles } from '../../services/api'
 import type { DailyReport, PeriodReport, Profile, ReportPeriod } from '../../types/models'
 import { localDate } from '../../utils/date'
+import { openProfileSwitcher } from '../../utils/profile-navigation'
 
 type ReportTab = 'day' | ReportPeriod
 
@@ -87,7 +88,6 @@ Page({
     this.setData({ [key]: report, activeReport: report, comparisonText: comparisonText(report, tab) })
   },
 
-  openVision() { wx.navigateTo({ url: '/pages/vision/index' }) },
   openKnowledge() { wx.navigateTo({ url: '/pages/knowledge/index' }) },
   openShareCard() { wx.navigateTo({ url: '/pages/share-card/index' }) },
   destroyAudio() {
@@ -116,5 +116,5 @@ Page({
       wx.showToast({ title: (error as Error).message, icon: 'none' })
     }
   },
-  switchProfile() { wx.switchTab({ url: '/pages/profile/index' }) },
+  switchProfile() { openProfileSwitcher('/pages/reports/index') },
 })

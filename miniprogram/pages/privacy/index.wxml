@@ -4,7 +4,7 @@
 
   <view class="section">
     <view class="section-title">儿童档案</view>
-    <view class="body">请使用昵称，不要填写真实姓名。出生年份只用于档案记录，不会出现在公开榜单。</view>
+    <view class="body">请使用昵称，不要填写真实姓名。出生日期只用于按公历显示年龄，不会出现在公开榜单。</view>
   </view>
   <view class="section">
     <view class="section-title">录音</view>

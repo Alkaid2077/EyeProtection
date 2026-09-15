@@ -1,6 +1,8 @@
 page { background: #fffdf8; color: #252522; font-family: "PingFang SC", system-ui, sans-serif; font-size: 30rpx; }
 .page { min-height: 100vh; box-sizing: border-box; padding: 48rpx 40rpx 64rpx; }
-.heading { font-size: 42rpx; font-weight: 600; margin-bottom: 16rpx; }
+.heading { display: flex; align-items: center; min-height: 58rpx; font-size: 42rpx; font-weight: 600; line-height: 1.35; margin-bottom: 16rpx; }
+.section-title { display: flex; align-items: center; justify-content: center; min-height: 48rpx; line-height: 1.4; text-align: center; }
+.primary, .secondary, .switch { display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .muted { color: #6f6f68; }
 .primary { background: #f4b942; color: #252522; border-radius: 999rpx; font-weight: 600; }
 .secondary { background: transparent; color: #6b501d; border: 2rpx solid #e8d7ae; border-radius: 999rpx; }

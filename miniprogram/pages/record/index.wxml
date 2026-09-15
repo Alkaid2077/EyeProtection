@@ -12,7 +12,14 @@
       <view class="chevron"></view>
     </button>
   </view>
-  <view class="status">{{status}}</view>
+  <view class="goal-summary">
+    <view class="goal-label">{{goalLabel}}</view>
+    <view class="goal-value"><text>{{goalMinutes}}</text><text class="goal-unit">分钟</text></view>
+  </view>
+  <view class="weather-strip" wx:if="{{weatherTrend}}" aria-label="今日天气 {{weatherTrend}}，{{weatherTemperature}}">
+    <view><text class="weather-label">今日天气</text><text class="weather-condition">{{weatherTrend}}</text></view>
+    <text class="weather-temperature">{{weatherTemperature}}</text>
+  </view>
   <button class="voice {{recording ? 'is-recording' : ''}}" disabled="{{processing}}" bindtouchstart="startVoice" bindtouchend="stopVoice" bindtouchcancel="stopVoice" aria-label="按住说话记录户外时间">
     <view class="sun-mark"><text class="voice-symbol">{{recording ? '松开结束' : '按住说话'}}</text></view>
     <text class="voice-title">{{recording ? '正在听你说' : (processing ? '正在解析…' : '按住说话')}}</text>

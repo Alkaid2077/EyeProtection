@@ -17,7 +17,8 @@ class AuthResponse(BaseModel):
 
 class ProfileCreate(BaseModel):
     nickname: str = Field(min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
-    birth_year: int = Field(ge=1900, le=2100)
+    birth_year: int | None = Field(default=None, ge=1900, le=2100)
+    birth_date: date | None = None
     daily_outdoor_goal_minutes: int = Field(default=120, ge=1, le=1440)
     leaderboard_enabled: bool = False
     leaderboard_display_nickname: str | None = Field(default=None, min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
@@ -34,6 +35,13 @@ class ProfileCreate(BaseModel):
 
     @model_validator(mode="after")
     def require_public_nickname_when_opted_in(self):
+        if self.birth_date is None and self.birth_year is None:
+            raise ValueError("请填写出生日期")
+        if self.birth_date is not None:
+            if self.birth_date > date.today():
+                raise ValueError("出生日期不能晚于今天")
+            if self.birth_year is not None and self.birth_year != self.birth_date.year:
+                raise ValueError("出生年份与出生日期不一致")
         if self.leaderboard_enabled and not self.leaderboard_display_nickname:
             raise ValueError("开启全国榜前请设置公开昵称")
         return self
@@ -42,6 +50,7 @@ class ProfileCreate(BaseModel):
 class ProfileUpdate(BaseModel):
     nickname: str | None = Field(default=None, min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
     birth_year: int | None = Field(default=None, ge=1900, le=2100)
+    birth_date: date | None = None
     daily_outdoor_goal_minutes: int | None = Field(default=None, ge=1, le=1440)
     leaderboard_enabled: bool | None = None
     leaderboard_display_nickname: str | None = Field(default=None, min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
@@ -63,12 +72,19 @@ class ProfileUpdate(BaseModel):
             raise ValueError("更新字段不能为 null")
         return data
 
+    @model_validator(mode="after")
+    def validate_birth_date(self):
+        if self.birth_date is not None and self.birth_date > date.today():
+            raise ValueError("出生日期不能晚于今天")
+        return self
+
 
 class ProfileRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     nickname: str
     birth_year: int
+    birth_date: date | None
     daily_outdoor_goal_minutes: int
     leaderboard_enabled: bool
     leaderboard_display_nickname: str | None

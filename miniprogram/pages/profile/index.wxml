@@ -3,7 +3,7 @@
   <view wx:for="{{profiles}}" wx:key="id" class="profile-row {{selectedId === item.id ? 'selected' : ''}}">
     <button class="profile-main" data-id="{{item.id}}" bindtap="select" aria-label="选择{{item.nickname}}档案">
       <view class="profile-name">{{item.nickname}}<text class="current" wx:if="{{selectedId === item.id}}">当前</text></view>
-      <view class="profile-meta">{{item.birth_year}} 年 · 目标 {{item.daily_outdoor_goal_minutes}} 分钟</view>
+      <view class="profile-meta">{{item.ageLabel}} · 每日目标 {{item.daily_outdoor_goal_minutes}} 分钟</view>
     </button>
     <view class="profile-actions">
       <button class="text-action" data-id="{{item.id}}" catchtap="edit">编辑</button>

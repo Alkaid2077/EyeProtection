@@ -179,7 +179,7 @@ id
 user_id
 profile_type
 nickname
-birth_year
+birth_date（公历完整日期；birth_year 仅保留为历史兼容字段）
 gender
 daily_outdoor_goal_minutes
 leaderboard_enabled
@@ -766,7 +766,7 @@ OutdoorLog
 ```text
 Weather
 → Recommendation
-→ 户眼侠页
+→ 护眼页
 ```
 
 ### Slice 6

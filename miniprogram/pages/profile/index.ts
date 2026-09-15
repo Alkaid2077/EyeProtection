@@ -1,10 +1,13 @@
 import { deleteProfile, getProfiles } from '../../services/api'
 import type { Profile } from '../../types/models'
+import { approximateAgeLabel, calendarAgeLabel } from '../../utils/age'
+import { localDate } from '../../utils/date'
+import { returnAfterProfileSelection } from '../../utils/profile-navigation'
 Page({
   data: { profiles: [] as any[], selectedId: 0, error: '' },
   onShow() { void this.load() },
-  async load() { try { this.setData({ profiles: await getProfiles(), selectedId: Number(wx.getStorageSync('profileId')) }) } catch (e) { this.setData({ error: (e as Error).message }) } },
-  select(e: any) { const id = Number(e.currentTarget.dataset.id); wx.setStorageSync('profileId', id); this.setData({ selectedId: id }); wx.switchTab({ url: '/pages/record/index' }) },
+  async load() { try { const profiles = (await getProfiles()).map((item) => ({ ...item, ageLabel: item.birth_date ? calendarAgeLabel(item.birth_date, localDate()) : approximateAgeLabel(item.birth_year, new Date().getFullYear()) })); this.setData({ profiles, selectedId: Number(wx.getStorageSync('profileId')) }) } catch (e) { this.setData({ error: (e as Error).message }) } },
+  select(e: any) { const id = Number(e.currentTarget.dataset.id); wx.setStorageSync('profileId', id); this.setData({ selectedId: id }); returnAfterProfileSelection() },
   edit(e: any) { wx.navigateTo({ url: `/pages/profile/create?id=${e.currentTarget.dataset.id}` }) },
   remove(e: any) {
     const id = Number(e.currentTarget.dataset.id)

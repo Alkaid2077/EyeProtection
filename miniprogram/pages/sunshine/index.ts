@@ -1,5 +1,6 @@
 import { getProfiles, getWeatherRecommendation } from '../../services/api'
 import type { Profile, RecommendationSlot, WeatherRecommendation } from '../../types/models'
+import { openProfileSwitcher } from '../../utils/profile-navigation'
 
 interface DisplaySlot extends RecommendationSlot {
   startLabel: string
@@ -49,10 +50,11 @@ Page({
       this.setData({ loading: false })
     }
   },
-  switchProfile() { wx.switchTab({ url: '/pages/profile/index' }) },
+  switchProfile() { openProfileSwitcher('/pages/sunshine/index') },
   openRecord() { wx.switchTab({ url: '/pages/record/index' }) },
   openExercise() { wx.navigateTo({ url: '/pages/exercise/index' }) },
   openLeaderboard() { wx.navigateTo({ url: '/pages/leaderboard/index' }) },
+  openVision() { wx.navigateTo({ url: '/pages/vision/index' }) },
   formatTime(e: any) {
     const value = String(e || '')
     return value.length >= 16 ? value.slice(11, 16) : value

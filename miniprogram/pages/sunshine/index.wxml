@@ -1,5 +1,5 @@
 <view class="page" wx:if="{{error}}">
-  <view class="heading">暂时无法读取户眼侠建议</view>
+  <view class="heading">暂时无法读取护眼建议</view>
   <view class="muted">{{error}}</view>
   <button class="secondary retry" bindtap="load">重新连接</button>
 </view>
@@ -7,7 +7,7 @@
 <view class="page sunshine" wx:else>
   <view class="topline">
     <view>
-      <view class="heading">户眼侠</view>
+      <view class="heading">今日护眼</view>
       <view class="muted">{{profile.nickname}} · 今天</view>
     </view>
     <button class="switch" bindtap="switchProfile" aria-label="切换儿童档案">切换档案</button>
@@ -34,6 +34,14 @@
       </view>
     </view>
     <view class="muted weather-note" wx:if="{{recommendation.weather_available && !recommendation.location_available}}">未开启定位，建议仅供通用参考。</view>
+  </view>
+
+  <view class="vision-section">
+    <view>
+      <view class="section-title">视力档案</view>
+      <view class="muted">单独记录检查结果，仅供家庭查看</view>
+    </view>
+    <button class="secondary vision-button" bindtap="openVision" aria-label="打开独立视力记录板块">查看记录</button>
   </view>
 
   <view class="exercise-section">

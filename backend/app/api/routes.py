@@ -137,7 +137,10 @@ def list_profiles(user: CurrentUser, db: Db):
 
 @router.post("/profiles", response_model=ProfileRead, status_code=status.HTTP_201_CREATED)
 def create_profile(payload: ProfileCreate, user: CurrentUser, db: Db):
-    profile = Profile(user_id=user.id, **payload.model_dump())
+    values = payload.model_dump()
+    if values["birth_date"] is not None:
+        values["birth_year"] = values["birth_date"].year
+    profile = Profile(user_id=user.id, **values)
     db.add(profile)
     db.commit()
     db.refresh(profile)
@@ -150,6 +153,8 @@ def update_profile(profile_id: int, payload: ProfileUpdate, user: CurrentUser, d
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
     updates = payload.model_dump(exclude_unset=True)
+    if "birth_date" in updates:
+        updates["birth_year"] = updates["birth_date"].year
     enabled = updates.get("leaderboard_enabled", profile.leaderboard_enabled)
     display_nickname = updates.get("leaderboard_display_nickname", profile.leaderboard_display_nickname)
     if enabled and not display_nickname:
