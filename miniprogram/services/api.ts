@@ -1,4 +1,4 @@
-import type { AIQuota, DailyMetrics, DailyReport, OutdoorLog, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
+import type { AIQuota, DailyMetrics, DailyReport, ExerciseContent, ExerciseLog, ExercisePlan, OutdoorLog, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
 
 const API_BASE = 'http://127.0.0.1:8000'
 let authInFlight: Promise<void> | null = null
@@ -79,4 +79,40 @@ export async function deleteVisionRecord(recordId: number): Promise<void> {
 export async function getVisionTrend(profileId: number): Promise<VisionTrend> {
   await ready()
   return request({ url: `/vision-trend?profile_id=${profileId}` })
+}
+
+export async function getExerciseContent(): Promise<ExerciseContent[]> {
+  await ready()
+  return request({ url: '/exercise-content' })
+}
+
+export async function getExercisePlans(profileId: number): Promise<ExercisePlan[]> {
+  await ready()
+  return request({ url: `/exercise-plans?profile_id=${profileId}` })
+}
+
+export async function createExercisePlan(profileId: number, data: { weekday: number; planned_time: string; enabled: boolean }): Promise<ExercisePlan> {
+  await ready()
+  return request({ url: '/exercise-plans', method: 'POST', data: { profile_id: profileId, ...data } })
+}
+
+export async function updateExercisePlan(planId: number, data: Partial<{ weekday: number; planned_time: string; enabled: boolean }>): Promise<ExercisePlan> {
+  await ready()
+  return request({ url: `/exercise-plans/${planId}`, method: 'PATCH', data })
+}
+
+export async function deleteExercisePlan(planId: number): Promise<void> {
+  await ready()
+  await request({ url: `/exercise-plans/${planId}`, method: 'DELETE' })
+}
+
+export async function getExerciseLogs(profileId: number, date?: string): Promise<ExerciseLog[]> {
+  await ready()
+  const dateQuery = date ? `&date=${date}` : ''
+  return request({ url: `/exercise-logs?profile_id=${profileId}${dateQuery}` })
+}
+
+export async function completeExercise(data: { profile_id: number; date: string; planned_time: string | null; content_version: string }): Promise<ExerciseLog> {
+  await ready()
+  return request({ url: '/exercise-logs', method: 'POST', data: { ...data, completed: true } })
 }

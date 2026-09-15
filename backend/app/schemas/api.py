@@ -218,3 +218,66 @@ class WeatherRecommendation(BaseModel):
     current_weather: WeatherHourRead | None = None
     recommended_slots: list[RecommendationSlotRead] = Field(default_factory=list)
     message: str
+
+class ExercisePlanCreate(BaseModel):
+    profile_id: int
+    weekday: int = Field(ge=0, le=6, description="周一为 0，周日为 6")
+    planned_time: time
+    enabled: bool = True
+
+
+class ExercisePlanUpdate(BaseModel):
+    weekday: int | None = Field(default=None, ge=0, le=6)
+    planned_time: time | None = None
+    enabled: bool | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_explicit_null(cls, data):
+        if isinstance(data, dict) and any(value is None for value in data.values()):
+            raise ValueError("update fields cannot be null")
+        return data
+
+
+class ExercisePlanRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    profile_id: int
+    weekday: int
+    planned_time: time
+    enabled: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class ExerciseLogCreate(BaseModel):
+    profile_id: int
+    date: date
+    planned_time: time | None = None
+    completed: bool = False
+    content_version: str = Field(min_length=1, max_length=50)
+
+
+class ExerciseLogRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    profile_id: int
+    date: date
+    planned_time: time | None
+    completed_at: datetime
+    content_version: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class ExerciseContentRead(BaseModel):
+    content_version: str
+    section_id: str
+    title: str
+    illustration_url: str | None
+    instruction: str
+    safety_note: str
+    audio_url: str | None
+    audio_status: Literal["unavailable", "available"]
+    ready: bool
+    duration_seconds: int = Field(ge=1)

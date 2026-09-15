@@ -4,6 +4,7 @@
     "pages/sunshine/index",
     "pages/reports/index",
     "pages/vision/index",
+    "pages/exercise/index",
     "pages/profile/index",
     "pages/profile/create",
     "pages/manual-log/index",

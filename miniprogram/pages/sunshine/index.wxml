@@ -39,9 +39,9 @@
   <view class="exercise-section">
     <view>
       <view class="section-title">眼保健操</view>
-      <view class="muted">跟练功能将在后续版本开放</view>
+      <view class="muted">先听固定讲解，再闭眼跟练</view>
     </view>
-    <button class="secondary exercise-button" disabled="true" aria-label="眼保健操即将开放">即将开放</button>
+    <button class="secondary exercise-button" bindtap="openExercise" aria-label="打开眼保健操学习和跟练">开始</button>
   </view>
   <button class="record-link" bindtap="openRecord">去记录户外时间</button>
 </view>

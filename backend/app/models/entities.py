@@ -31,6 +31,8 @@ class Profile(TimestampMixin, Base):
     user: Mapped[User] = relationship(back_populates="profiles")
     outdoor_logs: Mapped[list["OutdoorLog"]] = relationship(cascade="all, delete-orphan")
     vision_records: Mapped[list["VisionRecord"]] = relationship(cascade="all, delete-orphan")
+    exercise_plans: Mapped[list["ExercisePlan"]] = relationship(cascade="all, delete-orphan")
+    exercise_logs: Mapped[list["ExerciseLog"]] = relationship(cascade="all, delete-orphan")
 
 
 class OutdoorLog(TimestampMixin, Base):
@@ -70,3 +72,22 @@ class AIUsage(TimestampMixin, Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     date: Mapped[date] = mapped_column(Date, index=True)
     voice_parse_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ExercisePlan(TimestampMixin, Base):
+    __tablename__ = "exercise_plans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    weekday: Mapped[int] = mapped_column(Integer)
+    planned_time: Mapped[time] = mapped_column(Time)
+    enabled: Mapped[bool] = mapped_column(default=True)
+
+
+class ExerciseLog(TimestampMixin, Base):
+    __tablename__ = "exercise_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    planned_time: Mapped[time | None] = mapped_column(Time, nullable=True)
+    completed_at: Mapped[datetime] = mapped_column(DateTime)
+    content_version: Mapped[str] = mapped_column(String(50), default="review-required-v1")

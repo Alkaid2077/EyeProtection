@@ -95,3 +95,37 @@ export interface VisionTrend {
   profile_id: number
   points: VisionTrendPoint[]
 }
+
+export interface ExerciseContent {
+  content_version: string
+  section_id: string
+  title: string
+  illustration_url: string | null
+  instruction: string
+  safety_note: string
+  audio_url: string | null
+  audio_status: 'unavailable' | 'available'
+  ready: boolean
+  duration_seconds: number
+}
+
+export interface ExercisePlan {
+  id: number
+  profile_id: number
+  weekday: number
+  planned_time: string
+  enabled: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface ExerciseLog {
+  id: number
+  profile_id: number
+  date: string
+  planned_time: string | null
+  completed_at: string
+  content_version: string
+  created_at: string
+  updated_at: string
+}

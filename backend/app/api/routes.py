@@ -11,13 +11,19 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, Db
 from app.core.config import get_settings
-from app.models import OutdoorLog, Profile, VisionRecord
+from app.models import ExerciseLog, ExercisePlan, OutdoorLog, Profile, VisionRecord
 from app.repositories.outdoor import owned_profile
 from app.schemas.api import (
     AuthResponse,
     DailyMetrics,
     DailyReport,
     DevAuthRequest,
+    ExerciseContentRead,
+    ExerciseLogCreate,
+    ExerciseLogRead,
+    ExercisePlanCreate,
+    ExercisePlanRead,
+    ExercisePlanUpdate,
     OutdoorLogCreate,
     OutdoorLogRead,
     PeriodMetrics,
@@ -37,6 +43,7 @@ from app.schemas.api import (
 from app.schemas.voice import AIQuotaRead, OutdoorParseResult, VoiceParseResponse, VoiceTextRequest
 from app.services.ai_providers import ProviderError, get_asr_provider, get_llm_provider
 from app.services.auth import auth_service
+from app.services.exercise_content import get_exercise_content, is_exercise_content_ready
 from app.services.metrics import calculate_daily_metrics, calculate_period_metrics
 from app.services.quota import consume, ensure_available, quota
 from app.services.recommendation import find_suitable_slots
@@ -405,3 +412,100 @@ async def parse_voice_audio(
             pass
         data = b""
     return await _voice_response_async(db, user.id, profile_id, text)
+
+@router.get("/exercise-content", response_model=list[ExerciseContentRead])
+def exercise_content() -> list[ExerciseContentRead]:
+    return [
+        ExerciseContentRead(
+            content_version=item.content_version,
+            section_id=item.section_id,
+            title=item.title,
+            illustration_url=item.illustration_url,
+            instruction=item.instruction,
+            safety_note=item.safety_note,
+            audio_url=item.audio_url,
+            audio_status="available" if item.audio_url else "unavailable",
+            ready=item.ready,
+            duration_seconds=item.duration_seconds,
+        )
+        for item in get_exercise_content()
+    ]
+
+
+@router.get("/exercise-plans", response_model=list[ExercisePlanRead])
+def list_exercise_plans(user: CurrentUser, db: Db, profile_id: int = Query()):
+    if owned_profile(db, profile_id, user.id) is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    return db.scalars(
+        select(ExercisePlan).where(ExercisePlan.profile_id == profile_id).order_by(ExercisePlan.weekday, ExercisePlan.planned_time, ExercisePlan.id)
+    ).all()
+
+
+@router.post("/exercise-plans", response_model=ExercisePlanRead, status_code=status.HTTP_201_CREATED)
+def create_exercise_plan(payload: ExercisePlanCreate, user: CurrentUser, db: Db):
+    if owned_profile(db, payload.profile_id, user.id) is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    plan = ExercisePlan(**payload.model_dump())
+    db.add(plan)
+    db.commit()
+    db.refresh(plan)
+    return plan
+
+
+@router.patch("/exercise-plans/{plan_id}", response_model=ExercisePlanRead)
+def update_exercise_plan(plan_id: int, payload: ExercisePlanUpdate, user: CurrentUser, db: Db):
+    plan = db.scalar(select(ExercisePlan).join(Profile).where(ExercisePlan.id == plan_id, Profile.user_id == user.id))
+    if plan is None:
+        raise HTTPException(status_code=404, detail="眼保健操计划不存在")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(plan, field, value)
+    db.commit()
+    db.refresh(plan)
+    return plan
+
+
+@router.delete("/exercise-plans/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_exercise_plan(plan_id: int, user: CurrentUser, db: Db) -> Response:
+    plan = db.scalar(select(ExercisePlan).join(Profile).where(ExercisePlan.id == plan_id, Profile.user_id == user.id))
+    if plan is None:
+        raise HTTPException(status_code=404, detail="眼保健操计划不存在")
+    db.delete(plan)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/exercise-logs", response_model=list[ExerciseLogRead])
+def list_exercise_logs(
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    target_date: date | None = Query(default=None, alias="date"),
+):
+    if owned_profile(db, profile_id, user.id) is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    query = select(ExerciseLog).where(ExerciseLog.profile_id == profile_id)
+    if target_date:
+        query = query.where(ExerciseLog.date == target_date)
+    return db.scalars(query.order_by(ExerciseLog.date.desc(), ExerciseLog.completed_at.desc(), ExerciseLog.id.desc())).all()
+
+
+@router.post("/exercise-logs", response_model=ExerciseLogRead, status_code=status.HTTP_201_CREATED)
+def complete_exercise(payload: ExerciseLogCreate, user: CurrentUser, db: Db):
+    if owned_profile(db, payload.profile_id, user.id) is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    if not payload.completed:
+        raise HTTPException(status_code=422, detail="只有完成整套跟练后才能记录")
+    content = get_exercise_content()
+    if not is_exercise_content_ready(content, payload.content_version):
+        raise HTTPException(status_code=409, detail="固定审核内容尚未配置，暂不能记录完成")
+    log = ExerciseLog(
+        profile_id=payload.profile_id,
+        date=payload.date,
+        planned_time=payload.planned_time,
+        completed_at=datetime.now(),
+        content_version=payload.content_version,
+    )
+    db.add(log)
+    db.commit()
+    db.refresh(log)
+    return log

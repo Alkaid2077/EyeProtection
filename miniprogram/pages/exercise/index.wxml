@@ -1,0 +1,52 @@
+<view class="page" wx:if="{{error && !profile}}">
+  <view class="heading">暂时无法打开眼保健操</view>
+  <view class="muted">{{error}}</view>
+  <button class="secondary retry" bindtap="load">重新连接</button>
+</view>
+<view class="page muted" wx:elif="{{loading}}">正在准备练习内容…</view>
+<view class="page exercise" wx:else>
+  <view class="topline">
+    <view><view class="heading">眼保健操</view><view class="muted">{{profile.nickname}} · 少看屏幕，更多听和做</view></view>
+    <button class="switch" bindtap="switchProfile" aria-label="切换儿童档案">切换档案</button>
+  </view>
+
+  <view wx:if="{{error}}" class="error-banner" role="alert">{{error}}</view>
+
+  <view class="mode-tabs" role="tablist" aria-label="眼保健操模式">
+    <button class="mode-tab {{mode === 'learn' ? 'active' : ''}}" data-mode="learn" bindtap="setMode" role="tab" aria-selected="{{mode === 'learn'}}">先学一节</button>
+    <button class="mode-tab {{mode === 'practice' ? 'active' : ''}}" data-mode="practice" bindtap="startPractice" role="tab" aria-selected="{{mode === 'practice'}}" disabled="{{!contentReady}}">开始跟练</button>
+  </view>
+
+  <view wx:if="{{!content.length}}" class="empty-note">固定课程内容尚未配置，暂不能开始跟练。</view>
+  <block wx:elif="{{mode === 'learn'}}">
+    <view wx:if="{{contentReady}}" class="section-count">{{currentIndex + 1}} / {{content.length}}</view>
+    <view wx:if="{{!contentReady}}" class="content-unavailable">固定动作、示意图与音频正在进行权威内容审核，审核完成前不会开放学习、跟练或完成打卡。</view>
+    <image wx:if="{{contentReady && current.illustration_url}}" class="illustration" src="{{current.illustration_url}}" mode="aspectFit" aria-label="{{current.title}}动作示意图"></image>
+    <view wx:if="{{contentReady}}" class="section-title">{{current.title}}</view>
+    <view wx:if="{{contentReady}}" class="instruction">{{current.instruction}}</view>
+    <view class="safety">{{current.safety_note}}</view>
+    <view wx:if="{{contentReady}}" class="audio-line"><text>{{audioState === 'unavailable' ? '固定音频暂不可用' : audioState === 'playing' ? '正在播放固定音频' : audioState === 'paused' ? '音频已暂停' : '固定音频已就绪'}}</text><button class="audio-button" bindtap="pauseReplay" aria-label="暂停或重播固定音频">{{audioState === 'playing' ? '暂停' : '重播'}}</button></view>
+    <view class="learn-actions"><button class="secondary action" bindtap="previous" disabled="{{!contentReady || currentIndex === 0}}">上一步</button><button class="primary action" bindtap="next" disabled="{{!contentReady || currentIndex === content.length - 1}}">下一步</button></view>
+  </block>
+
+  <block wx:else>
+    <view class="practice-screen">
+      <view class="practice-state">{{practiceCompleted ? '跟练完成' : paused ? '已暂停' : '请闭上眼睛'}}</view>
+      <view class="practice-section">{{current.title}}</view>
+      <view class="timer">{{timerLabel}}</view>
+      <view class="audio-line compact"><text>{{audioState === 'unavailable' ? '固定音频暂不可用，按固定节拍继续' : '固定音频播放状态：' + audioState}}</text><button class="audio-button" bindtap="replayAudio" aria-label="重播当前固定音频">重播</button></view>
+      <view class="safety">{{current.safety_note}}</view>
+      <button class="primary pause-button" wx:if="{{!practiceCompleted}}" bindtap="pauseReplay" aria-label="暂停或继续跟练">{{paused ? '继续跟练' : '暂停跟练'}}</button>
+      <button class="secondary pause-button" wx:if="{{practiceCompleted}}" bindtap="setMode" data-mode="learn">回到学习模式</button>
+    </view>
+  </block>
+
+  <view class="plan-section">
+    <view class="section-title">护眼计划</view>
+    <view class="muted plan-hint">保存安排时间，不会自动打卡；微信提醒能力尚未接入。</view>
+    <view class="plan-form"><picker mode="selector" range="{{weekdayLabels}}" value="{{planWeekday}}" bindchange="planWeekdayChange"><view class="picker">{{weekdayLabels[planWeekday]}}</view></picker><picker mode="time" value="{{planTime}}" bindchange="planTimeChange"><view class="picker">{{planTime}}</view></picker><button class="secondary add-plan" loading="{{saving}}" bindtap="addPlan">添加</button></view>
+    <view wx:if="{{!plans.length}}" class="empty-note">还没有计划。</view>
+    <view wx:for="{{plans}}" wx:key="id" class="plan-row"><view><text class="plan-name">{{item.dayLabel}} {{item.timeLabel}}</text><text class="muted plan-status">{{item.enabled ? '计划启用' : '已暂停'}}</text></view><view class="plan-actions"><switch checked="{{item.enabled}}" data-id="{{item.id}}" bindchange="togglePlan" color="#8FBF9F" aria-label="启用或暂停{{item.dayLabel}}计划"></switch><button class="text-action danger" data-id="{{item.id}}" bindtap="removePlan">删除</button></view></view>
+    <view class="empty-note" wx:if="{{logs.length}}">今天已完成 {{logs.length}} 次跟练。</view>
+  </view>
+</view>
