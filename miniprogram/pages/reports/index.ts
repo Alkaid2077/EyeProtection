@@ -1,4 +1,4 @@
-import { getDailyReport, getPeriodReport, getProfiles } from '../../services/api'
+import { downloadReportAudio, getDailyReport, getPeriodReport, getProfiles } from '../../services/api'
 import type { DailyReport, PeriodReport, Profile, ReportPeriod } from '../../types/models'
 import { localDate } from '../../utils/date'
 
@@ -24,9 +24,13 @@ Page({
     monthly: null as PeriodReport | null,
     activeReport: null as DailyReport | PeriodReport | null,
     comparisonText: '',
+    audioState: 'idle' as 'idle' | 'loading' | 'playing' | 'paused' | 'unavailable',
   },
+  audio: null as any,
 
-  onShow() { void this.load() },
+  onShow() { this.destroyAudio(); void this.load() },
+  onHide() { if (this.audio && this.data.audioState === 'playing') { this.audio.pause(); this.setData({ audioState: 'paused' }) } },
+  onUnload() { this.destroyAudio() },
 
   async load() {
     this.setData({ loading: true, error: '' })
@@ -50,6 +54,7 @@ Page({
 
   async selectTab(event: any) {
     const tab = event.currentTarget.dataset.tab as ReportTab
+    this.destroyAudio()
     const cached = this.data[tab === 'day' ? 'daily' : tab === 'week' ? 'weekly' : 'monthly']
     if (cached) {
       this.setData({
@@ -83,5 +88,32 @@ Page({
   },
 
   openVision() { wx.navigateTo({ url: '/pages/vision/index' }) },
+  openKnowledge() { wx.navigateTo({ url: '/pages/knowledge/index' }) },
+  destroyAudio() {
+    if (this.audio) { this.audio.destroy(); this.audio = null }
+    this.setData({ audioState: 'idle' })
+  },
+  async toggleReportAudio() {
+    const profile = this.data.profile
+    const tab = this.data.activeTab
+    if (!profile || tab === 'day' || this.data.audioState === 'loading') return
+    if (this.audio && this.data.audioState === 'playing') { this.audio.pause(); this.setData({ audioState: 'paused' }); return }
+    if (this.audio && this.data.audioState === 'paused') { this.audio.play(); this.setData({ audioState: 'playing' }); return }
+    this.setData({ audioState: 'loading' })
+    try {
+      const filePath = await downloadReportAudio(profile.id, tab, localDate())
+      this.destroyAudio()
+      this.audio = wx.createInnerAudioContext()
+      this.audio.onPlay(() => this.setData({ audioState: 'playing' }))
+      this.audio.onPause(() => this.setData({ audioState: 'paused' }))
+      this.audio.onEnded(() => this.setData({ audioState: 'idle' }))
+      this.audio.onError(() => { this.setData({ audioState: 'unavailable' }); wx.showToast({ title: '报告语音暂不可用', icon: 'none' }) })
+      this.audio.src = filePath
+      this.audio.play()
+    } catch (error) {
+      this.setData({ audioState: 'unavailable' })
+      wx.showToast({ title: (error as Error).message, icon: 'none' })
+    }
+  },
   switchProfile() { wx.switchTab({ url: '/pages/profile/index' }) },
 })

@@ -6,6 +6,8 @@
     "pages/vision/index",
     "pages/exercise/index",
     "pages/leaderboard/index",
+    "pages/child-voice/index",
+    "pages/knowledge/index",
     "pages/profile/index",
     "pages/profile/create",
     "pages/manual-log/index",

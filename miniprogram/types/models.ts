@@ -144,3 +144,14 @@ export interface MonthlyLeaderboard {
   current_rank: number | null
   badges: MonthlyBadge[]
 }
+
+export interface KnowledgeCard {
+  card_id: string
+  title: string
+  duration_seconds: number
+  summary: string
+  audio_url: string | null
+  audio_status: 'available' | 'unavailable'
+  content_version: string
+  ready: boolean
+}

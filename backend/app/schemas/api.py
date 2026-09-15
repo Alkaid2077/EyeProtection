@@ -340,3 +340,14 @@ class MonthlyLeaderboard(BaseModel):
     current_checkin_days: int
     current_rank: int | None = None
     badges: list[MonthlyBadge] = Field(default_factory=list)
+
+
+class KnowledgeCardRead(BaseModel):
+    card_id: str
+    title: str
+    duration_seconds: int = Field(ge=1)
+    summary: str
+    audio_url: str | None
+    audio_status: Literal["available", "unavailable"]
+    content_version: str
+    ready: bool

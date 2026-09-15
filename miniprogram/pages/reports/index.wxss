@@ -19,8 +19,12 @@
 .interpretation { margin-top: 34rpx; padding: 24rpx 0; color: #45453f; font-size: 30rpx; line-height: 1.7; border-top: 1rpx solid #ece9e0; border-bottom: 1rpx solid #ece9e0; }
 .comparison { margin-top: 24rpx; color: #6b501d; font-size: 27rpx; }
 .source-note { margin-top: 16rpx; font-size: 24rpx; line-height: 1.5; }
+.report-audio { min-height: 72rpx; margin: 26rpx 0 0; padding: 8rpx 22rpx; border: 2rpx solid #e8d7ae; border-radius: 999rpx; background: transparent; color: #6b501d; font-size: 26rpx; }
+.report-audio::after { border: 0; }
 .empty-note { margin-top: 34rpx; color: #77776f; font-size: 26rpx; line-height: 1.6; }
 .retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }
 
 .vision-entry { min-height: 72rpx; margin: 40rpx auto 0; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
 .vision-entry::after { border: 0; }
+.knowledge-entry { min-height: 72rpx; margin: 12rpx auto 0; padding: 8rpx 18rpx; background: transparent; color: #52745c; font-size: 26rpx; }
+.knowledge-entry::after { border: 0; }

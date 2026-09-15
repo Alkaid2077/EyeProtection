@@ -16,6 +16,7 @@ def client(monkeypatch):
     # real ASR/LLM providers.
     monkeypatch.setenv("ASR_PROVIDER", "fake")
     monkeypatch.setenv("LLM_PROVIDER", "fake")
+    monkeypatch.setenv("TTS_PROVIDER", "fake")
     monkeypatch.setenv("WEATHER_PROVIDER", "fake")
     get_settings.cache_clear()
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)

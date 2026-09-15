@@ -1,4 +1,4 @@
-import type { AIQuota, DailyMetrics, DailyReport, ExerciseContent, ExerciseLog, ExercisePlan, MonthlyLeaderboard, OutdoorLog, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
+import type { AIQuota, DailyMetrics, DailyReport, ExerciseContent, ExerciseLog, ExercisePlan, KnowledgeCard, MonthlyLeaderboard, OutdoorLog, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
 
 const API_BASE = 'http://127.0.0.1:8000'
 let authInFlight: Promise<void> | null = null
@@ -122,4 +122,22 @@ export async function getMonthlyLeaderboard(profileId: number, boardType: 'frien
   await ready()
   const dateQuery = date ? '&date=' + date : ''
   return request({ url: '/leaderboards/monthly?profile_id=' + profileId + '&board_type=' + boardType + dateQuery })
+}
+
+export async function getKnowledgeCards(): Promise<KnowledgeCard[]> {
+  await ready()
+  return request({ url: '/knowledge-cards' })
+}
+
+export function downloadReportAudio(profileId: number, period: ReportPeriod, date: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    void ensureAuth().then(() => wx.downloadFile({
+      url: `${API_BASE}/reports/${period === 'week' ? 'weekly' : 'monthly'}/audio?profile_id=${profileId}&date=${date}`,
+      header: { Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}` },
+      success: (response: any) => response.statusCode >= 200 && response.statusCode < 300
+        ? resolve(response.tempFilePath)
+        : reject(new Error('报告语音暂不可用，文字报告仍可正常查看')),
+      fail: () => reject(new Error('报告语音暂不可用，文字报告仍可正常查看')),
+    })).catch(() => reject(new Error('报告语音暂不可用，文字报告仍可正常查看')))
+  })
 }

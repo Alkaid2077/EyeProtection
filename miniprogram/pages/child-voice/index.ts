@@ -1,0 +1,104 @@
+import { createOutdoorLog, getProfiles, parseVoiceAudio } from '../../services/api'
+import type { Profile, VoiceParseResult } from '../../types/models'
+import { childVoiceOutcome } from '../../utils/child-voice'
+
+type Stage = 'child' | 'handoff' | 'parent' | 'done'
+
+Page({
+  data: {
+    loading: true,
+    processing: false,
+    recording: false,
+    saving: false,
+    error: '',
+    profile: null as Profile | null,
+    stage: 'child' as Stage,
+    childMessage: '今天出去玩了吗？',
+    parentMessage: '',
+    canConfirm: false,
+    draft: null as VoiceParseResult | null,
+  },
+  recorder: null as any,
+  pressTimer: null as any,
+  recordingStartedAt: 0,
+  pageVisible: false,
+
+  onLoad() {
+    this.recorder = wx.getRecorderManager()
+    this.recorder.onStop((result: any) => { void this.handleRecording(result) })
+    this.recorder.onError(() => this.setData({ recording: false, processing: false, error: '录音没有成功，请交给家长检查录音权限。' }))
+  },
+  onShow() { this.pageVisible = true; if (!this.data.profile) void this.load() },
+  onHide() {
+    this.pageVisible = false
+    if (this.pressTimer) { clearTimeout(this.pressTimer); this.pressTimer = null }
+    if (this.data.recording) this.recorder.stop()
+    this.setData({ recording: false })
+  },
+  onUnload() { this.pageVisible = false; if (this.pressTimer) clearTimeout(this.pressTimer) },
+
+  async load() {
+    this.setData({ loading: true, error: '' })
+    try {
+      const profiles = await getProfiles()
+      if (!profiles.length) { wx.redirectTo({ url: '/pages/profile/create?first=1' }); return }
+      const selectedId = Number(wx.getStorageSync('profileId'))
+      const profile = profiles.find((item) => item.id === selectedId) || profiles[0]
+      wx.setStorageSync('profileId', profile.id)
+      this.setData({ profile })
+    } catch (error) { this.setData({ error: (error as Error).message }) }
+    finally { this.setData({ loading: false }) }
+  },
+  startVoice() {
+    if (!this.pageVisible || this.data.recording || this.data.processing || this.data.stage !== 'child') return
+    this.setData({ error: '' })
+    this.pressTimer = setTimeout(() => {
+      if (!this.pageVisible) return
+      this.recordingStartedAt = Date.now()
+      this.setData({ recording: true, childMessage: '正在听你说' })
+      this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1 })
+    }, 280)
+  },
+  stopVoice() {
+    if (this.pressTimer) { clearTimeout(this.pressTimer); this.pressTimer = null }
+    if (this.data.recording) this.recorder.stop()
+  },
+  async handleRecording(result: any) {
+    if (!this.pageVisible) return
+    const profileId = this.data.profile?.id
+    if (!profileId || !result?.tempFilePath) { this.setData({ recording: false, childMessage: '今天出去玩了吗？', error: '没有获得录音文件，请再试一次。' }); return }
+    const duration = Number(result.duration) > 0 ? Number(result.duration) / 1000 : (Date.now() - this.recordingStartedAt) / 1000
+    this.setData({ recording: false, processing: true, childMessage: '正在整理你说的话', error: '' })
+    try {
+      const outcome = childVoiceOutcome(await parseVoiceAudio(result.tempFilePath, profileId, duration))
+      if (!this.pageVisible) return
+      this.setData({ stage: 'handoff', ...outcome })
+    } catch (error) {
+      if (this.pageVisible) this.setData({ childMessage: '今天出去玩了吗？', error: (error as Error).message })
+    } finally { if (this.pageVisible) this.setData({ processing: false }) }
+  },
+  handToParent() { this.setData({ stage: 'parent', error: '' }) },
+  tryAgain() { this.setData({ stage: 'child', childMessage: '今天出去玩了吗？', parentMessage: '', canConfirm: false, draft: null, error: '' }) },
+  async save() {
+    const profile = this.data.profile
+    const draft = this.data.draft
+    if (!profile || !draft || !this.data.canConfirm || !draft.date || !draft.duration_minutes || this.data.saving) return
+    this.setData({ saving: true, error: '' })
+    try {
+      await createOutdoorLog({
+        profile_id: profile.id,
+        date: draft.date,
+        start_time: draft.start_time,
+        end_time: draft.end_time,
+        duration_minutes: Number(draft.duration_minutes),
+        location_text: draft.location,
+        activity_type: draft.activity,
+        source: 'voice',
+      })
+      this.setData({ stage: 'done', childMessage: '记录好啦，可以把手机放下了。' })
+    } catch (error) { this.setData({ error: (error as Error).message }) }
+    finally { this.setData({ saving: false }) }
+  },
+  cancel() { wx.navigateBack() },
+  openParentRecord() { wx.switchTab({ url: '/pages/record/index' }) },
+})

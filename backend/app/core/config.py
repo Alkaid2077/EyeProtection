@@ -10,10 +10,13 @@ class Settings(BaseSettings):
     cors_origins: str = "*"
     asr_provider: str = "fake"
     llm_provider: str = "fake"
+    tts_provider: str = "fake"
     ai_base_url: str = "https://api.openai.com/v1"
     ai_api_key: SecretStr | None = None
     asr_model: str = ""
     llm_model: str = ""
+    tts_model: str = ""
+    tts_voice: str = ""
     ai_timeout_seconds: float = 30
     llm_max_output_tokens: int = 500
     voice_daily_limit: int = 5

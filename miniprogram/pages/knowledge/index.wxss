@@ -1,0 +1,11 @@
+.knowledge { padding-top: 40rpx; }
+.intro { max-width: 620rpx; margin-top: 10rpx; font-size: 26rpx; line-height: 1.65; }
+.review-note { margin-top: 34rpx; padding: 22rpx; border: 1rpx solid #eadfca; border-radius: 16rpx; background: #faf9f5; color: #8f5148; font-size: 26rpx; line-height: 1.6; }
+.card { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding: 30rpx 0; border-bottom: 1rpx solid #ece9e0; }
+.card-copy { flex: 1; min-width: 0; }
+.card-title { color: #252522; font-size: 30rpx; font-weight: 600; line-height: 1.45; }
+.card-meta { margin-top: 8rpx; font-size: 23rpx; }
+.card-summary { margin-top: 12rpx; font-size: 25rpx; line-height: 1.55; }
+.play { min-width: 120rpx; min-height: 72rpx; margin: 0; padding: 8rpx 16rpx; border: 2rpx solid #e8d7ae; border-radius: 999rpx; background: transparent; color: #6b501d; font-size: 24rpx; }
+.play::after { border: 0; }
+.retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }

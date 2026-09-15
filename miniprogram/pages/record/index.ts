@@ -29,6 +29,7 @@ Page({
   openProfiles() { wx.switchTab({ url: '/pages/profile/index' }) },
   openManual() { wx.navigateTo({ url: '/pages/manual-log/index' }) },
   openTimer() { wx.navigateTo({ url: '/pages/timer/index' }) },
+  openChildVoice() { wx.navigateTo({ url: '/pages/child-voice/index' }) },
   startVoice() {
     if (this.data.recording || this.data.processing) return
     if (this.data.voiceResult) { this.setData({ voiceError: '请先确认或取消当前语音记录。' }); return }

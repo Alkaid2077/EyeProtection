@@ -24,6 +24,7 @@ from app.schemas.api import (
     ExercisePlanCreate,
     ExercisePlanRead,
     ExercisePlanUpdate,
+    KnowledgeCardRead,
     MonthlyLeaderboard,
     OutdoorLogCreate,
     OutdoorLogRead,
@@ -42,9 +43,10 @@ from app.schemas.api import (
     WeatherRecommendation,
 )
 from app.schemas.voice import AIQuotaRead, OutdoorParseResult, VoiceParseResponse, VoiceTextRequest
-from app.services.ai_providers import ProviderError, get_asr_provider, get_llm_provider
+from app.services.ai_providers import ProviderError, get_asr_provider, get_llm_provider, get_tts_provider
 from app.services.auth import auth_service
 from app.services.exercise_content import get_exercise_content, is_exercise_content_ready
+from app.services.knowledge_content import get_knowledge_cards
 from app.services.leaderboard import build_monthly_leaderboard
 from app.services.metrics import calculate_daily_metrics, calculate_period_metrics
 from app.services.quota import consume, ensure_available, quota
@@ -56,6 +58,49 @@ from app.services.weather import get_weather_provider
 
 router = APIRouter()
 _voice_last_request: dict[int, float] = {}
+
+
+@router.get("/knowledge-cards", response_model=list[KnowledgeCardRead])
+def knowledge_cards(_user: CurrentUser) -> list[KnowledgeCardRead]:
+    return [
+        KnowledgeCardRead(
+            card_id=item.card_id,
+            title=item.title,
+            duration_seconds=item.duration_seconds,
+            summary=item.summary,
+            audio_url=item.audio_url,
+            audio_status="available" if item.audio_url else "unavailable",
+            content_version=item.content_version,
+            ready=item.ready,
+        )
+        for item in get_knowledge_cards()
+    ]
+
+
+@router.get("/reports/{period_type}/audio")
+async def report_audio(
+    period_type: Literal["weekly", "monthly"],
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    target_date: date | None = Query(default=None, alias="date"),
+) -> Response:
+    profile = owned_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    report = await build_period_report(
+        db,
+        profile,
+        "week" if period_type == "weekly" else "month",
+        target_date or date.today(),
+    )
+    try:
+        audio, media_type = await get_tts_provider(get_settings().tts_provider).synthesize(report.interpretation)
+    except ProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="报告语音服务暂不可用") from exc
+    return Response(content=audio, media_type=media_type, headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/leaderboards/monthly", response_model=MonthlyLeaderboard)

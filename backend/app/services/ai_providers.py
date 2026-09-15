@@ -30,6 +30,13 @@ class LLMProvider(ABC):
         raise ProviderError("报告解读服务尚未配置")
 
 
+class TTSProvider(ABC):
+    @abstractmethod
+    async def synthesize(self, text: str) -> tuple[bytes, str]:
+        """Return encoded audio bytes and its media type."""
+        raise NotImplementedError
+
+
 class FakeASRProvider(ASRProvider):
     """Development-only provider: treats UTF-8 audio fixtures as transcript text."""
 
@@ -57,6 +64,11 @@ class FakeLLMProvider(LLMProvider):
         if total == 0:
             return "这段时间还没有户外记录，可以从一次轻松的户外活动开始。"
         return f"这段时间共记录 {total} 分钟户外活动，其中 {goals} 天达到每日目标，{checkins} 天获得有效打卡。"
+
+
+class FakeTTSProvider(TTSProvider):
+    async def synthesize(self, text: str) -> tuple[bytes, str]:
+        raise ProviderError("报告语音服务尚未配置")
 
 
 class OpenAICompatibleASRProvider(ASRProvider):
@@ -162,6 +174,38 @@ class OpenAICompatibleLLMProvider(LLMProvider):
             raise ProviderError("报告解读服务暂不可用") from exc
 
 
+class OpenAICompatibleTTSProvider(TTSProvider):
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
+    async def synthesize(self, text: str) -> tuple[bytes, str]:
+        api_key = self.settings.ai_api_key.get_secret_value() if self.settings.ai_api_key else ""
+        if not api_key or not self.settings.tts_model or not self.settings.tts_voice:
+            raise ProviderError("报告语音服务尚未配置")
+        try:
+            async with httpx.AsyncClient(
+                base_url=self.settings.ai_base_url.rstrip("/"),
+                timeout=self.settings.ai_timeout_seconds,
+                headers={"Authorization": f"Bearer {api_key}"},
+            ) as client:
+                response = await client.post(
+                    "/audio/speech",
+                    json={
+                        "model": self.settings.tts_model,
+                        "voice": self.settings.tts_voice,
+                        "input": text,
+                        "response_format": "mp3",
+                    },
+                )
+                response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise ProviderError("报告语音服务暂不可用") from exc
+        if not response.content:
+            raise ProviderError("报告语音服务暂不可用")
+        media_type = response.headers.get("content-type", "audio/mpeg").split(";", 1)[0]
+        return response.content, media_type if media_type.startswith("audio/") else "audio/mpeg"
+
+
 def get_asr_provider(name: str) -> ASRProvider:
     if name == "fake":
         return FakeASRProvider()
@@ -176,3 +220,11 @@ def get_llm_provider(name: str) -> LLMProvider:
     if name == "openai_compatible":
         return OpenAICompatibleLLMProvider(get_settings())
     raise ProviderError(f"未配置 LLM provider: {name}")
+
+
+def get_tts_provider(name: str) -> TTSProvider:
+    if name == "fake":
+        return FakeTTSProvider()
+    if name == "openai_compatible":
+        return OpenAICompatibleTTSProvider(get_settings())
+    raise ProviderError(f"未配置 TTS provider: {name}")
