@@ -11,3 +11,4 @@ node_modules/
 .pnpm-store/
 .timer-test-build/
 project.private.config.json
+backend/.env

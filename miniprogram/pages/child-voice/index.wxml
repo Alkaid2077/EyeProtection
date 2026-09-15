@@ -5,7 +5,7 @@
 </view>
 <view class="page muted" wx:elif="{{loading}}">正在准备…</view>
 <view class="page child" wx:else>
-  <view wx:if="{{stage === 'child'}} class="child-stage">
+  <view wx:if="{{stage === 'child'}}" class="child-stage">
     <view class="question">{{childMessage}}</view>
     <button class="voice {{recording ? 'recording' : ''}}" disabled="{{processing}}" bindtouchstart="startVoice" bindtouchend="stopVoice" bindtouchcancel="stopVoice" aria-label="按住告诉我今天的户外活动">
       <view class="sun-mark">{{recording ? '松开' : '按住说'}}</view>
