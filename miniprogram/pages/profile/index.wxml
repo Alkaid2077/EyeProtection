@@ -10,5 +10,7 @@
       <button class="text-action danger" data-id="{{item.id}}" catchtap="remove">删除</button>
     </view>
   </view>
-  <button class="primary add" bindtap="create">创建儿童档案</button><view class="error" wx:if="{{error}}">{{error}}</view>
+  <button class="primary add" bindtap="create">创建儿童档案</button>
+  <button class="privacy-link" bindtap="openPrivacy">隐私与数据说明</button>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
 </view>

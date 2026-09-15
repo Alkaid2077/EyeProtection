@@ -1,19 +1,31 @@
 import type { AIQuota, DailyMetrics, DailyReport, ExerciseContent, ExerciseLog, ExercisePlan, KnowledgeCard, MonthlyLeaderboard, OutdoorLog, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
+import { getRuntimeConfig, networkFailureMessage } from '../config/runtime'
 
-const API_BASE = 'http://127.0.0.1:8000'
 let authInFlight: Promise<void> | null = null
 
 function request<T>(options: any): Promise<T> {
+  const runtime = getRuntimeConfig()
   return new Promise((resolve, reject) => wx.request({
     ...options,
-    url: `${API_BASE}${options.url}`,
+    url: `${runtime.apiBaseUrl}${options.url}`,
+    timeout: runtime.requestTimeoutMs,
     header: { 'content-type': 'application/json', Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}`, ...options.header },
     success: (response: any) => response.statusCode >= 200 && response.statusCode < 300 ? resolve(response.data as T) : reject(new Error(response.data?.detail || '请求失败')),
-    fail: () => reject(new Error('暂时无法连接服务，请稍后再试')),
+    fail: (error: any) => reject(new Error(networkFailureMessage(error))),
   }))
 }
 
 export function ensureAuth(): Promise<void> {
+  let runtime
+  try {
+    runtime = getRuntimeConfig()
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error('小程序服务配置无效'))
+  }
+  if (!runtime.allowDevelopmentAuth) {
+    if (String(wx.getStorageSync('accessToken') || '').startsWith('dev:')) wx.removeStorageSync('accessToken')
+    return Promise.reject(new Error('微信登录尚未配置，当前版本不能使用开发身份'))
+  }
   if (wx.getStorageSync('accessToken')) return Promise.resolve()
   if (!authInFlight) {
     authInFlight = request<{ access_token: string }>({ url: '/auth/dev', method: 'POST', data: { dev_subject: 'miniprogram-local-parent' }, header: { Authorization: '' } })
@@ -35,14 +47,16 @@ export async function getAIQuota(): Promise<AIQuota> { await ready(); return req
 export async function parseVoiceText(profileId: number, text: string): Promise<VoiceParseResponse> { await ready(); return request({ url: '/ai/voice/parse-text', method: 'POST', data: { profile_id: profileId, text } }) }
 export function parseVoiceAudio(filePath: string, profileId: number, durationSeconds: number): Promise<VoiceParseResponse> {
   return new Promise((resolve, reject) => {
-    void ensureAuth().then(() => wx.uploadFile({ url: `${API_BASE}/ai/voice/parse`, filePath, name: 'audio', formData: { profile_id: String(profileId), duration_seconds: String(Math.max(1, Math.round(durationSeconds))) }, header: { Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}` }, success: (response: any) => { try { const data = JSON.parse(response.data); response.statusCode >= 200 && response.statusCode < 300 ? resolve(data) : reject(new Error(data?.detail || '语音解析失败')) } catch (_) { reject(new Error('语音解析返回格式错误')) } }, fail: () => reject(new Error('暂时无法连接服务，请稍后再试')) })).catch((error) => reject(error instanceof Error ? error : new Error('语音上传失败')))
+    void ensureAuth().then(() => {
+      const runtime = getRuntimeConfig()
+      return wx.uploadFile({ url: `${runtime.apiBaseUrl}/ai/voice/parse`, timeout: runtime.requestTimeoutMs, filePath, name: 'audio', formData: { profile_id: String(profileId), duration_seconds: String(Math.max(1, Math.round(durationSeconds))) }, header: { Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}` }, success: (response: any) => { try { const data = JSON.parse(response.data); response.statusCode >= 200 && response.statusCode < 300 ? resolve(data) : reject(new Error(data?.detail || '语音解析失败')) } catch (_) { reject(new Error('语音解析返回格式错误')) } }, fail: (error: any) => reject(new Error(networkFailureMessage(error))) })
+    }).catch((error) => reject(error instanceof Error ? error : new Error('语音上传失败')))
   })
 }
 
 export async function getWeatherRecommendation(profileId: number, location?: { latitude: number; longitude: number }): Promise<WeatherRecommendation> {
   await ready()
-  const locationQuery = location ? `&latitude=${location.latitude}&longitude=${location.longitude}` : ''
-  return request({ url: `/weather/recommendation?profile_id=${profileId}${locationQuery}` })
+  return request({ url: '/weather/recommendation', method: 'POST', data: { profile_id: profileId, ...location } })
 }
 
 export async function getDailyReport(profileId: number, date: string): Promise<DailyReport> {
@@ -131,13 +145,16 @@ export async function getKnowledgeCards(): Promise<KnowledgeCard[]> {
 
 export function downloadReportAudio(profileId: number, period: ReportPeriod, date: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    void ensureAuth().then(() => wx.downloadFile({
-      url: `${API_BASE}/reports/${period === 'week' ? 'weekly' : 'monthly'}/audio?profile_id=${profileId}&date=${date}`,
+    void ensureAuth().then(() => {
+      const runtime = getRuntimeConfig()
+      return wx.downloadFile({
+      url: `${runtime.apiBaseUrl}/reports/${period === 'week' ? 'weekly' : 'monthly'}/audio?profile_id=${profileId}&date=${date}`,
+      timeout: runtime.requestTimeoutMs,
       header: { Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}` },
       success: (response: any) => response.statusCode >= 200 && response.statusCode < 300
         ? resolve(response.tempFilePath)
         : reject(new Error('报告语音暂不可用，文字报告仍可正常查看')),
       fail: () => reject(new Error('报告语音暂不可用，文字报告仍可正常查看')),
-    })).catch(() => reject(new Error('报告语音暂不可用，文字报告仍可正常查看')))
+    })}).catch(() => reject(new Error('报告语音暂不可用，文字报告仍可正常查看')))
   })
 }

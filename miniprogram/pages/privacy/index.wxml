@@ -1,0 +1,26 @@
+<view class="page">
+  <view class="heading">隐私与数据说明</view>
+  <view class="lead">只收集完成护眼记录所需的信息，并尽量少展示。</view>
+
+  <view class="section">
+    <view class="section-title">儿童档案</view>
+    <view class="body">请使用昵称，不要填写真实姓名。出生年份只用于档案记录，不会出现在公开榜单。</view>
+  </view>
+  <view class="section">
+    <view class="section-title">录音</view>
+    <view class="body">只有主动按住录音时才会使用麦克风。录音用于识别本次户外记录，不会让儿童自动保存，仍需家长确认。</view>
+  </view>
+  <view class="section">
+    <view class="section-title">定位</view>
+    <view class="body">定位可拒绝。允许后仅发送约 0.1 度精度的粗略坐标用于天气参考，不保存定位坐标；拒绝不影响记录功能。</view>
+  </view>
+  <view class="section">
+    <view class="section-title">公开展示</view>
+    <view class="body">全国榜默认关闭。主动开启后只公开另行设置的公开昵称、当月有效打卡天数和排名，不公开档案昵称、位置或视力数据。</view>
+  </view>
+  <view class="section">
+    <view class="section-title">删除</view>
+    <view class="body">可在“我的”删除儿童档案；该档案下的户外、视力、眼保健操记录及榜单设置会一并删除且无法恢复。</view>
+  </view>
+  <view class="notice">本页面是产品内简明说明。正式发布前还需由运营主体审核并发布完整隐私保护指引。</view>
+</view>

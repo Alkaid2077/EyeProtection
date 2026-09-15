@@ -15,6 +15,8 @@ def client(monkeypatch):
     # Tests must stay deterministic even when the developer's local .env uses
     # real ASR/LLM providers.
     monkeypatch.setenv("ASR_PROVIDER", "fake")
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("DEV_AUTH_ENABLED", "true")
     monkeypatch.setenv("LLM_PROVIDER", "fake")
     monkeypatch.setenv("TTS_PROVIDER", "fake")
     monkeypatch.setenv("WEATHER_PROVIDER", "fake")

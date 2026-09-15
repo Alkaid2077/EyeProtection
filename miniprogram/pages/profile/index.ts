@@ -11,7 +11,7 @@ Page({
     const profile = this.data.profiles.find((item: Profile) => item.id === id)
     wx.showModal({
       title: `删除${profile?.nickname || '这个档案'}？`,
-      content: '该档案下的户外记录也会一并删除，此操作无法撤销。',
+      content: '该档案及其户外、视力、眼保健操和榜单设置会一并删除，此操作无法撤销。',
       confirmText: '删除',
       confirmColor: '#9D3F35',
       success: async (result: any) => {
@@ -31,4 +31,5 @@ Page({
     })
   },
   create() { wx.navigateTo({ url: '/pages/profile/create' }) },
+  openPrivacy() { wx.navigateTo({ url: '/pages/privacy/index' }) },
 })

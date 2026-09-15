@@ -41,6 +41,7 @@ from app.schemas.api import (
     VisionTrend,
     WeatherHourRead,
     WeatherRecommendation,
+    WeatherRecommendationRequest,
 )
 from app.schemas.voice import AIQuotaRead, OutdoorParseResult, VoiceParseResponse, VoiceTextRequest
 from app.services.ai_providers import ProviderError, get_asr_provider, get_llm_provider, get_tts_provider
@@ -122,6 +123,9 @@ def monthly_leaderboard(
 
 @router.post("/auth/dev", response_model=AuthResponse)
 def dev_auth(payload: DevAuthRequest, db: Db) -> AuthResponse:
+    settings = get_settings()
+    if settings.app_env != "development" or not settings.dev_auth_enabled:
+        raise HTTPException(status_code=404, detail="开发身份未启用")
     _, token = auth_service.authenticate(db, payload.dev_subject)
     return AuthResponse(access_token=token)
 
@@ -338,6 +342,38 @@ async def weather_recommendation(
     longitude: float | None = Query(default=None, ge=-180, le=180),
     current_time: datetime | None = Query(default=None),
 ):
+    if (latitude is None) != (longitude is None):
+        raise HTTPException(status_code=422, detail="经纬度必须同时提供")
+    return await _build_weather_recommendation(
+        user, db, profile_id, latitude, longitude, current_time
+    )
+
+
+@router.post("/weather/recommendation", response_model=WeatherRecommendation)
+async def weather_recommendation_private(
+    payload: WeatherRecommendationRequest,
+    user: CurrentUser,
+    db: Db,
+):
+    """Use a request body so coarse coordinates do not appear in access-log URLs."""
+    return await _build_weather_recommendation(
+        user,
+        db,
+        payload.profile_id,
+        payload.latitude,
+        payload.longitude,
+        payload.current_time,
+    )
+
+
+async def _build_weather_recommendation(
+    user,
+    db,
+    profile_id: int,
+    latitude: float | None,
+    longitude: float | None,
+    current_time: datetime | None,
+):
     profile = owned_profile(db, profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
@@ -355,9 +391,11 @@ async def weather_recommendation(
         response.weather_available = True
         response.message = "今日户外目标已完成，按孩子状态自由活动即可。"
         return response
-    coarse_location = (
-        {"latitude": round(latitude, 1), "longitude": round(longitude, 1)} if location_available else None
-    )
+    if location_available:
+        assert latitude is not None and longitude is not None
+        coarse_location = {"latitude": round(latitude, 1), "longitude": round(longitude, 1)}
+    else:
+        coarse_location = None
     try:
         weather = await get_weather_provider(get_settings().weather_provider).get_hourly_weather(
             coarse_location, start=now,

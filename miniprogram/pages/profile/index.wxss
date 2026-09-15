@@ -10,3 +10,5 @@
 .text-action::after { border: none; }
 .text-action.danger { color: #8f5148; }
 .add { margin-top: 48rpx; }
+.privacy-link { min-height: 80rpx; margin: 26rpx auto 0; padding: 10rpx 24rpx; background: transparent; color: #6f6f68; font-size: 25rpx; line-height: 1.6; }
+.privacy-link::after { border: 0; }

@@ -237,6 +237,19 @@ class RecommendationSlotRead(BaseModel):
     weather: WeatherHourRead
 
 
+class WeatherRecommendationRequest(BaseModel):
+    profile_id: int
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    current_time: datetime | None = None
+
+    @model_validator(mode="after")
+    def require_complete_location(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("latitude and longitude must be provided together")
+        return self
+
+
 class WeatherRecommendation(BaseModel):
     profile_id: int
     date: date

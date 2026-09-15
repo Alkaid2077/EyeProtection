@@ -8,6 +8,7 @@
     "pages/leaderboard/index",
     "pages/child-voice/index",
     "pages/knowledge/index",
+    "pages/privacy/index",
     "pages/profile/index",
     "pages/profile/create",
     "pages/manual-log/index",
@@ -32,5 +33,10 @@
     ]
   },
   "style": "v2",
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于按粗略位置提供当日天气与户外时段参考，不保存定位坐标"
+    }
+  },
   "sitemapLocation": "sitemap.json"
 }

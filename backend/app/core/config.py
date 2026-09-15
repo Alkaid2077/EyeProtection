@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_env: str = "development"
+    dev_auth_enabled: bool = True
     database_url: str = "sqlite:///./huyanxia_dev.db"
     cors_origins: str = "*"
     asr_provider: str = "fake"
