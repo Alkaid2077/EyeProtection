@@ -52,6 +52,7 @@ Page({
   switchProfile() { wx.switchTab({ url: '/pages/profile/index' }) },
   openRecord() { wx.switchTab({ url: '/pages/record/index' }) },
   openExercise() { wx.navigateTo({ url: '/pages/exercise/index' }) },
+  openLeaderboard() { wx.navigateTo({ url: '/pages/leaderboard/index' }) },
   formatTime(e: any) {
     const value = String(e || '')
     return value.length >= 16 ? value.slice(11, 16) : value

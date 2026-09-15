@@ -1,0 +1,51 @@
+<view class="page" wx:if="{{error && !profile}}">
+  <view class="heading">暂时无法读取打卡榜</view>
+  <view class="muted">{{error}}</view>
+  <button class="secondary retry" bindtap="load">重新连接</button>
+</view>
+<view class="page muted" wx:elif="{{loading}}">正在读取本月打卡…</view>
+<view class="page leaderboard" wx:else>
+  <view class="topline">
+    <view>
+      <view class="heading">本月户眼侠榜</view>
+      <view class="muted">{{profile.nickname}} · 只看持续打卡</view>
+    </view>
+    <button class="switch" bindtap="switchProfile" aria-label="切换儿童档案">切换档案</button>
+  </view>
+  <view wx:if="{{error}}" class="error-banner" role="alert">{{error}}</view>
+  <view class="tabs" role="tablist" aria-label="榜单范围">
+    <button class="{{boardType === 'friend' ? 'tab active' : 'tab'}}" data-type="friend" bindtap="switchBoard" role="tab" aria-selected="{{boardType === 'friend'}}">账户档案榜</button>
+    <button class="{{boardType === 'national' ? 'tab active' : 'tab'}}" data-type="national" bindtap="switchBoard" role="tab" aria-selected="{{boardType === 'national'}}">全国匿名榜</button>
+  </view>
+  <view class="scope-note">{{leaderboard.scope_note}}</view>
+  <view class="summary">
+    <view class="summary-number">{{leaderboard.current_checkin_days}}</view>
+    <view class="summary-label">本月有效打卡天</view>
+    <view class="summary-rank" wx:if="{{leaderboard.current_rank}}">当前第 {{leaderboard.current_rank}} 名</view>
+    <view class="summary-rank" wx:else>全国榜关闭时，不公开排名</view>
+  </view>
+  <view class="privacy" wx:if="{{boardType === 'national'}}">
+    <view class="section-title">全国匿名榜</view>
+    <view class="muted">默认关闭。开启后只展示下方公开昵称和本月有效打卡天数，不展示档案昵称、地点、视力或精确地区。</view>
+    <label class="public-name-label" for="public-name">全国榜公开昵称</label>
+    <input id="public-name" class="public-name-input" value="{{displayNickname}}" maxlength="30" bindinput="displayNicknameInput" disabled="{{profile.leaderboard_enabled}}" placeholder="例如：小太阳（请勿填写真实姓名）" aria-label="全国榜公开昵称"></input>
+    <button class="privacy-button" bindtap="toggleNational" loading="{{saving}}">{{profile.leaderboard_enabled ? '关闭全国匿名榜' : '开启全国匿名榜'}}</button>
+  </view>
+  <view class="section-title">月度徽章</view>
+  <view class="badges">
+    <view class="badge {{item.earned ? 'earned' : ''}}" wx:for="{{leaderboard.badges}}" wx:key="code">
+      <view class="badge-mark">{{item.days_required}}</view>
+      <view class="badge-title">{{item.title}}</view>
+      <view class="badge-status">{{item.earned ? '已获得' : '再坚持'}}</view>
+    </view>
+  </view>
+  <view class="section-title">榜单</view>
+  <view class="entries" wx:if="{{leaderboard.entries.length}}">
+    <view class="entry" wx:for="{{leaderboard.entries}}" wx:for-index="entryIndex" wx:key="entryIndex">
+      <view class="entry-rank">第 {{item.rank}} 名</view>
+      <view class="entry-name">{{item.display_nickname}}</view>
+      <view class="entry-days">{{item.checkin_days}} 天</view>
+    </view>
+  </view>
+  <view class="muted empty" wx:else>还没有开启公开展示的档案。</view>
+</view>

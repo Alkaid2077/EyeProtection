@@ -1,4 +1,4 @@
-import type { AIQuota, DailyMetrics, DailyReport, ExerciseContent, ExerciseLog, ExercisePlan, OutdoorLog, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
+import type { AIQuota, DailyMetrics, DailyReport, ExerciseContent, ExerciseLog, ExercisePlan, MonthlyLeaderboard, OutdoorLog, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
 
 const API_BASE = 'http://127.0.0.1:8000'
 let authInFlight: Promise<void> | null = null
@@ -25,8 +25,9 @@ export function ensureAuth(): Promise<void> {
 
 async function ready(): Promise<void> { await ensureAuth() }
 export async function getProfiles(): Promise<Profile[]> { await ready(); return request({ url: '/profiles' }) }
-export async function createProfile(data: Omit<Profile, 'id'>): Promise<Profile> { await ready(); return request({ url: '/profiles', method: 'POST', data }) }
-export async function updateProfile(profileId: number, data: Omit<Profile, 'id'>): Promise<Profile> { await ready(); return request({ url: `/profiles/${profileId}`, method: 'PATCH', data }) }
+type ProfileInput = Pick<Profile, 'nickname' | 'birth_year' | 'daily_outdoor_goal_minutes'> & { leaderboard_enabled?: boolean; leaderboard_display_nickname?: string }
+export async function createProfile(data: ProfileInput): Promise<Profile> { await ready(); return request({ url: '/profiles', method: 'POST', data }) }
+export async function updateProfile(profileId: number, data: Partial<ProfileInput>): Promise<Profile> { await ready(); return request({ url: `/profiles/${profileId}`, method: 'PATCH', data }) }
 export async function deleteProfile(profileId: number): Promise<void> { await ready(); await request({ url: `/profiles/${profileId}`, method: 'DELETE' }) }
 export async function getDailyMetrics(profileId: number, date: string): Promise<DailyMetrics> { await ready(); return request({ url: `/metrics/daily?profile_id=${profileId}&date=${date}` }) }
 export async function createOutdoorLog(data: { profile_id: number; date: string; start_time: string | null; end_time: string | null; duration_minutes: number; location_text: string | null; activity_type?: string | null; source?: 'manual' | 'timer' | 'voice' }): Promise<OutdoorLog> { await ready(); return request({ url: '/outdoor-logs', method: 'POST', data }) }
@@ -115,4 +116,10 @@ export async function getExerciseLogs(profileId: number, date?: string): Promise
 export async function completeExercise(data: { profile_id: number; date: string; planned_time: string | null; content_version: string }): Promise<ExerciseLog> {
   await ready()
   return request({ url: '/exercise-logs', method: 'POST', data: { ...data, completed: true } })
+}
+
+export async function getMonthlyLeaderboard(profileId: number, boardType: 'friend' | 'national', date?: string): Promise<MonthlyLeaderboard> {
+  await ready()
+  const dateQuery = date ? '&date=' + date : ''
+  return request({ url: '/leaderboards/monthly?profile_id=' + profileId + '&board_type=' + boardType + dateQuery })
 }

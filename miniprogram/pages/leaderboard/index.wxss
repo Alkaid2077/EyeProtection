@@ -1,0 +1,33 @@
+.leaderboard { padding-top: 40rpx; }
+.topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 20rpx; }
+.topline .heading { margin-bottom: 8rpx; }
+.switch { min-height: 72rpx; margin: 0; padding: 8rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 999rpx; background: #fffdf8; color: #6f6f68; font-size: 24rpx; line-height: 1.5; white-space: nowrap; }
+.switch::after, .privacy-button::after, .tab::after { border: 0; }
+.tabs { display: flex; gap: 18rpx; margin-top: 48rpx; border-bottom: 1rpx solid #ece9e0; }
+.tab { flex: 1; min-height: 72rpx; margin: 0; padding: 8rpx 10rpx; background: transparent; color: #77776f; font-size: 27rpx; line-height: 1.5; }
+.tab.active { color: #6b501d; border-bottom: 4rpx solid #f4b942; font-weight: 600; }
+.scope-note { margin-top: 18rpx; color: #77776f; font-size: 24rpx; line-height: 1.5; }
+.summary { margin: 34rpx 0; padding: 28rpx 0; border-bottom: 1rpx solid #ece9e0; }
+.summary-number { color: #252522; font-size: 68rpx; font-weight: 600; line-height: 1; }
+.summary-label { margin-top: 12rpx; color: #6f6f68; font-size: 25rpx; }
+.summary-rank { margin-top: 16rpx; color: #52745c; font-size: 26rpx; }
+.privacy { margin-bottom: 36rpx; padding: 24rpx; border-radius: 18rpx; background: #f5f1e8; }
+.privacy .muted { margin-top: 12rpx; font-size: 24rpx; line-height: 1.6; }
+.public-name-label { display: block; margin-top: 22rpx; color: #45453f; font-size: 25rpx; }
+.public-name-input { min-height: 72rpx; box-sizing: border-box; margin-top: 10rpx; padding: 16rpx 18rpx; border: 2rpx solid #e4ded0; border-radius: 14rpx; background: #fffdf8; color: #252522; font-size: 27rpx; }
+.privacy-button { min-height: 68rpx; margin: 22rpx 0 0; padding: 8rpx 18rpx; background: transparent; color: #6b501d; border: 2rpx solid #dfc889; border-radius: 999rpx; font-size: 24rpx; line-height: 1.5; }
+.section-title { margin-top: 30rpx; color: #252522; font-size: 30rpx; font-weight: 600; }
+.badges { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12rpx; margin-top: 18rpx; }
+.badge { min-height: 150rpx; padding: 16rpx 8rpx; box-sizing: border-box; text-align: center; border: 1rpx solid #ece9e0; border-radius: 14rpx; color: #a5a39a; }
+.badge.earned { color: #6b501d; border-color: #e8d39a; background: #fff9e9; }
+.badge-mark { font-size: 34rpx; font-weight: 600; }
+.badge-title { margin-top: 10rpx; font-size: 22rpx; line-height: 1.35; }
+.badge-status { margin-top: 8rpx; font-size: 20rpx; }
+.entries { margin-top: 18rpx; }
+.entry { display: flex; align-items: center; min-height: 78rpx; border-bottom: 1rpx solid #f0eee8; }
+.entry-rank { width: 112rpx; color: #9a6a12; font-size: 25rpx; font-weight: 600; }
+.entry-name { flex: 1; color: #45453f; font-size: 28rpx; }
+.entry-days { color: #6f6f68; font-size: 25rpx; }
+.empty { margin-top: 18rpx; font-size: 25rpx; }
+.error-banner { margin-top: 24rpx; padding: 18rpx 22rpx; border-radius: 16rpx; background: #fff4e7; color: #8f5148; font-size: 25rpx; line-height: 1.55; }
+.retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }

@@ -5,6 +5,7 @@
     "pages/reports/index",
     "pages/vision/index",
     "pages/exercise/index",
+    "pages/leaderboard/index",
     "pages/profile/index",
     "pages/profile/create",
     "pages/manual-log/index",

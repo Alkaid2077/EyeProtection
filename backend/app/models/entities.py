@@ -28,6 +28,9 @@ class Profile(TimestampMixin, Base):
     nickname: Mapped[str] = mapped_column(String(30))
     birth_year: Mapped[int] = mapped_column(Integer)
     daily_outdoor_goal_minutes: Mapped[int] = mapped_column(Integer, default=120)
+    # Nationwide ranking is an explicit opt-in. Keep the default private.
+    leaderboard_enabled: Mapped[bool] = mapped_column(default=False, nullable=False)
+    leaderboard_display_nickname: Mapped[str | None] = mapped_column(String(30), nullable=True)
     user: Mapped[User] = relationship(back_populates="profiles")
     outdoor_logs: Mapped[list["OutdoorLog"]] = relationship(cascade="all, delete-orphan")
     vision_records: Mapped[list["VisionRecord"]] = relationship(cascade="all, delete-orphan")

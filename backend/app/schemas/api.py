@@ -1,7 +1,7 @@
 from datetime import date, datetime, time
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.constants import PROFILE_NICKNAME_MAX_LENGTH
 
@@ -19,12 +19,42 @@ class ProfileCreate(BaseModel):
     nickname: str = Field(min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
     birth_year: int = Field(ge=1900, le=2100)
     daily_outdoor_goal_minutes: int = Field(default=120, ge=1, le=1440)
+    leaderboard_enabled: bool = False
+    leaderboard_display_nickname: str | None = Field(default=None, min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
+
+    @field_validator("leaderboard_display_nickname")
+    @classmethod
+    def normalize_public_nickname(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("公开昵称不能为空")
+        return value
+
+    @model_validator(mode="after")
+    def require_public_nickname_when_opted_in(self):
+        if self.leaderboard_enabled and not self.leaderboard_display_nickname:
+            raise ValueError("开启全国榜前请设置公开昵称")
+        return self
 
 
 class ProfileUpdate(BaseModel):
     nickname: str | None = Field(default=None, min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
     birth_year: int | None = Field(default=None, ge=1900, le=2100)
     daily_outdoor_goal_minutes: int | None = Field(default=None, ge=1, le=1440)
+    leaderboard_enabled: bool | None = None
+    leaderboard_display_nickname: str | None = Field(default=None, min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
+
+    @field_validator("leaderboard_display_nickname")
+    @classmethod
+    def normalize_public_nickname(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("公开昵称不能为空")
+        return value
 
     @model_validator(mode="before")
     @classmethod
@@ -40,6 +70,8 @@ class ProfileRead(BaseModel):
     nickname: str
     birth_year: int
     daily_outdoor_goal_minutes: int
+    leaderboard_enabled: bool
+    leaderboard_display_nickname: str | None
     created_at: datetime
 
 
@@ -281,3 +313,30 @@ class ExerciseContentRead(BaseModel):
     audio_status: Literal["unavailable", "available"]
     ready: bool
     duration_seconds: int = Field(ge=1)
+
+
+class LeaderboardEntry(BaseModel):
+    """The intentionally small public representation of a ranking entry."""
+
+    display_nickname: str = Field(min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
+    checkin_days: int = Field(ge=0, le=31)
+    rank: int = Field(ge=1)
+
+
+class MonthlyBadge(BaseModel):
+    code: Literal["5-days", "10-days", "20-days", "28-days"]
+    title: str
+    days_required: int = Field(ge=1, le=31)
+    earned: bool
+
+
+class MonthlyLeaderboard(BaseModel):
+    profile_id: int
+    month: date
+    board_type: Literal["friend", "national"]
+    scope_note: str
+    opted_in: bool
+    entries: list[LeaderboardEntry] = Field(default_factory=list)
+    current_checkin_days: int
+    current_rank: int | None = None
+    badges: list[MonthlyBadge] = Field(default_factory=list)

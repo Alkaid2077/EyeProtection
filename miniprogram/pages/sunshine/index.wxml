@@ -43,5 +43,6 @@
     </view>
     <button class="secondary exercise-button" bindtap="openExercise" aria-label="打开眼保健操学习和跟练">开始</button>
   </view>
+  <button class="leaderboard-link" bindtap="openLeaderboard">查看本月打卡榜与徽章</button>
   <button class="record-link" bindtap="openRecord">去记录户外时间</button>
 </view>

@@ -1,4 +1,4 @@
-export interface Profile { id: number; nickname: string; birth_year: number; daily_outdoor_goal_minutes: number }
+export interface Profile { id: number; nickname: string; birth_year: number; daily_outdoor_goal_minutes: number; leaderboard_enabled: boolean; leaderboard_display_nickname: string | null }
 export interface DailyMetrics { outdoor_minutes: number; daily_goal_minutes: number; remaining_minutes: number; goal_met: boolean }
 export type TimerPhase = 'running' | 'confirm'
 export interface TimerState {
@@ -128,4 +128,19 @@ export interface ExerciseLog {
   content_version: string
   created_at: string
   updated_at: string
+}
+
+export type LeaderboardType = 'friend' | 'national'
+export interface LeaderboardEntry { display_nickname: string; checkin_days: number; rank: number }
+export interface MonthlyBadge { code: '5-days' | '10-days' | '20-days' | '28-days'; title: string; days_required: number; earned: boolean }
+export interface MonthlyLeaderboard {
+  profile_id: number
+  month: string
+  board_type: LeaderboardType
+  scope_note: string
+  opted_in: boolean
+  entries: LeaderboardEntry[]
+  current_checkin_days: number
+  current_rank: number | null
+  badges: MonthlyBadge[]
 }

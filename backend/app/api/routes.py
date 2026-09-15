@@ -24,6 +24,7 @@ from app.schemas.api import (
     ExercisePlanCreate,
     ExercisePlanRead,
     ExercisePlanUpdate,
+    MonthlyLeaderboard,
     OutdoorLogCreate,
     OutdoorLogRead,
     PeriodMetrics,
@@ -44,6 +45,7 @@ from app.schemas.voice import AIQuotaRead, OutdoorParseResult, VoiceParseRespons
 from app.services.ai_providers import ProviderError, get_asr_provider, get_llm_provider
 from app.services.auth import auth_service
 from app.services.exercise_content import get_exercise_content, is_exercise_content_ready
+from app.services.leaderboard import build_monthly_leaderboard
 from app.services.metrics import calculate_daily_metrics, calculate_period_metrics
 from app.services.quota import consume, ensure_available, quota
 from app.services.recommendation import find_suitable_slots
@@ -54,6 +56,23 @@ from app.services.weather import get_weather_provider
 
 router = APIRouter()
 _voice_last_request: dict[int, float] = {}
+
+
+@router.get("/leaderboards/monthly", response_model=MonthlyLeaderboard)
+def monthly_leaderboard(
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    board_type: Literal["friend", "national"] = Query(default="friend"),
+    target_date: date | None = Query(default=None, alias="date"),
+):
+    profile = owned_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    try:
+        return build_monthly_leaderboard(db, profile, board_type, target_date or date.today())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/auth/dev", response_model=AuthResponse)
@@ -81,7 +100,12 @@ def update_profile(profile_id: int, payload: ProfileUpdate, user: CurrentUser, d
     profile = owned_profile(db, profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    enabled = updates.get("leaderboard_enabled", profile.leaderboard_enabled)
+    display_nickname = updates.get("leaderboard_display_nickname", profile.leaderboard_display_nickname)
+    if enabled and not display_nickname:
+        raise HTTPException(status_code=422, detail="开启全国榜前请设置公开昵称")
+    for field, value in updates.items():
         setattr(profile, field, value)
     db.commit()
     db.refresh(profile)

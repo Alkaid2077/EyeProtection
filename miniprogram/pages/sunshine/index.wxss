@@ -27,5 +27,7 @@
 .exercise-button { min-width: 156rpx; margin: 0; color: #9c9b94; border-color: #e8e5dc; font-size: 24rpx; }
 .exercise-button::after { border: 0; }
 .record-link { min-height: 72rpx; margin: 0 auto; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
+.leaderboard-link { min-height: 72rpx; margin: 0 auto; padding: 8rpx 0; background: transparent; color: #52745c; font-size: 26rpx; line-height: 1.5; }
+.leaderboard-link::after { border: 0; }
 .record-link::after { border: 0; }
 .retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }
