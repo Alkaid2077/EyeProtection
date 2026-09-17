@@ -5,7 +5,7 @@
     "es6": true,
     "enhance": true,
     "minified": true,
-    "urlCheck": false,
+    "urlCheck": true,
     "useCompilerPlugins": [
       "typescript"
     ],
@@ -17,6 +17,7 @@
     "packNpmRelationList": [],
     "minifyWXSS": true,
     "minifyWXML": true,
+    "ignoreDevUnusedFiles": true,
     "localPlugins": false,
     "disableUseStrict": false,
     "condition": false,
@@ -31,7 +32,14 @@
   "projectname": "huyanxia",
   "simulatorPluginLibVersion": {},
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      { "type": "folder", "value": "backend" },
+      { "type": "folder", "value": "node_modules" },
+      { "type": "folder", "value": "doc" },
+      { "type": "folder", "value": "scripts" },
+      { "type": "folder", "value": ".git" },
+      { "type": "folder", "value": ".timer-test-build" }
+    ],
     "include": []
   },
   "editorSetting": {}

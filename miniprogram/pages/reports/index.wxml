@@ -26,7 +26,6 @@
     <view class="metric-caption">今日户外</view>
     <view class="status-line {{daily.goal_met ? 'positive' : ''}}">{{daily.goal_met ? '今日目标已完成' : '还可以再安排一段户外时间'}}</view>
     <view class="detail-row"><text>30 分钟有效打卡</text><text>{{daily.checkin_earned ? '已获得' : '还未获得'}}</text></view>
-    <view class="interpretation">{{daily.suggestion}}</view>
     <view class="empty-note" wx:if="{{daily.outdoor_minutes === 0}}">记录一次户外活动后，这里的数字会更新。</view>
   </block>
 
@@ -42,11 +41,8 @@
       <view class="detail-row" wx:if="{{activeTab === 'week'}}"><text>工作日 / 周末日均</text><text>{{activeReport.weekday_average_minutes}} / {{activeReport.weekend_average_minutes}} 分钟</text></view>
     </view>
     <view class="comparison">{{comparisonText}}</view>
-    <view class="interpretation">{{activeReport.interpretation}}</view>
-    <view class="muted source-note" wx:if="{{activeReport.interpretation_source === 'template'}}">AI 解读暂不可用，先展示已计算好的数据。</view>
     <button class="report-audio" bindtap="toggleReportAudio" disabled="{{audioState === 'loading'}}" aria-label="播放或暂停当前报告语音">{{audioState === 'loading' ? '正在准备语音…' : audioState === 'playing' ? '暂停报告语音' : audioState === 'paused' ? '继续播放报告语音' : audioState === 'unavailable' ? '重试报告语音' : '听报告'}}</button>
   </block>
 
-  <button class="knowledge-entry" bindtap="openKnowledge" aria-label="打开固定审核护眼知识卡">听护眼小知识</button>
   <button class="share-entry" bindtap="openShareCard" aria-label="生成不含儿童敏感信息的分享卡片">分享户外进步</button>
 </view>

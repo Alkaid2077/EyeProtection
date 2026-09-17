@@ -13,7 +13,7 @@
 .eye-field { flex: 1; min-width: 0; }
 .eye-field .input { width: 100%; }
 .notes { min-height: 120rpx; }
-.advanced-toggle { margin: 30rpx 0 4rpx; padding: 14rpx 0; background: transparent; color: #8a6b32; font-size: 27rpx; text-align: left; }
+.advanced-toggle { display: flex; align-items: center; justify-content: center; margin: 30rpx 0 4rpx; padding: 14rpx 0; background: transparent; color: #8a6b32; font-size: 27rpx; text-align: center; }
 .advanced-toggle::after { border: 0; }
 .advanced-fields { padding-bottom: 6rpx; border-bottom: 1rpx solid #ece9e0; }
 .form-actions { display: flex; gap: 20rpx; margin-top: 32rpx; }
@@ -26,12 +26,20 @@
 .right-dot { background: #a9cbe8; }
 .trend-canvas { width: 100%; height: 240rpx; margin-top: 14rpx; }
 .empty-note { margin-top: 18rpx; color: #77776f; font-size: 26rpx; line-height: 1.6; }
-.record-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; padding: 24rpx 0; border-bottom: 1rpx solid #ece9e0; }
+.record-card { padding: 24rpx 0 12rpx; border-bottom: 1rpx solid #ece9e0; }
+.record-summary { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.record-main { flex: 1; min-width: 0; }
 .record-date { color: #252522; font-size: 28rpx; font-weight: 600; }
 .acuity { margin-top: 8rpx; color: #45453f; font-size: 28rpx; }
-.record-notes { margin-top: 8rpx; color: #77776f; font-size: 24rpx; line-height: 1.5; }
-.record-actions { display: flex; flex-shrink: 0; gap: 4rpx; }
-.text-action { min-width: 80rpx; min-height: 68rpx; margin: 0; padding: 8rpx; background: transparent; color: #6f6f68; font-size: 24rpx; }
+.record-extra { margin-top: 8rpx; color: #77776f; font-size: 24rpx; }
+.detail-toggle { flex-shrink: 0; color: #8a6b32; font-size: 24rpx; }
+.record-detail { margin-top: 20rpx; padding: 4rpx 20rpx; border-radius: 12rpx; background: #faf9f5; }
+.detail-table { border-top: 1rpx solid #ece9e0; }
+.detail-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 24rpx; min-height: 64rpx; padding: 14rpx 0; box-sizing: border-box; border-bottom: 1rpx solid #ece9e0; color: #6f6f68; font-size: 25rpx; line-height: 1.45; }
+.detail-label { flex-shrink: 0; }
+.detail-value { flex: 1; color: #252522; text-align: right; word-break: break-all; }
+.record-actions { display: flex; justify-content: flex-end; gap: 12rpx; margin-top: 6rpx; }
+.text-action { min-width: 72rpx; min-height: 56rpx; margin: 0; padding: 6rpx 8rpx; background: transparent; color: #6f6f68; font-size: 23rpx; }
 .text-action::after { border: 0; }
 .text-action.danger { color: #8f5148; }
 .retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }

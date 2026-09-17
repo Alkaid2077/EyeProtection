@@ -11,13 +11,16 @@ class Settings(BaseSettings):
     cors_origins: str = "*"
     asr_provider: str = "fake"
     llm_provider: str = "fake"
+    report_ai_enabled: bool = False
     tts_provider: str = "fake"
     ai_base_url: str = "https://api.openai.com/v1"
     ai_api_key: SecretStr | None = None
     asr_model: str = ""
     llm_model: str = ""
     tts_model: str = ""
-    tts_voice: str = ""
+    # Edge TTS does not need a model identifier. Keep a usable Chinese voice
+    # as the default while still allowing deployments to override it.
+    tts_voice: str = "zh-CN-XiaoxiaoNeural"
     ai_timeout_seconds: float = 30
     llm_max_output_tokens: int = 500
     voice_daily_limit: int = 5
@@ -27,6 +30,17 @@ class Settings(BaseSettings):
     voice_rate_limit_seconds: int = 3
     weather_provider: str = "fake"
     weather_timeout_seconds: float = 10
+    weather_api_key: SecretStr | None = None
+    weather_api_base_url: str = "https://restapi.amap.com/v3/weather/weatherInfo"
+    weather_geocode_base_url: str = "https://restapi.amap.com/v3/geocode/regeo"
+    weather_cache_ttl_seconds: int = 14400
+    weather_adcode_cache_ttl_seconds: int = 2592000
+    weather_daily_request_limit: int = 150
+    wechat_app_id: str = ""
+    wechat_app_secret: SecretStr | None = None
+    wechat_api_base_url: str = "https://api.weixin.qq.com/sns/jscode2session"
+    auth_token_secret: SecretStr | None = None
+    auth_token_ttl_seconds: int = 60 * 60 * 24 * 30
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

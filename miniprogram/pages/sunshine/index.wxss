@@ -22,13 +22,11 @@
 .slot-weather { display: block; margin-top: 6rpx; color: #77776f; font-size: 24rpx; }
 .slot-duration { color: #6b501d; font-size: 26rpx; white-space: nowrap; }
 .weather-note { margin-top: 20rpx; font-size: 24rpx; line-height: 1.5; }
-.vision-section, .exercise-section { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding: 38rpx 0; border-bottom: 1rpx solid #ece9e0; text-align: left; }
-.vision-section > view, .exercise-section > view { flex: 1; text-align: center; }
-.vision-section .muted, .exercise-section .muted { margin-top: 10rpx; font-size: 24rpx; line-height: 1.5; }
-.vision-button, .exercise-button { display: flex; align-items: center; justify-content: center; min-width: 156rpx; min-height: 72rpx; margin: 0; font-size: 24rpx; line-height: 1.4; }
+.vision-section { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding: 38rpx 0; border-bottom: 1rpx solid #ece9e0; text-align: left; }
+.vision-section > view { flex: 1; text-align: center; }
+.vision-section .muted { margin-top: 10rpx; font-size: 24rpx; line-height: 1.5; }
+.vision-button { display: flex; align-items: center; justify-content: center; min-width: 156rpx; min-height: 72rpx; margin: 0; font-size: 24rpx; line-height: 1.4; }
 .vision-button::after { border: 0; }
-.exercise-button { min-width: 156rpx; margin: 0; color: #9c9b94; border-color: #e8e5dc; font-size: 24rpx; }
-.exercise-button::after { border: 0; }
 .record-link { min-height: 72rpx; margin: 0 auto; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
 .leaderboard-link { min-height: 72rpx; margin: 0 auto; padding: 8rpx 0; background: transparent; color: #52745c; font-size: 26rpx; line-height: 1.5; }
 .leaderboard-link::after { border: 0; }

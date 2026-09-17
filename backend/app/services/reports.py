@@ -63,6 +63,10 @@ async def build_period_report(db: Session, profile: Profile, period_type: str, t
     interpretation = _template_interpretation(metrics)
     source = "template"
     settings = get_settings()
+    if not settings.report_ai_enabled:
+        data = _report_payload(metrics)
+        data.update(interpretation=interpretation, interpretation_source=source)
+        return PeriodReport.model_validate(data)
     try:
         interpretation = await get_llm_provider(settings.llm_provider).generate_report(_report_payload(metrics))
         source = "llm"

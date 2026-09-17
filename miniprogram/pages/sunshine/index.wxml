@@ -26,7 +26,7 @@
   <view class="recommendation-section">
     <view class="section-title">推荐户外时段</view>
     <view class="recommendation-message">{{recommendation.message}}</view>
-    <view class="weather-summary" wx:if="{{recommendation.current_weather}}">当前天气：{{recommendation.current_weather.condition}} · {{recommendation.current_weather.temperature_c}}℃</view>
+    <view class="weather-summary" wx:if="{{recommendation.current_weather}}">天气参考：{{recommendation.current_weather.condition}} · {{recommendation.current_weather.temperature_c}}℃</view>
     <view class="slot-list" wx:if="{{displaySlots.length}}">
       <view class="slot" wx:for="{{displaySlots}}" wx:key="start">
         <view><text class="slot-time">{{item.startLabel}}–{{item.endLabel}}</text><text class="slot-weather">{{item.weather.condition}} · {{item.weather.temperature_c}}℃</text></view>
@@ -44,13 +44,6 @@
     <button class="secondary vision-button" bindtap="openVision" aria-label="打开独立视力记录板块">查看记录</button>
   </view>
 
-  <view class="exercise-section">
-    <view>
-      <view class="section-title">眼保健操</view>
-      <view class="muted">先听固定讲解，再闭眼跟练</view>
-    </view>
-    <button class="secondary exercise-button" bindtap="openExercise" aria-label="打开眼保健操学习和跟练">开始</button>
-  </view>
   <button class="leaderboard-link" bindtap="openLeaderboard">查看本月打卡榜与徽章</button>
   <button class="record-link" bindtap="openRecord">去记录户外时间</button>
 </view>

@@ -34,8 +34,8 @@ Page({
           wx.getLocation({ type: 'wgs84', success: resolve, fail: reject })
         })
         location = {
-          latitude: Math.round(preciseLocation.latitude * 10) / 10,
-          longitude: Math.round(preciseLocation.longitude * 10) / 10,
+          latitude: Math.round(preciseLocation.latitude * 1000) / 1000,
+          longitude: Math.round(preciseLocation.longitude * 1000) / 1000,
         }
       } catch (_) {
         location = undefined
@@ -52,7 +52,6 @@ Page({
   },
   switchProfile() { openProfileSwitcher('/pages/sunshine/index') },
   openRecord() { wx.switchTab({ url: '/pages/record/index' }) },
-  openExercise() { wx.navigateTo({ url: '/pages/exercise/index' }) },
   openLeaderboard() { wx.navigateTo({ url: '/pages/leaderboard/index' }) },
   openVision() { wx.navigateTo({ url: '/pages/vision/index' }) },
   formatTime(e: any) {

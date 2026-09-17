@@ -42,10 +42,11 @@ from app.schemas.api import (
     WeatherHourRead,
     WeatherRecommendation,
     WeatherRecommendationRequest,
+    WechatAuthRequest,
 )
 from app.schemas.voice import AIQuotaRead, OutdoorParseResult, VoiceParseResponse, VoiceTextRequest
 from app.services.ai_providers import ProviderError, get_asr_provider, get_llm_provider, get_tts_provider
-from app.services.auth import auth_service
+from app.services.auth import WechatAuthError, auth_service
 from app.services.exercise_content import get_exercise_content, is_exercise_content_ready
 from app.services.knowledge_content import get_knowledge_cards
 from app.services.leaderboard import build_monthly_leaderboard
@@ -126,7 +127,17 @@ def dev_auth(payload: DevAuthRequest, db: Db) -> AuthResponse:
     settings = get_settings()
     if settings.app_env != "development" or not settings.dev_auth_enabled:
         raise HTTPException(status_code=404, detail="开发身份未启用")
-    _, token = auth_service.authenticate(db, payload.dev_subject)
+    _, token = auth_service.authenticate_dev(db, payload.dev_subject)
+    return AuthResponse(access_token=token)
+
+
+@router.post("/auth/wechat", response_model=AuthResponse)
+async def wechat_auth(payload: WechatAuthRequest, db: Db) -> AuthResponse:
+    """Exchange a one-time wx.login code on the server; secrets never reach the client."""
+    try:
+        _, token = await auth_service.authenticate_wechat(db, payload.code)
+    except WechatAuthError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return AuthResponse(access_token=token)
 
 
@@ -392,13 +403,11 @@ async def _build_weather_recommendation(
         remaining_minutes=metrics.remaining_minutes, checkin_earned=checkin_earned,
         location_available=location_available, weather_available=False, message="",
     )
-    if metrics.remaining_minutes <= 0:
-        response.weather_available = True
-        response.message = "今日户外目标已完成，按孩子状态自由活动即可。"
-        return response
     if location_available:
         assert latitude is not None and longitude is not None
-        coarse_location = {"latitude": round(latitude, 1), "longitude": round(longitude, 1)}
+        # Keep location transient and coarse (about 100 m), while avoiding
+        # district misclassification that can happen with one decimal place.
+        coarse_location = {"latitude": round(latitude, 3), "longitude": round(longitude, 3)}
     else:
         coarse_location = None
     try:
@@ -406,12 +415,16 @@ async def _build_weather_recommendation(
             coarse_location, start=now,
         )
     except Exception:
-        response.message = "天气建议暂时不可用，户外记录仍可正常使用。"
+        response.message = (
+            "今日户外目标已完成。天气建议暂时不可用，户外记录仍可正常使用。"
+            if metrics.remaining_minutes <= 0
+            else "天气建议暂时不可用，户外记录仍可正常使用。"
+        )
         return response
     if not weather:
         response.message = "天气建议暂时不可用，户外记录仍可正常使用。"
         return response
-    candidates = find_suitable_slots(weather, current_time=now, remaining_minutes=metrics.remaining_minutes)
+    candidates = [] if metrics.remaining_minutes <= 0 else find_suitable_slots(weather, current_time=now, remaining_minutes=metrics.remaining_minutes)
     response.weather_available = True
     current = next((item for item in weather if item.time >= now.replace(minute=0, second=0, microsecond=0)), None)
     response.current_weather = WeatherHourRead.model_validate(current.__dict__) if current else None
@@ -424,7 +437,9 @@ async def _build_weather_recommendation(
         })
         for item in candidates
     ]
-    if candidates:
+    if metrics.remaining_minutes <= 0:
+        response.message = "今日户外目标已完成，天气仍为你保留。"
+    elif candidates:
         first = candidates[0]
         location_hint = "，已按当前位置参考" if location_available else "（未开启定位，先按通用天气参考）"
         response.message = f"今天还差 {metrics.remaining_minutes} 分钟，{first.start:%H:%M} 后天气较适合，可以安排约 {first.duration_minutes} 分钟户外活动{location_hint}。"

@@ -12,7 +12,7 @@
   </view>
   <view class="section">
     <view class="section-title">定位</view>
-    <view class="body">定位可拒绝。允许后仅发送约 0.1 度精度的粗略坐标用于天气参考，不保存定位坐标；拒绝不影响记录功能。</view>
+    <view class="body">定位可拒绝。允许后仅发送约 0.001 度精度（约百米级）的粗略坐标用于天气参考，不保存定位坐标；拒绝不影响记录功能。</view>
   </view>
   <view class="section">
     <view class="section-title">公开展示</view>
@@ -22,5 +22,13 @@
     <view class="section-title">删除</view>
     <view class="body">可在“我的”删除儿童档案；该档案下的户外、视力、眼保健操记录及榜单设置会一并删除且无法恢复。</view>
   </view>
-  <view class="notice">本页面是产品内简明说明。正式发布前还需由运营主体审核并发布完整隐私保护指引。</view>
+  <view class="section">
+    <view class="section-title">保存与保护</view>
+    <view class="body">开发测试阶段的数据保存在运行服务的开发电脑中；正式上线后将保存在实际部署的服务器或数据库中。我们不会主动公开儿童资料，并采用身份隔离、HTTPS 和最小化收集等措施降低风险。</view>
+  </view>
+  <view class="section">
+    <view class="section-title">联系我们</view>
+    <view class="body">运营主体：Alkaid开发。投诉、查询、更正、删除、账号注销或未成年人监护人请求，请发送邮件至 2393662676@qq.com。</view>
+  </view>
+  <view class="notice">本页面是产品内简明说明，完整隐私保护指引将在正式发布时生效。</view>
 </view>

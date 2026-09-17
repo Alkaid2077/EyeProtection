@@ -6,6 +6,53 @@ from datetime import date, time, timedelta
 from app.schemas.voice import OutdoorParseResult
 
 _UNSUPPORTED = ("论文", "作文", "代码", "股票", "聊天", "唱歌", "翻译")
+_DURATION_NUMBER = r"\d+(?:\.\d+)?|[零〇一二两兩三四五六七八九十百]+"
+
+
+def _number(raw: str) -> float | None:
+    normalized = raw.replace("兩", "两").replace("〇", "零")
+    try:
+        return float(normalized)
+    except ValueError:
+        pass
+    digits = {"零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+    units = {"十": 10, "百": 100}
+    total = current = 0
+    for character in normalized:
+        if character in digits:
+            current = digits[character]
+        elif character in units:
+            total += (current or 1) * units[character]
+            current = 0
+        else:
+            return None
+    return float(total + current)
+
+
+def _duration_minutes(text: str) -> int | None:
+    hour_unit = r"(?:小时|小時|钟头|鐘頭|h)"
+    half_before = re.search(rf"({_DURATION_NUMBER})\s*(?:个|個)?\s*半\s*{hour_unit}", text, re.I)
+    if half_before:
+        hours = _number(half_before.group(1))
+        return int((hours + 0.5) * 60) if hours is not None else None
+
+    hour_match = re.search(rf"({_DURATION_NUMBER})\s*(?:个|個)?\s*{hour_unit}", text, re.I)
+    if hour_match:
+        hours = _number(hour_match.group(1))
+        if hours is None:
+            return None
+        tail = text[hour_match.end():]
+        if re.match(r"\s*半", tail):
+            return int(hours * 60 + 30)
+        tail_minutes = re.match(rf"\s*(?:零|又)?\s*({_DURATION_NUMBER})\s*(?:分钟|分鐘|分)", tail)
+        minutes = _number(tail_minutes.group(1)) if tail_minutes else 0
+        return int(hours * 60 + (minutes or 0))
+
+    if "半小时" in text or "半小時" in text or "半钟头" in text or "半鐘頭" in text:
+        return 30
+    minute_match = re.search(rf"({_DURATION_NUMBER})\s*(?:分钟|分鐘|分)", text)
+    minutes = _number(minute_match.group(1)) if minute_match else None
+    return int(minutes) if minutes is not None else None
 
 
 def _date(text: str, today: date) -> date:
@@ -46,23 +93,7 @@ def parse_outdoor_text(text: str, today: date | None = None) -> OutdoorParseResu
     activity = "户外活动" if any(word in text for word in ("户外", "出去", "公园", "玩", "散步", "操场", "楼下", "小区", "活动", "待了")) else None
     if activity is None:
         return OutdoorParseResult(valid=False, intent="unsupported")
-    duration = None
-    minute_match = re.search(r"(\d+(?:\.5)?)\s*(分钟|分)", text)
-    hour_match = re.search(r"(\d+(?:\.5)?|一|两|兩|二|半)\s*(?:个|個)?\s*(?:小时|小時|h)", text, re.I)
-    if minute_match:
-        duration = int(float(minute_match.group(1)))
-    elif "一个半小时" in text or "一個半小時" in text:
-        duration = 90
-    elif "两个半小时" in text or "兩個半小時" in text:
-        duration = 150
-    elif hour_match:
-        raw_number = hour_match.group(1)
-        number = {"一": 1, "两": 2, "兩": 2, "二": 2, "半": 0.5}.get(raw_number)
-        if number is None:
-            number = float(raw_number)
-        duration = int(number * 60)
-    elif "半小时" in text or "半小時" in text:
-        duration = 30
+    duration = _duration_minutes(text)
     if duration is not None and not 1 <= duration <= 1440:
         return OutdoorParseResult(
             valid=True, intent="outdoor_log", date=_date(text, today), needs_clarification=True,

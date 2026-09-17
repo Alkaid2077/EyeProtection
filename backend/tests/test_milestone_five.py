@@ -92,7 +92,7 @@ def test_week_over_week_change_and_cross_week_boundaries(client, auth):
     assert body["period_over_period_change"] == 1.0
     report = client.get("/reports/weekly", headers=headers, params={"profile_id": profile["id"], "date": "2026-09-08"}).json()
     assert report["change_vs_last_week"] == 1.0
-    assert report["interpretation_source"] == "llm"
+    assert report["interpretation_source"] == "template"
     assert "100" in report["interpretation"]
 
 

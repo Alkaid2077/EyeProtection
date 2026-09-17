@@ -3,14 +3,22 @@ import { getRuntimeConfig, networkFailureMessage } from '../config/runtime'
 
 let authInFlight: Promise<void> | null = null
 
-function request<T>(options: any): Promise<T> {
+function request<T>(options: any, retryUnauthorized = true): Promise<T> {
   const runtime = getRuntimeConfig()
   return new Promise((resolve, reject) => wx.request({
     ...options,
     url: `${runtime.apiBaseUrl}${options.url}`,
     timeout: runtime.requestTimeoutMs,
     header: { 'content-type': 'application/json', Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}`, ...options.header },
-    success: (response: any) => response.statusCode >= 200 && response.statusCode < 300 ? resolve(response.data as T) : reject(new Error(response.data?.detail || '请求失败')),
+    success: (response: any) => {
+      if (response.statusCode >= 200 && response.statusCode < 300) { resolve(response.data as T); return }
+      if (response.statusCode === 401 && retryUnauthorized && !String(options.url || '').startsWith('/auth/')) {
+        wx.removeStorageSync('accessToken')
+        void ensureAuth().then(() => request<T>(options, false)).then(resolve, reject)
+        return
+      }
+      reject(new Error(response.data?.detail || '请求失败'))
+    },
     fail: (error: any) => reject(new Error(networkFailureMessage(error))),
   }))
 }
@@ -24,7 +32,26 @@ export function ensureAuth(): Promise<void> {
   }
   if (!runtime.allowDevelopmentAuth) {
     if (String(wx.getStorageSync('accessToken') || '').startsWith('dev:')) wx.removeStorageSync('accessToken')
-    return Promise.reject(new Error('微信登录尚未配置，当前版本不能使用开发身份'))
+    if (wx.getStorageSync('accessToken')) return Promise.resolve()
+    if (!authInFlight) {
+      authInFlight = new Promise<string>((resolve, reject) => {
+        wx.login({
+          success: (loginResult: any) => loginResult.code
+            ? resolve(loginResult.code)
+            : reject(new Error('微信登录未取得临时凭证，请重试')),
+          fail: () => reject(new Error('微信登录失败，请检查网络后重试')),
+        })
+      })
+        .then((code) => request<{ access_token: string }>({
+          url: '/auth/wechat',
+          method: 'POST',
+          data: { code },
+          header: { Authorization: '' },
+        }))
+        .then((result) => { wx.setStorageSync('accessToken', result.access_token) })
+        .finally(() => { authInFlight = null })
+    }
+    return authInFlight
   }
   if (wx.getStorageSync('accessToken')) return Promise.resolve()
   if (!authInFlight) {

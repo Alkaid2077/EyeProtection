@@ -58,3 +58,10 @@ npm run test:share-card
 ## 上线准备
 
 上线配置、隐私审核、真机测试和人工内容缺口见 `doc/M10_RELEASE_CHECKLIST.md`。隐私与用户协议文件是待运营主体审核的草案，不能直接视为已生效法律文本。
+## 微信云托管
+
+仓库根目录包含 `Dockerfile`，容器默认监听 `0.0.0.0:80`，所以云托管服务端口填写 `80`。若平台注入 `PORT` 环境变量，启动脚本会自动使用该值，云托管页面配置的监听端口必须与它一致。容器启动时会先运行 Alembic 迁移，再启动 FastAPI。
+
+构建目标目录使用仓库根目录，Dockerfile 名称填写 `Dockerfile`。不要把 `backend/.env` 上传或写入镜像；在云托管控制台逐项配置生产环境变量。容器文件系统不会持久保存数据，因此正式环境不能继续使用默认 SQLite，应配置云数据库的 `DATABASE_URL`。支持 PostgreSQL（`postgresql+psycopg://...`）和 CloudBase MySQL（`mysql+pymysql://...`）。
+
+完整控制台参数和环境变量清单见 `doc/CLOUDBASE_DEPLOY.md`。

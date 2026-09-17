@@ -18,18 +18,44 @@ type VisionForm = {
   notes: string
 }
 
+type VisionDetail = { label: string; value: string }
+type VisionRecordView = VisionRecord & { expanded: boolean; detailRows: VisionDetail[]; leftAcuity: string; rightAcuity: string }
+
 function emptyForm(): VisionForm {
   return { exam_date: localDate(), left_visual_acuity: '', right_visual_acuity: '', left_sphere: '', right_sphere: '', left_cylinder: '', right_cylinder: '', left_axis: '', right_axis: '', left_axial_length: '', right_axial_length: '', notes: '' }
 }
 
 function formFromRecord(record: VisionRecord): VisionForm {
   const value = (item: number | null) => item === null ? '' : String(item)
-  return { exam_date: record.exam_date, left_visual_acuity: String(record.left_visual_acuity), right_visual_acuity: String(record.right_visual_acuity), left_sphere: value(record.left_sphere), right_sphere: value(record.right_sphere), left_cylinder: value(record.left_cylinder), right_cylinder: value(record.right_cylinder), left_axis: value(record.left_axis), right_axis: value(record.right_axis), left_axial_length: value(record.left_axial_length), right_axial_length: value(record.right_axial_length), notes: record.notes || '' }
+  return { exam_date: record.exam_date, left_visual_acuity: formatAcuity(record.left_visual_acuity), right_visual_acuity: formatAcuity(record.right_visual_acuity), left_sphere: value(record.left_sphere), right_sphere: value(record.right_sphere), left_cylinder: value(record.left_cylinder), right_cylinder: value(record.right_cylinder), left_axis: value(record.left_axis), right_axis: value(record.right_axis), left_axial_length: value(record.left_axial_length), right_axial_length: value(record.right_axial_length), notes: record.notes || '' }
+}
+
+function formatAcuity(value: number): string {
+  return Number(value).toFixed(1)
+}
+
+function detailRows(record: VisionRecord): VisionDetail[] {
+  const rows: VisionDetail[] = [
+    { label: '检查日期', value: record.exam_date },
+    { label: '左眼裸眼视力', value: formatAcuity(record.left_visual_acuity) },
+    { label: '右眼裸眼视力', value: formatAcuity(record.right_visual_acuity) },
+  ]
+  const optional = [
+    ['左眼球镜 S', record.left_sphere], ['右眼球镜 S', record.right_sphere],
+    ['左眼柱镜 C', record.left_cylinder], ['右眼柱镜 C', record.right_cylinder],
+    ['左眼轴位 A', record.left_axis], ['右眼轴位 A', record.right_axis],
+    ['左眼眼轴（mm）', record.left_axial_length], ['右眼眼轴（mm）', record.right_axial_length],
+  ] as Array<[string, number | null]>
+  optional.forEach(([label, value]) => {
+    if (value !== null) rows.push({ label, value: String(value) })
+  })
+  if (record.notes) rows.push({ label: '备注', value: record.notes })
+  return rows
 }
 
 function trendSummary(points: VisionTrendPoint[]): string {
   if (!points.length) return '还没有趋势数据'
-  return points.map((point) => `${point.exam_date} 左眼 ${point.left_visual_acuity}，右眼 ${point.right_visual_acuity}`).join('；')
+  return points.map((point) => `${point.exam_date} 左眼 ${formatAcuity(point.left_visual_acuity)}，右眼 ${formatAcuity(point.right_visual_acuity)}`).join('；')
 }
 
 function hasAdvanced(record: VisionRecord): boolean {
@@ -45,7 +71,7 @@ Page({
     saving: false,
     error: '',
     profile: null as Profile | null,
-    records: [] as VisionRecord[],
+    records: [] as VisionRecordView[],
     form: emptyForm(),
     showAdvanced: false,
     editingId: 0,
@@ -64,9 +90,10 @@ Page({
       const profile = profiles.find((item) => item.id === selected) || profiles[0]
       wx.setStorageSync('profileId', profile.id)
       const [records, trend] = await Promise.all([getVisionRecords(profile.id), getVisionTrend(profile.id)])
+      const recordViews: VisionRecordView[] = records.map((record) => ({ ...record, expanded: false, detailRows: detailRows(record), leftAcuity: formatAcuity(record.left_visual_acuity), rightAcuity: formatAcuity(record.right_visual_acuity) }))
       const trendPoints = trend.points.slice(-12)
       this.setData(
-        { profile, records, trendPoints, trendSummary: trendSummary(trendPoints), form: emptyForm(), editingId: 0, showAdvanced: false },
+        { profile, records: recordViews, trendPoints, trendSummary: trendSummary(trendPoints), form: emptyForm(), editingId: 0, showAdvanced: false },
         () => this.drawTrend(trendPoints),
       )
     } catch (error) { this.setData({ error: (error as Error).message }) }
@@ -77,8 +104,13 @@ Page({
   dateChange(e: any) { this.setData({ 'form.exam_date': e.detail.value }) },
   toggleAdvanced() { this.setData({ showAdvanced: !this.data.showAdvanced }) },
   startNew() { this.setData({ form: emptyForm(), editingId: 0, showAdvanced: false, error: '' }) },
+  toggleDetails(e: any) {
+    const id = Number(e.currentTarget.dataset.id)
+    const records = (this.data.records as VisionRecordView[]).map((record) => record.id === id ? { ...record, expanded: !record.expanded } : record)
+    this.setData({ records })
+  },
   edit(e: any) {
-    const record = this.data.records.find((item: VisionRecord) => item.id === Number(e.currentTarget.dataset.id))
+    const record = this.data.records.find((item: VisionRecordView) => item.id === Number(e.currentTarget.dataset.id))
     if (record) this.setData({ form: formFromRecord(record), editingId: record.id, showAdvanced: hasAdvanced(record), error: '' })
   },
 

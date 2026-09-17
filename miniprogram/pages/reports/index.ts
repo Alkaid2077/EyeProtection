@@ -88,7 +88,6 @@ Page({
     this.setData({ [key]: report, activeReport: report, comparisonText: comparisonText(report, tab) })
   },
 
-  openKnowledge() { wx.navigateTo({ url: '/pages/knowledge/index' }) },
   openShareCard() { wx.navigateTo({ url: '/pages/share-card/index' }) },
   destroyAudio() {
     if (this.audio) { this.audio.destroy(); this.audio = null }

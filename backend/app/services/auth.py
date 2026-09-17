@@ -1,36 +1,126 @@
+from __future__ import annotations
+
+import hashlib
+import hmac
+import time
+
+import httpx
 from fastapi import Header, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.models import User
 
 
-class DevAuthService:
-    prefix = "dev:"
+class WechatAuthError(RuntimeError):
+    """The WeChat code exchange failed without exposing provider details."""
 
-    def authenticate(self, db: Session, subject: str) -> tuple[User, str]:
+
+class AuthService:
+    dev_prefix = "dev:"
+    wechat_prefix = "wx:"
+    prefix = dev_prefix
+
+    def authenticate_dev(self, db: Session, subject: str) -> tuple[User, str]:
         user = db.scalar(select(User).where(User.dev_subject == subject))
         if user is None:
             user = User(dev_subject=subject)
             db.add(user)
             db.commit()
             db.refresh(user)
-        return user, f"{self.prefix}{user.id}"
+        return user, f"{self.dev_prefix}{user.id}"
 
-    def resolve(self, db: Session, token: str) -> User:
-        if not token.startswith(self.prefix):
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效身份")
+    # Backward-compatible name for development fixtures and integrations.
+    def authenticate(self, db: Session, subject: str) -> tuple[User, str]:
+        return self.authenticate_dev(db, subject)
+
+    async def authenticate_wechat(self, db: Session, code: str, settings: Settings | None = None) -> tuple[User, str]:
+        settings = settings or get_settings()
+        app_secret = settings.wechat_app_secret.get_secret_value() if settings.wechat_app_secret else ""
+        token_secret = settings.auth_token_secret.get_secret_value() if settings.auth_token_secret else ""
+        if not settings.wechat_app_id.strip() or not app_secret or not token_secret:
+            raise WechatAuthError("微信登录服务尚未配置")
         try:
-            user_id = int(token.removeprefix(self.prefix))
+            async with httpx.AsyncClient(timeout=settings.ai_timeout_seconds) as client:
+                response = await client.get(
+                    settings.wechat_api_base_url,
+                    params={
+                        "appid": settings.wechat_app_id,
+                        "secret": app_secret,
+                        "js_code": code,
+                        "grant_type": "authorization_code",
+                    },
+                )
+                response.raise_for_status()
+                payload = response.json()
+        except (httpx.HTTPError, ValueError, TypeError) as exc:
+            raise WechatAuthError("微信登录服务暂不可用") from exc
+        if not isinstance(payload, dict) or not payload.get("openid"):
+            # Do not return errcode/errmsg to the client; they may reveal app configuration.
+            raise WechatAuthError("微信登录失败，请稍后重试")
+        openid = str(payload["openid"])
+        user = db.scalar(select(User).where(User.wechat_openid == openid))
+        if user is None:
+            user = User(wechat_openid=openid)
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+        return user, self._issue_token(user.id, openid, settings)
+
+    def _issue_token(self, user_id: int, openid: str, settings: Settings) -> str:
+        secret = settings.auth_token_secret.get_secret_value() if settings.auth_token_secret else ""
+        issued = int(time.time())
+        body = f"{user_id}:{issued}:{openid}"
+        signature = hmac.new(secret.encode(), body.encode(), hashlib.sha256).hexdigest()
+        # The openid is signed but not put in the client-visible token.
+        return f"{self.wechat_prefix}{user_id}:{issued}:{signature}"
+
+    def resolve(self, db: Session, token: str, settings: Settings | None = None) -> User:
+        settings = settings or get_settings()
+        if token.startswith(self.dev_prefix):
+            return self._resolve_dev(db, token)
+        if token.startswith(self.wechat_prefix):
+            return self._resolve_wechat(db, token, settings)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效身份")
+
+    def _resolve_dev(self, db: Session, token: str) -> User:
+        try:
+            user_id = int(token.removeprefix(self.dev_prefix))
         except ValueError as exc:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效身份") from exc
+            raise HTTPException(status_code=401, detail="无效身份") from exc
         user = db.get(User, user_id)
         if user is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="身份不存在")
+            raise HTTPException(status_code=401, detail="身份不存在")
+        return user
+
+    def _resolve_wechat(self, db: Session, token: str, settings: Settings) -> User:
+        secret = settings.auth_token_secret.get_secret_value() if settings.auth_token_secret else ""
+        if not secret:
+            raise HTTPException(status_code=401, detail="登录配置无效")
+        parts = token.split(":")
+        if len(parts) != 4:
+            raise HTTPException(status_code=401, detail="无效身份")
+        _, user_text, issued_text, signature = parts
+        try:
+            user_id, issued = int(user_text), int(issued_text)
+        except ValueError as exc:
+            raise HTTPException(status_code=401, detail="无效身份") from exc
+        now = int(time.time())
+        if issued > now + 60 or now - issued > settings.auth_token_ttl_seconds:
+            raise HTTPException(status_code=401, detail="登录已过期")
+        user = db.get(User, user_id)
+        if user is None or not user.wechat_openid:
+            raise HTTPException(status_code=401, detail="身份不存在")
+        body = f"{user_id}:{issued}:{user.wechat_openid}"
+        expected = hmac.new(secret.encode(), body.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(signature, expected):
+            raise HTTPException(status_code=401, detail="无效身份")
         return user
 
 
-auth_service = DevAuthService()
+auth_service = AuthService()
+DevAuthService = AuthService
 
 
 def bearer_token(authorization: str = Header()) -> str:
@@ -38,4 +128,3 @@ def bearer_token(authorization: str = Header()) -> str:
     if scheme.lower() != "bearer" or not token:
         raise HTTPException(status_code=401, detail="需要登录")
     return token
-

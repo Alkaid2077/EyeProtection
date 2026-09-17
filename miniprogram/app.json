@@ -4,10 +4,7 @@
     "pages/sunshine/index",
     "pages/reports/index",
     "pages/vision/index",
-    "pages/exercise/index",
     "pages/leaderboard/index",
-    "pages/child-voice/index",
-    "pages/knowledge/index",
     "pages/privacy/index",
     "pages/share-card/index",
     "pages/profile/index",
@@ -39,5 +36,6 @@
       "desc": "用于按粗略位置提供当日天气与户外时段参考，不保存定位坐标"
     }
   },
+  "requiredPrivateInfos": ["getLocation"],
   "sitemapLocation": "sitemap.json"
 }

@@ -11,8 +11,11 @@
 - [x] 开发身份在非 development 环境下由服务端拒绝。
 - [x] trial/release 构建缺少 HTTPS API 域名时前端明确停止，不回退到本机或开发身份。
 - [x] API 默认返回 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff` 和 `Referrer-Policy: no-referrer`。
-- [x] 天气坐标通过 POST 请求体传输，并在客户端降至约 0.1 度精度；服务端不持久化坐标。
+- [x] 天气坐标通过 POST 请求体传输，并在客户端降至约 0.001 度精度（约百米级）；服务端不持久化坐标。
 - [x] `/health/live` 与 `/health/ready` 可用于部署探针。
+- [x] `wx.login` → `/auth/wechat` → `jscode2session` → 签名会话的正式登录代码已实现，并有自动化测试。
+- [x] Edge TTS 使用服务端 `edge-tts`、默认 `zh-CN-XiaoxiaoNeural`，不要求 `TTS_MODEL`，并有最小音频测试。
+- [x] 未完成的眼保健操、护眼知识、儿童语音入口和报告 AI 解读已从当前 UI 隐藏，代码保留。
 
 ## 发布配置（人工）
 
@@ -20,7 +23,7 @@
 - [ ] 审核 Logo、简介和商店截图，不使用未授权素材或医疗效果承诺。
 - [ ] 在微信后台完成 AppID、服务器域名、业务域名和隐私保护指引配置。
 - [ ] 在 `miniprogram/config/runtime.ts` 填入已备案的 HTTPS API 根地址。
-- [ ] 实现并审核 `wx.login` 服务端换取身份流程；生产环境保持 `APP_ENV=production`、`DEV_AUTH_ENABLED=false`。
+- [ ] 在小程序后台取得 AppSecret，配置 `WECHAT_APP_ID`、`WECHAT_APP_SECRET`、`AUTH_TOKEN_SECRET`，并用体验版真机审核正式登录；生产环境保持 `APP_ENV=production`、`DEV_AUTH_ENABLED=false`。
 - [ ] 将生产数据库设为 PostgreSQL，执行 `alembic upgrade head`，配置备份与恢复演练。
 - [ ] 配置 ASR/LLM/TTS/天气供应商密钥，仅放服务端秘密管理系统，不写入仓库或小程序。
 - [ ] 确认 CORS 仅允许实际运营域名，不使用 `*`。

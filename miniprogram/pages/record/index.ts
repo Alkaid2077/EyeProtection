@@ -8,9 +8,59 @@ Page({
   data: { loading: true, profile: null as any, metrics: null as any, goalLabel: '', goalMinutes: 0, weatherTrend: '', weatherTemperature: '', error: '', timerState: null as any, recording: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
   recorder: null as any,
   pressTimer: null as any,
+  stopTimer: null as any,
+  recorderState: 'idle' as 'idle' | 'starting' | 'recording' | 'stopping' | 'discarding',
+  touchHeld: false,
+  pageVisible: true,
   recordingStartedAt: 0,
-  onLoad() { this.recorder = wx.getRecorderManager(); this.recorder.onStop((result: any) => { void this.handleRecording(result) }); this.recorder.onError(() => this.setData({ recording: false, processing: false, voiceError: '录音没有成功，请检查录音权限后再试。' })) },
-  onShow() { void this.load() },
+  onLoad() {
+    this.pageVisible = true
+    this.recorder = wx.getRecorderManager()
+    this.recorder.onStart(() => {
+      if (this.recorderState !== 'starting') return
+      this.recordingStartedAt = Date.now()
+      if (!this.touchHeld || !this.pageVisible) {
+        this.recorderState = 'discarding'
+        try { this.recorder.stop() } catch (_) { this.recorderState = 'idle' }
+        this.armStopRecovery('discarding')
+        return
+      }
+      this.recorderState = 'recording'
+      this.setData({ recording: true })
+    })
+    this.recorder.onStop((result: any) => { void this.handleRecording(result) })
+    this.recorder.onError(() => {
+      this.clearStopTimer()
+      this.recorderState = 'idle'
+      if (this.pageVisible) this.setData({ recording: false, processing: false, voiceError: '录音没有成功，请检查录音权限后再试。' })
+    })
+  },
+  onShow() { this.pageVisible = true; void this.load() },
+  onHide() { this.pageVisible = false; this.cancelRecording() },
+  onUnload() { this.pageVisible = false; this.cancelRecording() },
+  clearStopTimer() {
+    if (this.stopTimer) { clearTimeout(this.stopTimer); this.stopTimer = null }
+  },
+  armStopRecovery(expectedState: 'stopping' | 'discarding') {
+    this.clearStopTimer()
+    this.stopTimer = setTimeout(() => {
+      if (this.recorderState === expectedState) {
+        this.recorderState = 'idle'
+        if (expectedState === 'stopping') this.setData({ processing: false, voiceError: '录音结束失败，请再试一次。' })
+      }
+      this.stopTimer = null
+    }, 3000)
+  },
+  cancelRecording() {
+    this.touchHeld = false
+    if (this.pressTimer) { clearTimeout(this.pressTimer); this.pressTimer = null }
+    if (this.recorderState === 'recording' || this.recorderState === 'starting') {
+      this.recorderState = 'discarding'
+      try { this.recorder?.stop() } catch (_) { this.recorderState = 'idle' }
+      this.armStopRecovery('discarding')
+    }
+    this.setData({ recording: false, processing: false })
+  },
   async load() {
     this.setData({ loading: true, error: '', timerState: readTimerState() })
     try {
@@ -19,14 +69,15 @@ Page({
       const selected = Number(wx.getStorageSync('profileId'))
       const profile = profiles.find((item) => item.id === selected) || profiles[0]
       wx.setStorageSync('profileId', profile.id)
+      const location = await this.getCoarseLocation()
       const [metrics, quota, weather] = await Promise.all([
         getDailyMetrics(profile.id, localDate()),
         getAIQuota().catch(() => null as AIQuota | null),
-        getWeatherRecommendation(profile.id).catch(() => null),
+        getWeatherRecommendation(profile.id, location).catch(() => null),
       ])
       const currentWeather = weather?.current_weather || null
       const nextWeather = weather?.recommended_slots?.[0]?.weather || null
-      const weatherTrend = currentWeather ? `${currentWeather.condition}${nextWeather && nextWeather.condition !== currentWeather.condition ? ` → ${nextWeather.condition}` : ''}` : ''
+      const weatherTrend = currentWeather ? `${currentWeather.condition}${nextWeather && nextWeather.condition !== currentWeather.condition ? ` → ${nextWeather.condition}` : ''}` : (weather?.message || '')
       this.setData({ profile, metrics, goalLabel: metrics.goal_met ? '今天已完成户外' : '今天还需户外', goalMinutes: metrics.goal_met ? metrics.outdoor_minutes : metrics.remaining_minutes, quota, weatherTrend, weatherTemperature: currentWeather ? `${Math.round(currentWeather.temperature_c)}℃` : '' })
     } catch (error) { this.setData({ error: (error as Error).message }) }
     finally { this.setData({ loading: false }) }
@@ -34,25 +85,78 @@ Page({
   openProfiles() { openProfileSwitcher('/pages/record/index') },
   openManual() { wx.navigateTo({ url: '/pages/manual-log/index' }) },
   openTimer() { wx.navigateTo({ url: '/pages/timer/index' }) },
-  openChildVoice() { wx.navigateTo({ url: '/pages/child-voice/index' }) },
+  async getCoarseLocation(): Promise<{ latitude: number; longitude: number } | undefined> {
+    const cached = wx.getStorageSync('weatherLocation') as { latitude?: number; longitude?: number; expiresAt?: number } | undefined
+    if (cached && Number(cached.expiresAt) > Date.now() && Number.isFinite(cached.latitude) && Number.isFinite(cached.longitude)) {
+      return { latitude: Number(cached.latitude), longitude: Number(cached.longitude) }
+    }
+    try {
+      const precise = await new Promise<{ latitude: number; longitude: number }>((resolve, reject) => {
+        wx.getLocation({ type: 'wgs84', success: resolve, fail: reject })
+      })
+      const location = {
+        latitude: Math.round(precise.latitude * 1000) / 1000,
+        longitude: Math.round(precise.longitude * 1000) / 1000,
+      }
+      wx.setStorageSync('weatherLocation', { ...location, expiresAt: Date.now() + 6 * 60 * 60 * 1000 })
+      return location
+    } catch (_) {
+      return undefined
+    }
+  },
   startVoice() {
-    if (this.data.recording || this.data.processing) return
+    if (this.recorderState !== 'idle' || this.data.processing) return
     if (this.data.voiceResult) { this.setData({ voiceError: '请先确认或取消当前语音记录。' }); return }
     if (this.data.quota && this.data.quota.remaining <= 0) { this.setData({ voiceError: '今天的 AI 语音次数用完啦。你仍可使用手动记录和户外计时。' }); return }
+    this.touchHeld = true
     this.setData({ voiceError: '' })
+    this.recorderState = 'starting'
     this.pressTimer = setTimeout(() => {
-      this.recordingStartedAt = Date.now()
-      this.setData({ recording: true })
-      this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1 })
+      this.pressTimer = null
+      if (!this.pageVisible || this.recorderState !== 'starting') return
+      try {
+        this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1 })
+      } catch (_) {
+        this.recorderState = 'idle'
+        this.setData({ recording: false, voiceError: '录音启动失败，请检查录音权限后再试。' })
+      }
     }, 280)
   },
   stopVoice() {
+    this.touchHeld = false
+    const waitingForHold = !!this.pressTimer
     if (this.pressTimer) { clearTimeout(this.pressTimer); this.pressTimer = null }
-    if (this.data.recording) this.recorder.stop()
+    if (this.recorderState === 'starting') {
+      if (waitingForHold) this.recorderState = 'idle'
+      this.setData({ recording: false })
+      return
+    }
+    if (this.recorderState !== 'recording') return
+    this.recorderState = 'stopping'
+    this.setData({ recording: false, processing: true, voiceError: '' })
+    try {
+      this.recorder.stop()
+      // RecorderManager normally emits onStop promptly. Recover from an
+      // interrupted touch/manager callback so the CTA never stays stuck.
+      this.armStopRecovery('stopping')
+    } catch (_) {
+      this.clearStopTimer()
+      this.recorderState = 'idle'
+      this.setData({ processing: false, voiceError: '录音结束失败，请再试一次。' })
+    }
   },
   async handleRecording(result: any) {
+    if (this.recorderState === 'discarding') {
+      this.clearStopTimer()
+      this.recorderState = 'idle'
+      return
+    }
+    if (this.recorderState !== 'recording' && this.recorderState !== 'stopping') return
+    this.clearStopTimer()
+    this.recorderState = 'idle'
+    if (!this.pageVisible) return
     const profileId = this.data.profile?.id
-    if (!profileId || !result?.tempFilePath) { this.setData({ recording: false, voiceError: '没有获得录音文件，请再试一次。' }); return }
+    if (!profileId || !result?.tempFilePath) { this.setData({ recording: false, processing: false, voiceError: '没有获得录音文件，请再试一次。' }); return }
     const duration = Number(result.duration) > 0 ? Number(result.duration) / 1000 : (Date.now() - this.recordingStartedAt) / 1000
     this.setData({ recording: false, processing: true, voiceError: '' })
     try {

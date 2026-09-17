@@ -46,9 +46,15 @@
   <view class="history-section">
     <view class="section-title">历史记录</view>
     <view wx:if="{{!records.length}}" class="empty-note">还没有视力记录，先保存一次检查结果吧。</view>
-    <view wx:for="{{records}}" wx:key="id" class="record-row">
-      <view class="record-main"><view class="record-date">{{item.exam_date}}</view><view class="acuity">左 {{item.left_visual_acuity}}　右 {{item.right_visual_acuity}}</view><view class="record-notes" wx:if="{{item.notes}}">{{item.notes}}</view></view>
-      <view class="record-actions"><button class="text-action" data-id="{{item.id}}" bindtap="edit">编辑</button><button class="text-action danger" data-id="{{item.id}}" bindtap="remove">删除</button></view>
+    <view wx:for="{{records}}" wx:key="id" class="record-card">
+      <view class="record-summary" data-id="{{item.id}}" bindtap="toggleDetails">
+        <view class="record-main"><view class="record-date">{{item.exam_date}}</view><view class="acuity">左 {{item.leftAcuity}}　右 {{item.rightAcuity}}</view><view class="record-extra" wx:if="{{item.detailRows.length > 3}}">已填写 {{item.detailRows.length - 3}} 项附加信息</view></view>
+        <text class="detail-toggle">{{item.expanded ? '收起详情' : '查看详情'}}</text>
+      </view>
+      <view wx:if="{{item.expanded}}" class="record-detail">
+        <view class="detail-table"><view wx:for="{{item.detailRows}}" wx:key="label" class="detail-row"><text class="detail-label">{{item.label}}</text><text class="detail-value">{{item.value}}</text></view></view>
+      </view>
+      <view class="record-actions"><button class="text-action" data-id="{{item.id}}" catchtap="edit">编辑</button><button class="text-action danger" data-id="{{item.id}}" catchtap="remove">删除</button></view>
     </view>
   </view>
 </view>

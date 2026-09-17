@@ -1,5 +1,7 @@
 import asyncio
 from datetime import date, timedelta
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import pytest
 from pydantic import ValidationError
@@ -25,8 +27,11 @@ def _profile(client, headers):
         ("今天在楼下活动了10分钟", 10), ("前天户外 2 小时", 120), ("今天和孩子出去玩了40分钟", 40),
         ("今天在公园散步一小时", 60), ("今天户外活动30分钟", 30), ("今天下午三点到四点半在小区", 90),
         ("今天出去玩了 5 分钟", 5), ("昨天晚上六点到七点在公园", 60), ("前天早上九点到十点散步", 60),
-        ("今天在操场跑步一个小时", 60), ("今天户外一百二十分钟", None), ("今天在公园玩了两小时", 120),
+        ("今天在操场跑步一个小时", 60), ("今天户外一百二十分钟", 120), ("今天在公园玩了两小时", 120),
         ("今天出去玩了 1 小时", 60), ("昨天户外半小时", 30), ("今天在楼下待了 25 分钟", 25),
+        ("今天户外三小时", 180), ("今天户外四个小时", 240), ("今天户外两个半小时", 150),
+        ("今天户外两小时半", 150), ("今天户外一小时三十分钟", 90), ("今天户外两小时零五分钟", 125),
+        ("今天户外2小时30分", 150), ("今天户外2.5小时", 150), ("今天出去玩了三个钟头", 180),
         ("今天下午五点到六点在公园玩", 60),
     ],
 )
@@ -220,11 +225,15 @@ def test_structured_result_rejects_guessed_clarification_duration():
         )
 
 
-def test_real_providers_require_server_side_configuration(tmp_path):
+def test_real_providers_require_server_side_configuration():
     settings = Settings(ai_api_key=None, asr_model="", llm_model="")
-    audio_path = tmp_path / "sample.mp3"
-    audio_path.write_bytes(b"audio")
-    with pytest.raises(ProviderError, match="尚未配置"):
-        asyncio.run(OpenAICompatibleASRProvider(settings).transcribe(str(audio_path)))
-    with pytest.raises(ProviderError, match="尚未配置"):
-        asyncio.run(OpenAICompatibleLLMProvider(settings).parse_outdoor_log("今天出去玩了", {"today": "2026-09-14"}))
+    with NamedTemporaryFile(suffix=".mp3", dir=".", delete=False) as audio_file:
+        audio_file.write(b"audio")
+        audio_path = Path(audio_file.name)
+    try:
+        with pytest.raises(ProviderError, match="尚未配置"):
+            asyncio.run(OpenAICompatibleASRProvider(settings).transcribe(str(audio_path)))
+        with pytest.raises(ProviderError, match="尚未配置"):
+            asyncio.run(OpenAICompatibleLLMProvider(settings).parse_outdoor_log("今天出去玩了", {"today": "2026-09-14"}))
+    finally:
+        audio_path.unlink(missing_ok=True)

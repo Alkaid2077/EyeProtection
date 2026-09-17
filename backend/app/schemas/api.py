@@ -10,6 +10,10 @@ class DevAuthRequest(BaseModel):
     dev_subject: str = Field(default="local-parent", min_length=1, max_length=100)
 
 
+class WechatAuthRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=512)
+
+
 class AuthResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

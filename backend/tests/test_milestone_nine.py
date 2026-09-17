@@ -1,4 +1,10 @@
-from app.services.ai_providers import TTSProvider
+import asyncio
+from pathlib import Path
+from types import SimpleNamespace
+
+from app.core.config import Settings
+from app.services import ai_providers
+from app.services.ai_providers import EdgeTTSProvider, TTSProvider
 
 
 class StubTTSProvider(TTSProvider):
@@ -69,3 +75,25 @@ def test_report_audio_keeps_profile_isolation(client, auth, monkeypatch):
         params={"profile_id": profile["id"], "date": "2026-09-15"},
     )
     assert response.status_code == 404
+
+
+def test_edge_tts_generates_mp3_bytes_without_network(monkeypatch):
+    calls = {}
+
+    class FakeCommunicate:
+        def __init__(self, text, voice):
+            calls["text"] = text
+            calls["voice"] = voice
+
+        async def save(self, path):
+            Path(path).write_bytes(b"ID3\x04\x00mock-mp3")
+
+    monkeypatch.setattr(ai_providers, "edge_tts", SimpleNamespace(Communicate=FakeCommunicate))
+    audio, media_type = asyncio.run(
+        EdgeTTSProvider(Settings(tts_voice="", tts_model="")).synthesize("  本周户外活动不错。  ")
+    )
+
+    assert audio.startswith(b"ID3")
+    assert len(audio) > 3
+    assert media_type == "audio/mpeg"
+    assert calls == {"text": "本周户外活动不错。", "voice": "zh-CN-XiaoxiaoNeural"}

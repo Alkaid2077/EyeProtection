@@ -1,14 +1,23 @@
 from __future__ import annotations
 
+import importlib
 import json
 import mimetypes
+import os
 from abc import ABC, abstractmethod
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from typing import Any
 
 import httpx
 
 from app.core.config import Settings, get_settings
 from app.schemas.voice import OutdoorParseResult
+
+try:
+    edge_tts: Any = importlib.import_module("edge_tts")
+except ImportError:  # Keep ASR/LLM usable when the optional TTS dependency is absent.
+    edge_tts = None
 
 
 class ProviderError(RuntimeError):
@@ -206,6 +215,51 @@ class OpenAICompatibleTTSProvider(TTSProvider):
         return response.content, media_type if media_type.startswith("audio/") else "audio/mpeg"
 
 
+class EdgeTTSProvider(TTSProvider):
+    """Free Microsoft Edge neural TTS provider.
+
+    ``edge-tts`` writes an MP3 file through its async ``Communicate.save`` API.
+    The file is kept only for the duration of this request; callers receive
+    private response bytes and no user text/audio is persisted by this layer.
+    """
+
+    DEFAULT_VOICE = "zh-CN-XiaoxiaoNeural"
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
+    async def synthesize(self, text: str) -> tuple[bytes, str]:
+        content = text.strip()
+        if not content:
+            raise ProviderError("报告语音内容为空")
+        if edge_tts is None:
+            raise ProviderError("报告语音服务尚未安装，请安装 edge-tts")
+
+        voice = self.settings.tts_voice.strip() or self.DEFAULT_VOICE
+        temporary_path: str | None = None
+        try:
+            with NamedTemporaryFile(prefix="huyanxia-tts-", suffix=".mp3", delete=False) as temporary:
+                temporary_path = temporary.name
+            communicator = edge_tts.Communicate(content, voice=voice)
+            await communicator.save(temporary_path)
+            audio = Path(temporary_path).read_bytes()
+        except (OSError, ValueError, TypeError) as exc:
+            raise ProviderError("报告语音服务暂不可用") from exc
+        except Exception as exc:
+            # Provider/network exceptions vary across edge-tts versions. Do
+            # not expose implementation details or request text to clients.
+            raise ProviderError("报告语音服务暂不可用") from exc
+        finally:
+            if temporary_path:
+                try:
+                    os.unlink(temporary_path)
+                except OSError:
+                    pass
+        if not audio:
+            raise ProviderError("报告语音服务返回了空音频")
+        return audio, "audio/mpeg"
+
+
 def get_asr_provider(name: str) -> ASRProvider:
     if name == "fake":
         return FakeASRProvider()
@@ -227,4 +281,6 @@ def get_tts_provider(name: str) -> TTSProvider:
         return FakeTTSProvider()
     if name == "openai_compatible":
         return OpenAICompatibleTTSProvider(get_settings())
+    if name == "edge_tts":
+        return EdgeTTSProvider(get_settings())
     raise ProviderError(f"未配置 TTS provider: {name}")
