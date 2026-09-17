@@ -6,9 +6,8 @@ export interface RuntimeConfig {
   requestTimeoutMs: number
 }
 
-// This is deliberately empty until the operator supplies an audited HTTPS API
-// domain and enables WeChat login on the server. Never place an API key here.
-const DEPLOYED_API_BASE_URL = ''
+// Public API root only. Provider keys and WeChat secrets remain server-side.
+const DEPLOYED_API_BASE_URL = 'https://eye-protection-api-315623-12-1490535490.sh.run.tcloudbase.com'
 const LOCAL_API_BASE_URL = 'http://127.0.0.1:8000'
 
 export function resolveRuntimeConfig(
