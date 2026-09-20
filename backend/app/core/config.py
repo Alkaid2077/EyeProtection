@@ -45,6 +45,14 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
+def validate_startup_settings(settings: Settings) -> None:
+    """Reject unsafe storage defaults before a production service starts."""
+    if settings.app_env.strip().lower() == "production" and settings.database_url.startswith("sqlite"):
+        raise RuntimeError(
+            "Production DATABASE_URL must use persistent MySQL or PostgreSQL storage; SQLite is not supported."
+        )
+
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import time
 
 import httpx
@@ -11,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.models import User
+
+logger = logging.getLogger(__name__)
 
 
 class WechatAuthError(RuntimeError):
@@ -54,9 +57,21 @@ class AuthService:
                 )
                 response.raise_for_status()
                 payload = response.json()
-        except (httpx.HTTPError, ValueError, TypeError) as exc:
+        except httpx.TimeoutException as exc:
+            logger.warning("WeChat code exchange timed out")
+            raise WechatAuthError("微信登录服务暂不可用") from exc
+        except httpx.HTTPStatusError as exc:
+            logger.warning("WeChat code exchange returned HTTP %s", exc.response.status_code)
+            raise WechatAuthError("微信登录服务暂不可用") from exc
+        except httpx.RequestError as exc:
+            logger.warning("WeChat code exchange request failed: %s", type(exc).__name__)
+            raise WechatAuthError("微信登录服务暂不可用") from exc
+        except (ValueError, TypeError) as exc:
+            logger.warning("WeChat code exchange returned an invalid response")
             raise WechatAuthError("微信登录服务暂不可用") from exc
         if not isinstance(payload, dict) or not payload.get("openid"):
+            if isinstance(payload, dict):
+                logger.warning("WeChat code exchange rejected the code (errcode=%s)", payload.get("errcode", "missing"))
             # Do not return errcode/errmsg to the client; they may reveal app configuration.
             raise WechatAuthError("微信登录失败，请稍后重试")
         openid = str(payload["openid"])

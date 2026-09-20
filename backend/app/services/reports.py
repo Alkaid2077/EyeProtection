@@ -8,7 +8,7 @@ from app.core.config import get_settings
 from app.models import Profile
 from app.schemas.api import DailyReport, PeriodMetrics, PeriodReport
 from app.services.ai_providers import get_llm_provider
-from app.services.metrics import calculate_daily_metrics, calculate_period_metrics
+from app.services.metrics import PeriodType, calculate_daily_metrics, calculate_period_metrics
 
 
 def build_daily_report(db: Session, profile: Profile, target_date: date) -> DailyReport:
@@ -58,7 +58,7 @@ def _report_payload(metrics: PeriodMetrics) -> dict:
     return data
 
 
-async def build_period_report(db: Session, profile: Profile, period_type: str, target_date: date) -> PeriodReport:
+async def build_period_report(db: Session, profile: Profile, period_type: PeriodType, target_date: date) -> PeriodReport:
     metrics = calculate_period_metrics(db, profile, period_type, target_date)
     interpretation = _template_interpretation(metrics)
     source = "template"

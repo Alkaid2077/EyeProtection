@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from calendar import monthrange
 from datetime import date, timedelta
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,6 +12,7 @@ from app.repositories.outdoor import daily_total
 from app.schemas.api import DailyMetrics, PeriodMetrics
 
 CHECKIN_MINUTES = 30
+PeriodType = Literal["week", "month"]
 
 
 def calculate_daily_metrics(db: Session, profile: Profile, target_date: date) -> DailyMetrics:
@@ -26,7 +28,7 @@ def calculate_daily_metrics(db: Session, profile: Profile, target_date: date) ->
     )
 
 
-def period_bounds(period_type: str, target_date: date) -> tuple[date, date]:
+def period_bounds(period_type: PeriodType, target_date: date) -> tuple[date, date]:
     if period_type == "week":
         start = target_date - timedelta(days=target_date.weekday())
         return start, start + timedelta(days=6)
@@ -36,7 +38,7 @@ def period_bounds(period_type: str, target_date: date) -> tuple[date, date]:
     raise ValueError(f"unsupported period type: {period_type}")
 
 
-def previous_period_bounds(period_type: str, start: date) -> tuple[date, date]:
+def previous_period_bounds(period_type: PeriodType, start: date) -> tuple[date, date]:
     if period_type == "week":
         end = start - timedelta(days=1)
         return end - timedelta(days=6), end
@@ -81,7 +83,7 @@ def _relative_change(current: int, previous: int) -> float | None:
 def calculate_period_metrics(
     db: Session,
     profile: Profile,
-    period_type: str,
+    period_type: PeriodType,
     target_date: date,
 ) -> PeriodMetrics:
     start, calendar_end = period_bounds(period_type, target_date)

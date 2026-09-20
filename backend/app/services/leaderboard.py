@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from calendar import monthrange
 from datetime import date
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,7 +12,9 @@ from app.schemas.api import LeaderboardEntry, MonthlyBadge, MonthlyLeaderboard
 
 CHECKIN_MINUTES = 30
 
-_BADGES: tuple[tuple[str, str, int], ...] = (
+BadgeCode = Literal["5-days", "10-days", "20-days", "28-days"]
+
+_BADGES: tuple[tuple[BadgeCode, str, int], ...] = (
     ("5-days", "初见阳光", 5),
     ("10-days", "户眼侠小队员", 10),
     ("20-days", "阳光达人", 20),

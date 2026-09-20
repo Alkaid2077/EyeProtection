@@ -55,10 +55,20 @@ postgresql+psycopg://用户名:URL编码后的密码@内网主机:5432/数据库
 
 不要在云托管中使用默认的 `sqlite:///./huyanxia_dev.db`。云托管容器会重启、替换和扩缩容，容器内文件不会作为业务数据库持久保存。应使用 CloudBase MySQL 或可由云托管访问的 PostgreSQL，并设置自动备份。
 
+CloudBase MySQL 是独立于云托管容器的持久化资源：重新发布、容器重启和弹性扩缩容不会删除数据库内容；数据库自动暂停只会带来首次连接唤醒延迟，不等于删除数据。仍需在 MySQL 的“备份与回档”页面确认自动备份和保留周期，防范误删、实例删除或欠费到期。
+
+云托管应使用 MySQL 的内网地址，不需要为此打开数据库外网访问。`root` 是数据库账号，不是数据库名；连接串末尾的 `/huyanxia` 必须对应在数据库管理中实际创建的数据库。
+
 ## 首次部署检查
 
 1. 构建日志应出现依赖安装成功。
 2. 启动日志应先出现 `Applying database migrations...`，然后出现监听端口信息。
 3. 访问 `/health/live` 应返回 `{"status":"ok"}`。
-4. 访问 `/health/ready` 应返回 `{"status":"ready"}`；失败通常说明数据库地址、账号、网络或迁移配置错误。
+4. 访问 `/health/ready` 应返回 `{"status":"ready"}`；该检查会同时执行数据库查询并确认 `users`、`profiles`、`outdoor_logs` 核心表存在。失败通常说明数据库地址、账号、网络或迁移配置错误。
 5. 把云托管正式 HTTPS 根地址填入 `miniprogram/config/runtime.ts` 的 `DEPLOYED_API_BASE_URL`，不要带末尾 `/`。
+
+## 默认域名与正式上线
+
+当前小程序使用 `wx.request`、`wx.uploadFile` 和 `wx.downloadFile`，体验测试时需要在微信公众平台把云托管默认 HTTPS 域名分别加入 request、uploadFile、downloadFile 合法域名。开发者工具的“不校验合法域名”只影响本机调试，不能代替平台配置。
+
+云托管默认公网域名仅用于测试。按当前网络实现，正式上线前应绑定已备案的自定义 HTTPS 域名，同时更新 `miniprogram/config/runtime.ts` 和上述三个合法域名。若以后整体改用 `wx.cloud.callContainer`，普通 JSON 请求可不依赖公网域名，但现有 multipart 语音上传和报告音频下载也必须一并改造，不能只替换 `wx.request`。
