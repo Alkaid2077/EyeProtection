@@ -35,9 +35,6 @@
   "permission": {
     "scope.userLocation": {
       "desc": "用于按粗略位置提供当日天气与户外时段参考，不保存定位坐标"
-    },
-    "scope.record": {
-      "desc": "用于将您主动录制的户外活动描述转换为文字记录，录音仅用于本次识别"
     }
   },
   "requiredPrivateInfos": ["getLocation"],

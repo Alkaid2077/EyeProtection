@@ -73,7 +73,7 @@ CloudBase MySQL 是独立于云托管容器的持久化资源：重新发布、�
 
 私有链路的前置条件：
 
-1. 小程序已关联目标 CloudBase 环境（当前配置为 `prod-d8gjv3go3d38f398`）。
+1. 小程序已关联目标 CloudBase 环境（当前配置为 `prod-d8gjvi3go3d38f398`）。
 2. 云托管服务名称与 `miniprogram/config/runtime.ts` 中的 `CLOUD_SERVICE_NAME` 一致（当前为 `eye-protection-api`）。注意：`eye-protection-api-002` 是历史版本名称，不是服务名称，不能写入 `X-WX-SERVICE`。
 3. `miniprogram/app.ts` 在 `onLaunch` 中调用 `wx.cloud.init`。
 
