@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     dev_auth_enabled: bool = True
     database_url: str = "sqlite:///./huyanxia_dev.db"
-    cors_origins: str = "*"
+    cors_origins: str = ""
     asr_provider: str = "fake"
     llm_provider: str = "fake"
     report_ai_enabled: bool = False

@@ -3,13 +3,71 @@ import { getRuntimeConfig, networkFailureMessage } from '../config/runtime'
 
 let authInFlight: Promise<void> | null = null
 
+function authHeader(extra?: Record<string, string>): Record<string, string> {
+  return {
+    'content-type': 'application/json',
+    Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}`,
+    ...extra,
+  }
+}
+
+function responseData(data: any): any {
+  if (typeof data !== 'string') return data
+  try { return JSON.parse(data) } catch (_) { return data }
+}
+
+function responseError(data: any, fallback: string): Error {
+  const payload = responseData(data)
+  return new Error(payload?.detail || payload?.message || fallback)
+}
+
+function cloudRequestOptions(options: any, runtime: ReturnType<typeof getRuntimeConfig>): any {
+  const request: any = {
+    config: { env: runtime.cloudEnvId },
+    path: options.url,
+    method: options.method || 'GET',
+    timeout: runtime.requestTimeoutMs,
+    header: {
+      ...authHeader(options.header),
+      // This header selects the Cloud Run service; it is not a public URL.
+      'X-WX-SERVICE': runtime.cloudServiceName,
+    },
+  }
+  if (options.data !== undefined) request.data = options.data
+  if (options.dataType) request.dataType = options.dataType
+  if (options.responseType) request.responseType = options.responseType
+  return request
+}
+
+async function callCloudContainer(options: any, runtime: ReturnType<typeof getRuntimeConfig>, retryUnauthorized = true): Promise<any> {
+  if (!wx.cloud?.callContainer) throw new Error('微信云托管未初始化，请重新打开小程序')
+  let response: any
+  try {
+    response = await wx.cloud.callContainer(cloudRequestOptions(options, runtime))
+  } catch (error) {
+    throw new Error(networkFailureMessage(error as { errMsg?: string }))
+  }
+  if (response.statusCode === 401 && retryUnauthorized && !String(options.url || '').startsWith('/auth/')) {
+    wx.removeStorageSync('accessToken')
+    await ensureAuth()
+    return callCloudContainer(options, runtime, false)
+  }
+  return response
+}
+
 function request<T>(options: any, retryUnauthorized = true): Promise<T> {
   const runtime = getRuntimeConfig()
+  if (runtime.transport === 'cloud') {
+    return callCloudContainer(options, runtime, retryUnauthorized).then((response) => {
+      if (response.statusCode >= 200 && response.statusCode < 300) return responseData(response.data) as T
+      throw responseError(response.data, '请求失败')
+    })
+  }
   return new Promise((resolve, reject) => wx.request({
     ...options,
     url: `${runtime.apiBaseUrl}${options.url}`,
     timeout: runtime.requestTimeoutMs,
-    header: { 'content-type': 'application/json', Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}`, ...options.header },
+    header: authHeader(options.header),
     success: (response: any) => {
       if (response.statusCode >= 200 && response.statusCode < 300) { resolve(response.data as T); return }
       if (response.statusCode === 401 && retryUnauthorized && !String(options.url || '').startsWith('/auth/')) {
@@ -72,10 +130,46 @@ export async function getDailyMetrics(profileId: number, date: string): Promise<
 export async function createOutdoorLog(data: { profile_id: number; date: string; start_time: string | null; end_time: string | null; duration_minutes: number; location_text: string | null; activity_type?: string | null; source?: 'manual' | 'timer' | 'voice' }): Promise<OutdoorLog> { await ready(); return request({ url: '/outdoor-logs', method: 'POST', data }) }
 export async function getAIQuota(): Promise<AIQuota> { await ready(); return request({ url: '/ai/quota' }) }
 export async function parseVoiceText(profileId: number, text: string): Promise<VoiceParseResponse> { await ready(); return request({ url: '/ai/voice/parse-text', method: 'POST', data: { profile_id: profileId, text } }) }
+
+function readLocalFileBase64(filePath: string): Promise<string> {
+  return new Promise((resolve, reject) => wx.getFileSystemManager().readFile({
+    filePath,
+    encoding: 'base64',
+    success: (result: any) => resolve(String(result.data || '')),
+    fail: (error: any) => reject(new Error(networkFailureMessage(error))),
+  }))
+}
+
+function audioMimeType(filePath: string): string {
+  const extension = (filePath.match(/\.([a-z0-9]+)(?:\?|$)/i)?.[1] || '').toLowerCase()
+  const types: Record<string, string> = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', amr: 'audio/amr', silk: 'audio/silk', ogg: 'audio/ogg' }
+  return types[extension] || 'audio/mpeg'
+}
+
+async function parseVoiceAudioCloud(filePath: string, profileId: number, durationSeconds: number): Promise<VoiceParseResponse> {
+  const runtime = getRuntimeConfig()
+  const audioBase64 = await readLocalFileBase64(filePath)
+  const extension = filePath.match(/\.[a-z0-9]+(?:\?|$)/i)?.[0].split('?')[0] || '.audio'
+  const response = await callCloudContainer({
+    url: '/ai/voice/parse-base64',
+    method: 'POST',
+    data: {
+      profile_id: profileId,
+      duration_seconds: Math.max(1, Math.round(durationSeconds)),
+      audio_base64: audioBase64,
+      content_type: audioMimeType(filePath),
+      filename: `recording${extension}`,
+    },
+  }, runtime)
+  if (response.statusCode < 200 || response.statusCode >= 300) throw responseError(response.data, '语音解析失败')
+  return responseData(response.data) as VoiceParseResponse
+}
+
 export function parseVoiceAudio(filePath: string, profileId: number, durationSeconds: number): Promise<VoiceParseResponse> {
   return new Promise((resolve, reject) => {
     void ensureAuth().then(() => {
       const runtime = getRuntimeConfig()
+      if (runtime.transport === 'cloud') return parseVoiceAudioCloud(filePath, profileId, durationSeconds).then(resolve, reject)
       return wx.uploadFile({ url: `${runtime.apiBaseUrl}/ai/voice/parse`, timeout: runtime.requestTimeoutMs, filePath, name: 'audio', formData: { profile_id: String(profileId), duration_seconds: String(Math.max(1, Math.round(durationSeconds))) }, header: { Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}` }, success: (response: any) => { try { const data = JSON.parse(response.data); response.statusCode >= 200 && response.statusCode < 300 ? resolve(data) : reject(new Error(data?.detail || '语音解析失败')) } catch (_) { reject(new Error('语音解析返回格式错误')) } }, fail: (error: any) => reject(new Error(networkFailureMessage(error))) })
     }).catch((error) => reject(error instanceof Error ? error : new Error('语音上传失败')))
   })
@@ -174,6 +268,23 @@ export function downloadReportAudio(profileId: number, period: ReportPeriod, dat
   return new Promise((resolve, reject) => {
     void ensureAuth().then(() => {
       const runtime = getRuntimeConfig()
+      if (runtime.transport === 'cloud') {
+        return callCloudContainer({
+          url: `/reports/${period === 'week' ? 'weekly' : 'monthly'}/audio-base64?profile_id=${profileId}&date=${date}`,
+          method: 'GET',
+        }, runtime).then((response) => {
+          const payload = responseData(response.data)
+          if (response.statusCode < 200 || response.statusCode >= 300 || !payload?.audio_base64) throw new Error('报告语音暂不可用，文字报告仍可正常查看')
+          const filePath = `${wx.env.USER_DATA_PATH}/huyanxia-report-audio.mp3`
+          return new Promise<string>((writeResolve, writeReject) => wx.getFileSystemManager().writeFile({
+            filePath,
+            data: payload.audio_base64,
+            encoding: 'base64',
+            success: () => writeResolve(filePath),
+            fail: () => writeReject(new Error('报告语音暂不可用，文字报告仍可正常查看')),
+          }))
+        }).then(resolve, reject)
+      }
       return wx.downloadFile({
       url: `${runtime.apiBaseUrl}/reports/${period === 'week' ? 'weekly' : 'monthly'}/audio?profile_id=${profileId}&date=${date}`,
       timeout: runtime.requestTimeoutMs,

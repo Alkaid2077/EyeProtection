@@ -34,17 +34,11 @@ wx.login() → 小程序 code → POST /auth/wechat → 服务端调用 jscode2s
 
 /auth/wechat 不接受 openid，也不把 AppSecret 发给小程序。/auth/dev 仅在 APP_ENV=development 且 DEV_AUTH_ENABLED=true 时可用。当前签名 token 是应用内骨架，正式多实例部署前应使用共享会话/Redis 或经过安全评审的 JWT 密钥轮换方案。
 
-微信开发者工具的 develop 环境仍可使用本机开发身份。trial/release 会调用正式微信登录，并要求 runtime.ts 中配置公网 https API 地址。
+微信开发者工具的 develop 环境仍可使用本机开发身份。trial/release 会调用正式微信登录，并通过 `wx.cloud.callContainer` 访问微信云托管。
 
 ## 域名、HTTPS 与部署
 
-备案完成不等于 API 已上线。体验版和正式版通常还需要：
-
-- 一个已备案并解析到服务器的域名；
-- HTTPS 证书；
-- 在微信公众平台配置 request/uploadFile 等合法域名；
-- 公网可访问的 FastAPI 服务；
-- 生产数据库、备份、日志与告警。
+本项目的体验版和正式版通过 `wx.cloud.callContainer` 访问微信云托管，因此小程序本身不需要自购域名、HTTPS 证书或 request/uploadFile/downloadFile 合法域名。若以后增加网页、H5 或第三方直接访问 API，才需要已备案的自定义 HTTPS 域名。生产数据库、备份、日志与告警仍需配置。
 
 域名、云主机、数据库、对象存储和短信/第三方 API 是否收费取决于供应商与用量；微信小程序本身不自动提供一个免费的公网 FastAPI 服务器。可以选自建云主机，也可以选微信云开发/云托管等托管方案，需分别核对套餐、流量和数据库费用。
 

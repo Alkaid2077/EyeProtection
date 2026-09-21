@@ -1,4 +1,5 @@
 import asyncio
+import base64
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -62,6 +63,21 @@ def test_report_audio_success_uses_server_provider_and_private_no_store(client, 
     assert response.content == b"test-audio"
     assert response.headers["content-type"].startswith("audio/mpeg")
     assert response.headers["cache-control"] == "private, no-store"
+
+
+def test_report_audio_base64_returns_json_for_call_container(client, auth, monkeypatch):
+    headers = auth("tts-json")
+    profile = _profile(client, headers)
+    monkeypatch.setattr("app.api.routes.get_tts_provider", lambda _name: StubTTSProvider())
+    response = client.get(
+        "/reports/weekly/audio-base64",
+        headers=headers,
+        params={"profile_id": profile["id"], "date": "2026-09-15"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["content_type"] == "audio/mpeg"
+    assert base64.b64decode(body["audio_base64"]) == b"test-audio"
 
 
 def test_report_audio_keeps_profile_isolation(client, auth, monkeypatch):

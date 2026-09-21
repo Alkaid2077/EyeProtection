@@ -35,7 +35,7 @@ pnpm dev:backend
 1. 安装 Node.js 后在仓库根目录运行 `npm install` 和 `npm run typecheck`。
 2. 微信开发者工具导入仓库根目录（已提供 `project.config.json`）。
 3. 本地调试保持“不校验合法域名”开启，并确保后端运行在 `127.0.0.1:8000`。
-4. 本地开发使用 `127.0.0.1:8000` 和开发身份。trial/release 构建默认拒绝开发身份；正式部署前须在 `miniprogram/config/runtime.ts` 配置已备案 HTTPS API 域名，并完成微信登录服务端实现。
+4. 本地开发使用 `127.0.0.1:8000` 和开发身份。trial/release 构建默认拒绝开发身份，并通过 `wx.cloud.callContainer` 访问已配置的微信云托管环境，不依赖公网测试域名。
 
 首次进入会创建本地开发家长身份并引导创建儿童昵称档案。保存手动记录后返回首页，今日累计会重新请求服务端指标。
 

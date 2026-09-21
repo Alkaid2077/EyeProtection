@@ -53,6 +53,29 @@ class VoiceTextRequest(BaseModel):
     text: str = Field(min_length=1)
 
 
+class VoiceAudioBase64Request(BaseModel):
+    """JSON voice payload used by clients that cannot send multipart uploads.
+
+    ``wx.cloud.callContainer`` is a JSON-oriented internal transport in the
+    mini-program.  Keeping the encoded bytes in an explicit field lets the
+    existing multipart endpoint remain backwards compatible while allowing
+    that transport to use the same ASR pipeline.
+    """
+
+    profile_id: int
+    duration_seconds: int = Field(ge=1, le=120)
+    audio_base64: str = Field(min_length=1, max_length=8 * 1024 * 1024)
+    content_type: str = Field(default="audio/mp4", min_length=1, max_length=100)
+    filename: str = Field(default="voice.audio", min_length=1, max_length=100)
+
+
+class AudioBase64Response(BaseModel):
+    """A TTS result that can be decoded to a local file by a mini-program."""
+
+    audio_base64: str
+    content_type: str
+
+
 class AIQuotaRead(BaseModel):
     used: int
     limit: int

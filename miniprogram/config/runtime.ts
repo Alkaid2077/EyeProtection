@@ -1,27 +1,34 @@
 export type MiniProgramEnvironment = 'develop' | 'trial' | 'release'
+export type RuntimeTransport = 'local' | 'cloud'
 
 export interface RuntimeConfig {
   apiBaseUrl: string
   allowDevelopmentAuth: boolean
   requestTimeoutMs: number
+  transport: RuntimeTransport
+  cloudEnvId?: string
+  cloudServiceName?: string
 }
 
-// Public API root only. Provider keys and WeChat secrets remain server-side.
-const DEPLOYED_API_BASE_URL = 'https://eye-protection-api-315623-12-1490535490.sh.run.tcloudbase.com'
 const LOCAL_API_BASE_URL = 'http://127.0.0.1:8000'
+// Cloud Run private calls do not use the public URL, but still need the exact
+// CloudBase environment and service identifiers. Keep these in one place so a
+// service rename does not require editing the API layer.
+export const CLOUD_ENV_ID = 'prod-d8gjv3go3d38f398'
+export const CLOUD_SERVICE_NAME = 'eye-protection-api-002'
 
-export function resolveRuntimeConfig(
-  environment: MiniProgramEnvironment,
-  deployedApiBaseUrl = DEPLOYED_API_BASE_URL,
-): RuntimeConfig {
+export function resolveRuntimeConfig(environment: MiniProgramEnvironment): RuntimeConfig {
   if (environment === 'develop') {
-    return { apiBaseUrl: LOCAL_API_BASE_URL, allowDevelopmentAuth: true, requestTimeoutMs: 15000 }
+    return { apiBaseUrl: LOCAL_API_BASE_URL, allowDevelopmentAuth: true, requestTimeoutMs: 15000, transport: 'local' }
   }
-  const apiBaseUrl = deployedApiBaseUrl.trim().replace(/\/$/, '')
-  if (!apiBaseUrl.startsWith('https://')) {
-    throw new Error('小程序服务尚未完成 HTTPS 上线配置')
+  return {
+    apiBaseUrl: '',
+    allowDevelopmentAuth: false,
+    requestTimeoutMs: 15000,
+    transport: 'cloud',
+    cloudEnvId: CLOUD_ENV_ID,
+    cloudServiceName: CLOUD_SERVICE_NAME,
   }
-  return { apiBaseUrl, allowDevelopmentAuth: false, requestTimeoutMs: 15000 }
 }
 
 export function currentEnvironment(): MiniProgramEnvironment {

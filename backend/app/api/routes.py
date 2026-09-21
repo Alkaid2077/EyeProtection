@@ -1,3 +1,5 @@
+import base64
+import binascii
 import os
 from datetime import date, datetime
 from pathlib import Path
@@ -44,7 +46,14 @@ from app.schemas.api import (
     WeatherRecommendationRequest,
     WechatAuthRequest,
 )
-from app.schemas.voice import AIQuotaRead, OutdoorParseResult, VoiceParseResponse, VoiceTextRequest
+from app.schemas.voice import (
+    AIQuotaRead,
+    AudioBase64Response,
+    OutdoorParseResult,
+    VoiceAudioBase64Request,
+    VoiceParseResponse,
+    VoiceTextRequest,
+)
 from app.services.ai_providers import ProviderError, get_asr_provider, get_llm_provider, get_tts_provider
 from app.services.auth import WechatAuthError, auth_service
 from app.services.exercise_content import get_exercise_content, is_exercise_content_ready
@@ -79,14 +88,13 @@ def knowledge_cards(_user: CurrentUser) -> list[KnowledgeCardRead]:
     ]
 
 
-@router.get("/reports/{period_type}/audio")
-async def report_audio(
+async def _synthesize_report_audio(
     period_type: Literal["weekly", "monthly"],
-    user: CurrentUser,
-    db: Db,
-    profile_id: int = Query(),
-    target_date: date | None = Query(default=None, alias="date"),
-) -> Response:
+    user,
+    db,
+    profile_id: int,
+    target_date: date | None,
+) -> tuple[bytes, str]:
     profile = owned_profile(db, profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
@@ -102,7 +110,38 @@ async def report_audio(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=503, detail="报告语音服务暂不可用") from exc
+    return audio, media_type
+
+
+@router.get("/reports/{period_type}/audio")
+async def report_audio(
+    period_type: Literal["weekly", "monthly"],
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    target_date: date | None = Query(default=None, alias="date"),
+) -> Response:
+    audio, media_type = await _synthesize_report_audio(period_type, user, db, profile_id, target_date)
     return Response(content=audio, media_type=media_type, headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/reports/{period_type}/audio-base64", response_model=AudioBase64Response)
+async def report_audio_base64(
+    period_type: Literal["weekly", "monthly"],
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    target_date: date | None = Query(default=None, alias="date"),
+) -> AudioBase64Response:
+    """Return TTS as JSON for ``wx.cloud.callContainer`` clients.
+
+    The original binary endpoint remains available for browsers and regular
+    HTTP clients.  A mini-program can decode ``audio_base64`` and write it to
+    a temporary file without calling ``wx.downloadFile``.
+    """
+
+    audio, media_type = await _synthesize_report_audio(period_type, user, db, profile_id, target_date)
+    return AudioBase64Response(audio_base64=base64.b64encode(audio).decode("ascii"), content_type=media_type)
 
 
 @router.get("/leaderboards/monthly", response_model=MonthlyLeaderboard)
@@ -491,39 +530,40 @@ async def parse_voice_text(payload: VoiceTextRequest, user: CurrentUser, db: Db)
     return await _voice_response_async(db, user.id, payload.profile_id, payload.text)
 
 
-@router.post("/ai/voice/parse", response_model=VoiceParseResponse)
-async def parse_voice_audio(
-    user: CurrentUser,
-    db: Db,
-    profile_id: int = Form(...),
-    duration_seconds: int = Form(..., ge=1, le=120),
-    audio: UploadFile = File(...),
-):
+async def _parse_voice_audio_bytes(
+    db,
+    user_id: int,
+    profile_id: int,
+    duration_seconds: int,
+    data: bytes,
+    content_type: str | None,
+    filename: str | None,
+) -> VoiceParseResponse:
+    """Run the same ASR pipeline for multipart and JSON/base64 audio."""
+
     settings = get_settings()
-    if owned_profile(db, profile_id, user.id) is None:
+    if owned_profile(db, profile_id, user_id) is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
     try:
-        ensure_available(db, user.id)
+        ensure_available(db, user_id)
     except ValueError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
     if duration_seconds > settings.voice_max_duration_seconds:
         raise HTTPException(status_code=413, detail="录音最长 120 秒，请重新录制")
-    if audio.content_type and not audio.content_type.startswith("audio/"):
+    if content_type and not content_type.startswith("audio/"):
         raise HTTPException(status_code=415, detail="请上传音频文件")
-    data = await audio.read(settings.voice_max_audio_bytes + 1)
-    await audio.close()
     if len(data) > settings.voice_max_audio_bytes:
         raise HTTPException(status_code=413, detail="录音文件过大，请重新录制")
     now = monotonic()
-    previous = _voice_last_request.get(user.id)
+    previous = _voice_last_request.get(user_id)
     if previous is not None and now - previous < settings.voice_rate_limit_seconds:
         raise HTTPException(status_code=429, detail="操作太频繁，请稍后再试")
-    _voice_last_request[user.id] = now
+    _voice_last_request[user_id] = now
     for stale_user, requested_at in list(_voice_last_request.items()):
         if now - requested_at > 60:
             _voice_last_request.pop(stale_user, None)
 
-    suffix = Path(audio.filename or "").suffix[:10] or ".audio"
+    suffix = Path(filename or "").suffix[:10] or ".audio"
     temp = NamedTemporaryFile(suffix=suffix, delete=False)
     try:
         temp.write(data)
@@ -538,7 +578,58 @@ async def parse_voice_audio(
         except OSError:
             pass
         data = b""
-    return await _voice_response_async(db, user.id, profile_id, text)
+    return await _voice_response_async(db, user_id, profile_id, text)
+
+
+@router.post("/ai/voice/parse", response_model=VoiceParseResponse)
+async def parse_voice_audio(
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Form(...),
+    duration_seconds: int = Form(..., ge=1, le=120),
+    audio: UploadFile = File(...),
+):
+    settings = get_settings()
+    data = await audio.read(settings.voice_max_audio_bytes + 1)
+    await audio.close()
+    return await _parse_voice_audio_bytes(
+        db, user.id, profile_id, duration_seconds, data, audio.content_type, audio.filename
+    )
+
+
+def _decode_audio_base64(value: str) -> tuple[bytes, str | None]:
+    """Decode regular base64 or a ``data:audio/...;base64,...`` value."""
+
+    encoded = value.strip()
+    data_url_type: str | None = None
+    if encoded.lower().startswith("data:"):
+        header, separator, encoded = encoded.partition(",")
+        if not separator or ";base64" not in header.lower():
+            raise HTTPException(status_code=422, detail="音频必须是 base64 编码")
+        data_url_type = header[5:].split(";", 1)[0].strip() or None
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="音频 base64 编码无效") from exc
+    if not data:
+        raise HTTPException(status_code=422, detail="音频内容不能为空")
+    return data, data_url_type
+
+
+@router.post("/ai/voice/parse-base64", response_model=VoiceParseResponse)
+async def parse_voice_audio_base64(payload: VoiceAudioBase64Request, user: CurrentUser, db: Db):
+    """JSON/base64 equivalent of ``/ai/voice/parse`` for callContainer."""
+
+    data, data_url_type = _decode_audio_base64(payload.audio_base64)
+    return await _parse_voice_audio_bytes(
+        db,
+        user.id,
+        payload.profile_id,
+        payload.duration_seconds,
+        data,
+        data_url_type or payload.content_type,
+        payload.filename,
+    )
 
 @router.get("/exercise-content", response_model=list[ExerciseContentRead])
 def exercise_content() -> list[ExerciseContentRead]:

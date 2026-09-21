@@ -1,4 +1,5 @@
 import asyncio
+import base64
 from datetime import date, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -106,6 +107,55 @@ def test_fake_audio_pipeline_and_voice_save(client, auth):
     assert saved.status_code == 201
     assert saved.json()["source"] == "voice"
     assert saved.json()["activity_type"] == "户外活动"
+
+
+def test_base64_audio_pipeline_supports_call_container_json(client, auth):
+    from app.api import routes
+
+    routes._voice_last_request.clear()
+    headers = auth()
+    profile = _profile(client, headers)
+    response = client.post(
+        "/ai/voice/parse-base64",
+        headers=headers,
+        json={
+            "profile_id": profile["id"],
+            "duration_seconds": 5,
+            "audio_base64": base64.b64encode("今天在公园玩了一个小时".encode()).decode(),
+            "content_type": "audio/mpeg",
+            "filename": "voice.mp3",
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["result"]["duration_minutes"] == 60
+    assert response.json()["transcript"] == "今天在公园玩了一个小时"
+
+
+def test_base64_audio_accepts_data_url_and_rejects_invalid_encoding(client, auth):
+    from app.api import routes
+
+    routes._voice_last_request.clear()
+    headers = auth()
+    profile = _profile(client, headers)
+    encoded = base64.b64encode("今天户外一小时".encode()).decode()
+    response = client.post(
+        "/ai/voice/parse-base64",
+        headers=headers,
+        json={
+            "profile_id": profile["id"],
+            "duration_seconds": 5,
+            "audio_base64": f"data:audio/mp4;base64,{encoded}",
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "parsed"
+
+    invalid = client.post(
+        "/ai/voice/parse-base64",
+        headers=headers,
+        json={"profile_id": profile["id"], "duration_seconds": 5, "audio_base64": "not-base64!"},
+    )
+    assert invalid.status_code == 422
 
 
 def test_audio_duration_and_text_limits(client, auth):

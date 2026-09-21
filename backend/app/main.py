@@ -13,14 +13,18 @@ def create_app() -> FastAPI:
     settings = get_settings()
     validate_startup_settings(settings)
     app = FastAPI(title="户眼侠 API", version="0.1.0")
-    origins = ["*"] if settings.cors_origins == "*" else settings.cors_origins.split(",")
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=origins,
-        allow_credentials=False,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    configured_origins = settings.cors_origins.strip()
+    origins = ["*"] if configured_origins == "*" else [
+        origin.strip() for origin in configured_origins.split(",") if origin.strip()
+    ]
+    if origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials=False,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     @app.middleware("http")
     async def private_response_headers(request, call_next):

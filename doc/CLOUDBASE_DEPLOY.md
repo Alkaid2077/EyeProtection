@@ -8,7 +8,7 @@
 - 服务监听端口：`80`
 - 存活检查：`/health/live`
 - 就绪检查：`/health/ready`
-- 公网访问：开启（当前小程序通过 HTTPS API 请求后端）
+- 公网访问：迁移验证期间保持开启；体验版私有链路验证通过后可关闭
 
 容器实际启动命令由 `backend/docker-entrypoint.sh` 提供：先执行 Alembic 数据库迁移，然后监听 `0.0.0.0:${PORT:-80}`。如果在云托管控制台主动设置了 `PORT`，服务端口必须填写同一个数值；不设置时保持 80。
 
@@ -20,7 +20,7 @@
 APP_ENV=production
 DEV_AUTH_ENABLED=false
 DATABASE_URL=mysql+pymysql://用户名:URL编码后的密码@内网主机:3306/数据库名?charset=utf8mb4
-CORS_ORIGINS=https://你的正式API域名
+CORS_ORIGINS=
 
 ASR_PROVIDER=openai_compatible
 LLM_PROVIDER=openai_compatible
@@ -65,10 +65,20 @@ CloudBase MySQL 是独立于云托管容器的持久化资源：重新发布、�
 2. 启动日志应先出现 `Applying database migrations...`，然后出现监听端口信息。
 3. 访问 `/health/live` 应返回 `{"status":"ok"}`。
 4. 访问 `/health/ready` 应返回 `{"status":"ready"}`；该检查会同时执行数据库查询并确认 `users`、`profiles`、`outdoor_logs` 核心表存在。失败通常说明数据库地址、账号、网络或迁移配置错误。
-5. 把云托管正式 HTTPS 根地址填入 `miniprogram/config/runtime.ts` 的 `DEPLOYED_API_BASE_URL`，不要带末尾 `/`。
+5. 确认 `miniprogram/config/runtime.ts` 中的 `CLOUD_ENV_ID` 与 `CLOUD_SERVICE_NAME` 和控制台完全一致。
 
 ## 默认域名与正式上线
 
-当前小程序使用 `wx.request`、`wx.uploadFile` 和 `wx.downloadFile`，体验测试时需要在微信公众平台把云托管默认 HTTPS 域名分别加入 request、uploadFile、downloadFile 合法域名。开发者工具的“不校验合法域名”只影响本机调试，不能代替平台配置。
+当前小程序在 `develop` 环境保留 `wx.request`、`wx.uploadFile` 和 `wx.downloadFile`，用于连接本机后端；`trial`/`release` 环境统一使用 `wx.cloud.callContainer` 私有链路，不依赖公网域名，也不需要在微信公众平台配置 request、uploadFile、downloadFile 合法域名。
 
-云托管默认公网域名仅用于测试。按当前网络实现，正式上线前应绑定已备案的自定义 HTTPS 域名，同时更新 `miniprogram/config/runtime.ts` 和上述三个合法域名。若以后整体改用 `wx.cloud.callContainer`，普通 JSON 请求可不依赖公网域名，但现有 multipart 语音上传和报告音频下载也必须一并改造，不能只替换 `wx.request`。
+私有链路的前置条件：
+
+1. 小程序已关联目标 CloudBase 环境（当前配置为 `prod-d8gjv3go3d38f398`）。
+2. 云托管服务名称与 `miniprogram/config/runtime.ts` 中的 `CLOUD_SERVICE_NAME` 一致（当前为 `eye-protection-api-002`）。
+3. `miniprogram/app.ts` 在 `onLaunch` 中调用 `wx.cloud.init`。
+
+私有链路不是浏览器跨域请求，因此不需要 CORS；`CORS_ORIGINS` 可留空。只有未来新增网页/H5 客户端时，才填写该网页自己的 HTTPS 来源，生产环境不要使用 `*`。
+
+语音上传在私有链路中使用 JSON/base64 端点 `/ai/voice/parse-base64`，报告音频使用 `/reports/{period}/audio-base64`，前端解码后写入小程序本地文件供播放器使用。原有 multipart 和二进制端点继续保留，供本地开发及兼容测试使用。
+
+云托管默认公网域名仍可用于浏览器、Postman 等开发排障，但它不是小程序体验版的依赖。只有需要网页/H5 或第三方直接调用 API 时，才需要再绑定已备案的自定义 HTTPS 域名。
