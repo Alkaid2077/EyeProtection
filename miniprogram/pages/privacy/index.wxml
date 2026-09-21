@@ -8,7 +8,7 @@
   </view>
   <view class="section">
     <view class="section-title">录音</view>
-    <view class="body">只有主动按住录音时才会使用麦克风。录音用于识别本次户外记录，不会让儿童自动保存，仍需家长确认。</view>
+    <view class="body">只有家长主动按住录音按钮时才会使用麦克风。录音会发送至语音识别服务，用于识别本次户外记录；服务端处理后删除临时音频，不在业务数据库保存原始录音，识别结果仍需家长确认。</view>
   </view>
   <view class="section">
     <view class="section-title">定位</view>
@@ -24,7 +24,7 @@
   </view>
   <view class="section">
     <view class="section-title">保存与保护</view>
-    <view class="body">开发测试阶段的数据保存在运行服务的开发电脑中；正式上线后将保存在实际部署的服务器或数据库中。我们不会主动公开儿童资料，并采用身份隔离、HTTPS 和最小化收集等措施降低风险。</view>
+    <view class="body">正式服务使用腾讯云微信云托管及其 MySQL 服务，服务器区域为中国大陆上海。我们不会主动公开儿童资料，并采用身份隔离、加密传输和最小化收集等措施降低风险。</view>
   </view>
   <view class="section">
     <view class="section-title">联系我们</view>

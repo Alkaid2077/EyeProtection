@@ -15,7 +15,7 @@ const LOCAL_API_BASE_URL = 'http://127.0.0.1:8000'
 // CloudBase environment and service identifiers. Keep these in one place so a
 // service rename does not require editing the API layer.
 export const CLOUD_ENV_ID = 'prod-d8gjv3go3d38f398'
-export const CLOUD_SERVICE_NAME = 'eye-protection-api-002'
+export const CLOUD_SERVICE_NAME = 'eye-protection-api'
 
 export function resolveRuntimeConfig(environment: MiniProgramEnvironment): RuntimeConfig {
   if (environment === 'develop') {

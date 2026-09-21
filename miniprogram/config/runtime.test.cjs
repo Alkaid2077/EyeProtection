@@ -10,7 +10,7 @@ const deployedRelease = resolveRuntimeConfig('release')
 assert.equal(deployedRelease.apiBaseUrl, '')
 assert.equal(deployedRelease.transport, 'cloud')
 assert.equal(deployedRelease.cloudEnvId, 'prod-d8gjv3go3d38f398')
-assert.equal(deployedRelease.cloudServiceName, 'eye-protection-api-002')
+assert.equal(deployedRelease.cloudServiceName, 'eye-protection-api')
 assert.equal(deployedRelease.allowDevelopmentAuth, false)
 
 const trial = resolveRuntimeConfig('trial')
