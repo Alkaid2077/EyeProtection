@@ -17,14 +17,18 @@
     <view class="goal-value"><text>{{goalMinutes}}</text><text class="goal-unit">分钟</text></view>
   </view>
   <view class="weather-strip" aria-label="{{weatherLocationLabel ? weatherLocationLabel + '，' : ''}}{{weatherTrend}}，{{weatherTemperature}}">
-    <view class="weather-copy"><text class="weather-label" wx:if="{{weatherLocationLabel}}">📍 {{weatherLocationLabel}}</text><text class="weather-condition">{{weatherTrend}}</text></view>
+    <view class="weather-icon weather-icon-{{weatherIcon}}" wx:if="{{weatherIcon}}" aria-hidden="true">
+      <view class="icon-sun"></view><view class="icon-cloud"></view>
+      <view class="icon-rain"><view></view><view></view><view></view></view>
+      <view class="icon-bolt">ϟ</view><view class="icon-snow">＊</view><view class="icon-fog">≋</view>
+    </view>
+    <view class="weather-copy"><text class="weather-label" wx:if="{{weatherLocationLabel}}">{{weatherLocationLabel}}</text><text class="weather-condition">{{weatherTrend}}</text></view>
     <text class="weather-temperature">{{weatherTemperature}}</text>
   </view>
   <button class="voice {{recording ? 'is-recording' : ''}}" disabled="{{processing}}" bindtouchstart="startVoice" bindtouchend="stopVoice" bindtouchcancel="stopVoice" aria-label="按住说话记录户外时间">
-    <view class="sun-mark"><text class="voice-symbol">{{recording ? '松开结束' : '按住说话'}}</text></view>
-    <text class="voice-title">{{recording ? '正在听你说' : (processing ? '正在解析…' : '按住说话')}}</text>
-    <text class="voice-hint">{{recording ? '说完户外日期、时长和地点' : '例如：今天在公园玩了一个小时'}}</text>
+    <view class="sun-mark"><text class="voice-symbol">{{recording ? '松开结束' : (processing ? '正在解析…' : '按住说话')}}</text></view>
   </button>
+  <view class="voice-hint">{{recording ? '说完户外日期、时长和地点' : '例如：今天在公园玩了 60 分钟'}}</view>
   <view class="quota" wx:if="{{quota}}">今日 AI 语音 {{quota.used}} / {{quota.limit}}</view>
   <view class="voice-error" wx:if="{{voiceError}}">{{voiceError}}</view>
   <view class="voice-card" wx:if="{{voiceResult}}">
@@ -54,5 +58,5 @@
     <button class="quick-action secondary" bindtap="openManual">手动记录</button>
     <button class="quick-action secondary" bindtap="openTimer">{{timerState ? (timerState.phase === 'running' ? '继续计时' : '确认计时') : '开始计时'}}</button>
   </view>
-  <button class="child-voice-entry" bindtap="openChildVoice">让孩子自己说</button>
+  <view class="illustration-space"><image class="home-illustration" src="/assets/home-outdoor.png" mode="widthFix" aria-hidden="true" /></view>
 </view>

@@ -486,6 +486,12 @@ async def _build_weather_recommendation(
     if not weather:
         response.message = "天气建议暂时不可用，户外记录仍可正常使用。"
         return response
+    try:
+        daily_range = await provider.get_daily_temperature_range(coarse_location, target_date=now.date())
+    except Exception:
+        daily_range = None
+    if daily_range is not None:
+        response.daily_low_temperature_c, response.daily_high_temperature_c = daily_range
     candidates = [] if metrics.remaining_minutes <= 0 else find_suitable_slots(weather, current_time=now, remaining_minutes=metrics.remaining_minutes)
     response.weather_available = True
     current = next((item for item in weather if item.time >= now.replace(minute=0, second=0, microsecond=0)), None)

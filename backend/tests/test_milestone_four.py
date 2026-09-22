@@ -58,6 +58,8 @@ def test_weather_endpoint_supports_no_location_permission(client, auth):
     ).json()
     assert body["location_available"] is False
     assert body["location_label"] is None
+    assert body["daily_low_temperature_c"] == 20
+    assert body["daily_high_temperature_c"] == 26
     assert "未开启定位" in body["message"]
 
 

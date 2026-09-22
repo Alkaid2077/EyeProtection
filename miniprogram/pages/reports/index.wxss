@@ -4,7 +4,7 @@
 .switch { min-height: 72rpx; margin: 0; padding: 8rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 999rpx; background: #fffdf8; color: #6f6f68; font-size: 24rpx; line-height: 1.5; white-space: nowrap; }
 .switch::after { border: 0; }
 .tabs { display: flex; gap: 16rpx; margin: 52rpx 0 40rpx; padding-bottom: 12rpx; border-bottom: 1rpx solid #ece9e0; }
-.tab { flex: 1; min-height: 72rpx; margin: 0; padding: 8rpx 4rpx; background: transparent; color: #77776f; border-radius: 999rpx; font-size: 28rpx; line-height: 1.5; }
+.tab { display: flex; align-items: center; justify-content: center; flex: 1; min-height: 72rpx; margin: 0; padding: 8rpx 4rpx; box-sizing: border-box; background: transparent; color: #77776f; border-radius: 999rpx; font-size: 28rpx; line-height: 1; }
 .tab::after { border: 0; }
 .tab.active { background: #f7e7bd; color: #6b501d; font-weight: 600; }
 .period-label { color: #77776f; font-size: 25rpx; }
@@ -19,7 +19,7 @@
 .interpretation { margin-top: 34rpx; padding: 24rpx 0; color: #45453f; font-size: 30rpx; line-height: 1.7; border-top: 1rpx solid #ece9e0; border-bottom: 1rpx solid #ece9e0; }
 .comparison { margin-top: 24rpx; color: #6b501d; font-size: 27rpx; }
 .source-note { margin-top: 16rpx; font-size: 24rpx; line-height: 1.5; }
-.report-audio { min-height: 72rpx; margin: 26rpx 0 0; padding: 8rpx 22rpx; border: 2rpx solid #e8d7ae; border-radius: 999rpx; background: transparent; color: #6b501d; font-size: 26rpx; }
+.report-audio { display: flex; align-items: center; justify-content: center; min-height: 72rpx; margin: 26rpx 0 0; padding: 8rpx 22rpx; box-sizing: border-box; border: 2rpx solid #e8d7ae; border-radius: 999rpx; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1; }
 .report-audio::after { border: 0; }
 .empty-note { margin-top: 34rpx; color: #77776f; font-size: 26rpx; line-height: 1.6; }
 .retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }

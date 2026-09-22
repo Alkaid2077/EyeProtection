@@ -281,6 +281,8 @@ class WeatherRecommendation(BaseModel):
     location_available: bool
     weather_available: bool
     location_label: str | None = None
+    daily_low_temperature_c: float | None = None
+    daily_high_temperature_c: float | None = None
     current_weather: WeatherHourRead | None = None
     recommended_slots: list[RecommendationSlotRead] = Field(default_factory=list)
     message: str

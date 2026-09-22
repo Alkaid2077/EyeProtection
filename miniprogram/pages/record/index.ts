@@ -5,8 +5,21 @@ import { readTimerState } from '../../utils/timer'
 import { openProfileSwitcher } from '../../utils/profile-navigation'
 import { getWeatherLocation } from '../../utils/location'
 
+type WeatherIcon = '' | 'sunny' | 'cloudy' | 'rainy' | 'snowy' | 'stormy' | 'foggy'
+
+function weatherIconFor(condition: string): WeatherIcon {
+  if (!condition) return ''
+  if (condition.includes('雷')) return 'stormy'
+  if (condition.includes('雪') || condition.includes('冰雹')) return 'snowy'
+  if (condition.includes('雨')) return 'rainy'
+  if (condition.includes('雾') || condition.includes('霾') || condition.includes('沙') || condition.includes('尘')) return 'foggy'
+  if (condition.includes('云') || condition.includes('阴')) return 'cloudy'
+  if (condition.includes('晴')) return 'sunny'
+  return 'cloudy'
+}
+
 Page({
-  data: { loading: true, profile: null as any, metrics: null as any, goalLabel: '', goalMinutes: 0, goalCompleted: false, weatherTrend: '', weatherTemperature: '', weatherLocationLabel: '', error: '', timerState: null as any, recording: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
+  data: { loading: true, profile: null as any, metrics: null as any, goalLabel: '', goalMinutes: 0, goalCompleted: false, weatherTrend: '', weatherTemperature: '', weatherLocationLabel: '', weatherIcon: '' as WeatherIcon, error: '', timerState: null as any, recording: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
   recorder: null as any,
   pressTimer: null as any,
   stopTimer: null as any,
@@ -82,14 +95,19 @@ Page({
         ? `${currentWeather.condition}${nextWeather && nextWeather.condition !== currentWeather.condition ? ` → ${nextWeather.condition}` : ''}`
         : (weather?.message || '天气建议暂时不可用，户外记录仍可正常使用。')
       const weatherLocationLabel = String(weather?.location_label || '').replace(/\s+/g, ' · ')
-      this.setData({ profile, metrics, goalLabel: metrics.goal_met ? '今日户外目标已完成' : '今天还需户外', goalMinutes: metrics.goal_met ? metrics.outdoor_minutes : metrics.remaining_minutes, goalCompleted: !!metrics.goal_met, quota, weatherTrend, weatherLocationLabel, weatherTemperature: currentWeather ? `${Math.round(currentWeather.temperature_c)}℃` : '' })
+      const low = Number(weather?.daily_low_temperature_c)
+      const high = Number(weather?.daily_high_temperature_c)
+      const hasDailyRange = Number.isFinite(low) && Number.isFinite(high)
+      const weatherTemperature = hasDailyRange
+        ? (Math.round(low) === Math.round(high) ? `${Math.round(low)}℃` : `${Math.round(low)}–${Math.round(high)}℃`)
+        : (currentWeather ? `${Math.round(currentWeather.temperature_c)}℃` : '')
+      this.setData({ profile, metrics, goalLabel: metrics.goal_met ? '今日户外目标已完成' : '今天还需户外', goalMinutes: metrics.goal_met ? metrics.outdoor_minutes : metrics.remaining_minutes, goalCompleted: !!metrics.goal_met, quota, weatherTrend, weatherLocationLabel, weatherIcon: weatherIconFor(currentWeather ? `${currentWeather.condition}${nextWeather?.condition || ''}` : ''), weatherTemperature })
     } catch (error) { this.setData({ error: (error as Error).message }) }
     finally { this.setData({ loading: false }) }
   },
   openProfiles() { openProfileSwitcher('/pages/record/index') },
   openManual() { wx.navigateTo({ url: '/pages/manual-log/index' }) },
   openTimer() { wx.navigateTo({ url: '/pages/timer/index' }) },
-  openChildVoice() { wx.navigateTo({ url: '/pages/child-voice/index' }) },
   startVoice() {
     if (this.recorderState !== 'idle' || this.data.processing) return
     if (this.data.voiceResult) { this.setData({ voiceError: '请先确认或取消当前语音记录。' }); return }

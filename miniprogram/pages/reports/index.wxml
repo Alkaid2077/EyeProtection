@@ -15,9 +15,9 @@
 
 
   <view class="tabs" role="tablist" aria-label="报告周期">
-    <button class="tab {{activeTab === 'day' ? 'active' : ''}}" data-tab="day" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'day'}}" aria-label="查看日报">今天</button>
-    <button class="tab {{activeTab === 'week' ? 'active' : ''}}" data-tab="week" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'week'}}" aria-label="查看周报">本周</button>
-    <button class="tab {{activeTab === 'month' ? 'active' : ''}}" data-tab="month" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'month'}}" aria-label="查看月报">本月</button>
+    <button class="tab {{activeTab === 'day' ? 'active' : ''}}" data-tab="day" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'day'}}" aria-label="查看日报"><text>今天</text></button>
+    <button class="tab {{activeTab === 'week' ? 'active' : ''}}" data-tab="week" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'week'}}" aria-label="查看周报"><text>本周</text></button>
+    <button class="tab {{activeTab === 'month' ? 'active' : ''}}" data-tab="month" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'month'}}" aria-label="查看月报"><text>本月</text></button>
   </view>
 
   <block wx:if="{{activeTab === 'day' && daily}}">
@@ -41,7 +41,7 @@
       <view class="detail-row" wx:if="{{activeTab === 'week'}}"><text>工作日 / 周末日均</text><text>{{activeReport.weekday_average_minutes}} / {{activeReport.weekend_average_minutes}} 分钟</text></view>
     </view>
     <view class="comparison">{{comparisonText}}</view>
-    <button class="report-audio" bindtap="toggleReportAudio" disabled="{{audioState === 'loading'}}" aria-label="播放或暂停当前报告语音">{{audioState === 'loading' ? '正在准备语音…' : audioState === 'playing' ? '暂停报告语音' : audioState === 'paused' ? '继续播放报告语音' : audioState === 'unavailable' ? '重试报告语音' : '听报告'}}</button>
+    <button class="report-audio" bindtap="toggleReportAudio" disabled="{{audioState === 'loading'}}" aria-label="播放或暂停当前报告语音"><text>{{audioState === 'loading' ? '正在准备语音…' : audioState === 'playing' ? '暂停报告语音' : audioState === 'paused' ? '继续播放报告语音' : audioState === 'unavailable' ? '重试报告语音' : '听报告'}}</text></button>
   </block>
 
   <button class="share-entry" bindtap="openShareCard" aria-label="生成不含儿童敏感信息的分享卡片">

@@ -39,6 +39,15 @@ class WeatherProvider(ABC):
         """
         return None
 
+    async def get_daily_temperature_range(
+        self,
+        location: dict | None,
+        *,
+        target_date: date,
+    ) -> tuple[float, float] | None:
+        """Return the provider's forecast low/high for one calendar day."""
+        return None
+
 
 class FakeWeatherProvider(WeatherProvider):
     async def get_hourly_weather(self, location: dict | None, *, start: datetime, hours: int = 12) -> list[HourlyWeather]:
@@ -53,6 +62,14 @@ class FakeWeatherProvider(WeatherProvider):
             )
             for offset in range(max(1, hours))
         ]
+
+    async def get_daily_temperature_range(
+        self,
+        location: dict | None,
+        *,
+        target_date: date,
+    ) -> tuple[float, float]:
+        return 20.0, 26.0
 
 
 @dataclass
@@ -264,18 +281,44 @@ class AmapWeatherProvider(WeatherProvider):
             result.append(HourlyWeather(moment, temperature, rain, probability, uv_index, condition))
         return result
 
-    async def get_hourly_weather(self, location: dict | None, *, start: datetime, hours: int = 12) -> list[HourlyWeather]:
+    async def _forecast_payload(self, location: dict | None, target_date: date) -> dict:
         adcode = await self._resolve_adcode(location)
-        key = f"{adcode}:{start.date().isoformat()}"
+        key = f"{adcode}:{target_date.isoformat()}"
         cached = _AmapCache.weather.get(key)
         now = time.monotonic()
         if cached and cached.expires_at > now:
-            return self._expand_forecast(cached.value, start=start, hours=hours)
+            return cached.value
         payload = await self._get_json(
             self.settings.weather_api_base_url,
             {"key": self._api_key(), "city": adcode, "extensions": "all", "output": "JSON"},
         )
         _AmapCache.weather[key] = _CacheEntry(now + self.settings.weather_cache_ttl_seconds, payload)
+        return payload
+
+    async def get_daily_temperature_range(
+        self,
+        location: dict | None,
+        *,
+        target_date: date,
+    ) -> tuple[float, float] | None:
+        payload = await self._forecast_payload(location, target_date)
+        forecasts = payload.get("forecasts") or []
+        forecast = forecasts[0] if isinstance(forecasts, list) and forecasts else {}
+        casts = (forecast.get("casts") or []) if isinstance(forecast, dict) else []
+        cast = next(
+            (item for item in casts if isinstance(item, dict) and str(item.get("date")) == target_date.isoformat()),
+            None,
+        )
+        if not cast:
+            return None
+        day_temperature = self._number(cast.get("daytemp"), float("nan"))
+        night_temperature = self._number(cast.get("nighttemp"), float("nan"))
+        if day_temperature != day_temperature or night_temperature != night_temperature:
+            return None
+        return min(day_temperature, night_temperature), max(day_temperature, night_temperature)
+
+    async def get_hourly_weather(self, location: dict | None, *, start: datetime, hours: int = 12) -> list[HourlyWeather]:
+        payload = await self._forecast_payload(location, start.date())
         return self._expand_forecast(payload, start=start, hours=hours)
 
 

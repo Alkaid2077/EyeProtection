@@ -101,6 +101,23 @@ def test_amap_cache_avoids_repeated_quota_calls(monkeypatch):
     assert len(_Client.calls) == 1
 
 
+def test_amap_daily_temperature_range_reuses_forecast_cache(monkeypatch):
+    _clear_cache()
+    _Client.calls = []
+    monkeypatch.setattr(weather.httpx, "AsyncClient", _Client)
+    provider = weather.AmapWeatherProvider(_settings())
+    location = {"latitude": 39.9, "longitude": 116.4}
+    start = datetime(2026, 9, 17, 20)
+
+    asyncio.run(provider.get_hourly_weather(location, start=start))
+    temperature_range = asyncio.run(
+        provider.get_daily_temperature_range(location, target_date=start.date())
+    )
+
+    assert temperature_range == (20.0, 30.0)
+    assert len(_Client.calls) == 2
+
+
 def test_amap_location_label_uses_province_for_municipality(monkeypatch):
     _clear_cache()
     _Client.calls = []

@@ -30,6 +30,8 @@ export interface WeatherRecommendation {
   location_available: boolean
   weather_available: boolean
   location_label?: string | null
+  daily_low_temperature_c?: number | null
+  daily_high_temperature_c?: number | null
   current_weather: WeatherHour | null
   recommended_slots: RecommendationSlot[]
   message: string
