@@ -16,6 +16,12 @@ export function formatElapsed(totalSeconds: number): string {
   const seconds = Math.max(totalSeconds, 0)
   return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`
 }
+
+function clockMinutes(value: string): number {
+  const [hours, minutes] = value.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
 export function buildTimerState(profileId: number, startedAt: number, stoppedAt: number, phase: 'confirm' = 'confirm'): TimerState {
   const crossedMidnight = localDateAt(startedAt) !== localDateAt(stoppedAt)
   return {
@@ -26,7 +32,9 @@ export function buildTimerState(profileId: number, startedAt: number, stoppedAt:
     date: localDateAt(startedAt),
     startTime: localTimeAt(startedAt),
     endTime: crossedMidnight ? null : localTimeAt(stoppedAt),
-    durationMinutes: Math.floor(Math.max(stoppedAt - startedAt, 0) / 60000),
+    durationMinutes: crossedMidnight
+      ? Math.floor(Math.max(stoppedAt - startedAt, 0) / 60000)
+      : Math.max(clockMinutes(localTimeAt(stoppedAt)) - clockMinutes(localTimeAt(startedAt)), 0),
     locationText: '',
     crossedMidnight,
   }

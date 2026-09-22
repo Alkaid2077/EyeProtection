@@ -280,6 +280,7 @@ class WeatherRecommendation(BaseModel):
     checkin_earned: bool
     location_available: bool
     weather_available: bool
+    location_label: str | None = None
     current_weather: WeatherHourRead | None = None
     recommended_slots: list[RecommendationSlotRead] = Field(default_factory=list)
     message: str

@@ -60,6 +60,19 @@ def test_missing_duration_is_clarification_without_guessing():
     assert result.date == date(2026, 9, 11)
 
 
+def test_time_range_without_outdoor_context_asks_for_clarification():
+    result = parse_outdoor_text("今天下午四点到五点", today=date(2026, 9, 11))
+    assert result.intent == "outdoor_log"
+    assert result.needs_clarification is True
+    assert result.duration_minutes is None
+    assert result.clarification_question == "这段时间是户外活动吗？"
+
+
+def test_location_parser_accepts_whitespace_after_zai():
+    result = parse_outdoor_text("今天在  公园玩了一个小时", today=date(2026, 9, 11))
+    assert result.location == "公园"
+
+
 def test_relative_dates():
     today = date(2026, 9, 11)
     assert parse_outdoor_text("昨天户外半小时", today=today).date == today - timedelta(days=1)
@@ -228,6 +241,26 @@ def test_voice_profile_isolation(client, auth):
     profile = _profile(client, owner_headers)
     response = client.post("/ai/voice/parse-text", headers=other_headers, json={"profile_id": profile["id"], "text": "今天户外一小时"})
     assert response.status_code == 404
+
+
+def test_parse_text_preserves_transcript_exactly(client, auth, caplog):
+    headers = auth()
+    profile = _profile(client, headers)
+    transcript = "  今天户外一小时  "
+    with caplog.at_level("INFO", logger="app.api.routes"):
+        response = client.post(
+            "/ai/voice/parse-text",
+            headers=headers,
+            json={"profile_id": profile["id"], "text": transcript},
+        )
+    assert response.status_code == 200
+    assert response.json()["transcript"] == transcript
+    rendered_logs = " ".join(record.getMessage() for record in caplog.records)
+    assert transcript not in rendered_logs
+    completed = next(record for record in caplog.records if getattr(record, "event", None) == "voice_parse_completed")
+    assert completed.intent == "outdoor_log"
+    assert completed.duration_minutes == 60
+    assert completed.transcript_fingerprint
 
 
 def test_llm_fallback_can_return_validated_parse(client, auth, monkeypatch):

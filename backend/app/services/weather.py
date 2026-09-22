@@ -30,6 +30,15 @@ class WeatherProvider(ABC):
     async def get_hourly_weather(self, location: dict | None, *, start: datetime, hours: int = 12) -> list[HourlyWeather]:
         raise NotImplementedError
 
+    async def get_location_label(self, location: dict | None) -> str | None:
+        """Return a coarse, human-readable city label when one is available.
+
+        Providers may not support reverse geocoding (the development fake
+        provider intentionally does not).  The label is display-only and is
+        never required for weather recommendations.
+        """
+        return None
+
 
 class FakeWeatherProvider(WeatherProvider):
     async def get_hourly_weather(self, location: dict | None, *, start: datetime, hours: int = 12) -> list[HourlyWeather]:
@@ -57,6 +66,7 @@ class _AmapCache:
 
     weather: dict[str, _CacheEntry] = {}
     adcodes: dict[str, tuple[float, str]] = {}
+    labels: dict[str, tuple[float, str | None]] = {}
     request_count: dict[str, int] = {}
 
     @classmethod
@@ -90,6 +100,24 @@ class AmapWeatherProvider(WeatherProvider):
 
     def _api_key(self) -> str:
         return self.settings.weather_api_key.get_secret_value() if self.settings.weather_api_key else ""
+
+    @staticmethod
+    def _location_label(address_component: dict) -> str | None:
+        """Choose a city label from Amap's reverse-geocode components.
+
+        Amap returns ``city=[]`` for Beijing, Shanghai, Tianjin and Chongqing.
+        Falling back to ``province`` handles those municipalities while using
+        the city field for ordinary provinces. The response stops at district
+        level and never includes streets, addresses, or exact coordinates.
+        """
+        province = address_component.get("province")
+        city = address_component.get("city")
+        district = address_component.get("district")
+        province_text = province.strip() if isinstance(province, str) else ""
+        city_text = city.strip() if isinstance(city, str) else ""
+        district_text = district.strip() if isinstance(district, str) else ""
+        region = city_text or province_text
+        return " ".join(part for part in (region, district_text) if part) or None
 
     async def _get_json(self, url: str, params: dict[str, str]) -> dict:
         if not self._api_key():
@@ -140,6 +168,60 @@ class AmapWeatherProvider(WeatherProvider):
             raise WeatherProviderError("无法从定位解析城市")
         _AmapCache.adcodes[cache_key] = (now + self.settings.weather_adcode_cache_ttl_seconds, str(adcode))
         return str(adcode)
+
+    async def get_location_label(self, location: dict | None) -> str | None:
+        """Resolve a city-and-district label, keeping coordinates transient."""
+        if not location:
+            return None
+        supplied = location.get("adcode")
+        if supplied:
+            # An adcode alone does not carry a display name and should not be
+            # turned into a potentially misleading numeric label.
+            return None
+        latitude, longitude = location.get("latitude"), location.get("longitude")
+        if latitude is None or longitude is None:
+            return None
+        cache_key = f"{float(latitude):.4f},{float(longitude):.4f}"
+        label_cache = getattr(_AmapCache, "labels", {})
+        _AmapCache.labels = label_cache
+        cached = label_cache.get(cache_key)
+        now = time.monotonic()
+        if cached and cached[0] > now:
+            return cached[1]
+        if not self._api_key():
+            raise WeatherProviderError("高德天气服务尚未配置")
+        if not _AmapCache.can_request(self.settings):
+            raise WeatherProviderError("天气服务调用次数达到今日保护上限")
+        _AmapCache.count_request()
+        try:
+            async with httpx.AsyncClient(
+                timeout=self.settings.weather_timeout_seconds,
+                verify=outbound_ssl_context(),
+            ) as client:
+                response = await client.get(
+                    self.settings.weather_geocode_base_url,
+                    params={
+                        "key": self._api_key(),
+                        "location": f"{float(longitude):.6f},{float(latitude):.6f}",
+                        "extensions": "base",
+                        "output": "JSON",
+                    },
+                )
+                response.raise_for_status()
+                payload = response.json()
+        except (httpx.HTTPError, ValueError, TypeError) as exc:
+            raise WeatherProviderError("天气服务暂不可用") from exc
+        if not isinstance(payload, dict) or payload.get("status") != "1":
+            raise WeatherProviderError("天气服务返回异常")
+        component = (payload.get("regeocode") or {}).get("addressComponent") or {}
+        label = self._location_label(component) if isinstance(component, dict) else None
+        if isinstance(component, dict) and component.get("adcode"):
+            _AmapCache.adcodes[cache_key] = (
+                now + self.settings.weather_adcode_cache_ttl_seconds,
+                str(component["adcode"]),
+            )
+        label_cache[cache_key] = (now + self.settings.weather_adcode_cache_ttl_seconds, label)
+        return label
 
     @staticmethod
     def _number(value: object, default: float = 0.0) -> float:

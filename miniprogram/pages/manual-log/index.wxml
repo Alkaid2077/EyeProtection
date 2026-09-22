@@ -3,9 +3,9 @@
   <block wx:if="{{useTimes}}">
     <view class="field"><text class="label">开始时间（可选）</text><picker mode="time" value="{{startTime}}" data-field="startTime" bindchange="timeChange"><view class="input">{{startTime}}</view></picker></view>
     <view class="field"><text class="label">结束时间（可选）</text><picker mode="time" value="{{endTime}}" data-field="endTime" bindchange="timeChange"><view class="input">{{endTime}}</view></picker></view>
-    <button class="time-toggle" bindtap="omitTimes">不填写具体时间</button>
+    <button class="time-toggle prominent" bindtap="omitTimes"><text class="toggle-icon">◷</text><text>不填写具体时间</text><text class="toggle-hint">只记录总时长</text></button>
   </block>
-  <button class="time-toggle" wx:else bindtap="restoreTimes">填写开始和结束时间</button>
+  <button class="time-toggle prominent" wx:else bindtap="restoreTimes"><text class="toggle-icon">＋</text><text>填写开始和结束时间</text></button>
   <view class="field"><text class="label">时长（分钟，必填）</text><input class="input" type="number" value="{{duration}}" bindinput="durationChange" placeholder="例如：60" /></view>
   <view class="field"><text class="label">地点（可选）</text><input class="input" maxlength="100" value="{{location}}" data-field="location" bindinput="field" placeholder="例如：小区公园" /></view>
   <view class="error" wx:if="{{error}}">{{error}}</view><button class="primary" loading="{{saving}}" bindtap="save">保存记录</button>

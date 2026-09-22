@@ -44,5 +44,9 @@
     <button class="report-audio" bindtap="toggleReportAudio" disabled="{{audioState === 'loading'}}" aria-label="播放或暂停当前报告语音">{{audioState === 'loading' ? '正在准备语音…' : audioState === 'playing' ? '暂停报告语音' : audioState === 'paused' ? '继续播放报告语音' : audioState === 'unavailable' ? '重试报告语音' : '听报告'}}</button>
   </block>
 
-  <button class="share-entry" bindtap="openShareCard" aria-label="生成不含儿童敏感信息的分享卡片">分享户外进步</button>
+  <button class="share-entry" bindtap="openShareCard" aria-label="生成不含儿童敏感信息的分享卡片">
+    <view class="share-icon">↗</view>
+    <view class="share-copy"><text class="share-title">分享户外进步</text><text class="share-subtitle">生成不含儿童敏感信息的分享卡片</text></view>
+    <text class="share-arrow">›</text>
+  </button>
 </view>

@@ -16,9 +16,26 @@ function responseData(data: any): any {
   try { return JSON.parse(data) } catch (_) { return data }
 }
 
+export function readableApiDetail(detail: unknown): string {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    const messages = detail.map((item) => readableApiDetail(item)).filter(Boolean)
+    return messages.join('；')
+  }
+  if (detail && typeof detail === 'object') {
+    const item = detail as Record<string, unknown>
+    const location = Array.isArray(item.loc)
+      ? item.loc.map((part) => String(part)).filter((part) => !['body', 'query', 'path'].includes(part)).join(' / ')
+      : ''
+    const message = readableApiDetail(item.msg) || readableApiDetail(item.message) || readableApiDetail(item.detail)
+    return location && message ? `${location}：${message}` : message
+  }
+  return ''
+}
+
 function responseError(data: any, fallback: string): Error {
   const payload = responseData(data)
-  return new Error(payload?.detail || payload?.message || fallback)
+  return new Error(readableApiDetail(payload?.detail) || readableApiDetail(payload?.message) || fallback)
 }
 
 function cloudRequestOptions(options: any, runtime: ReturnType<typeof getRuntimeConfig>): any {
@@ -75,7 +92,7 @@ function request<T>(options: any, retryUnauthorized = true): Promise<T> {
         void ensureAuth().then(() => request<T>(options, false)).then(resolve, reject)
         return
       }
-      reject(new Error(response.data?.detail || '请求失败'))
+      reject(responseError(response.data, '请求失败'))
     },
     fail: (error: any) => reject(new Error(networkFailureMessage(error))),
   }))
@@ -170,7 +187,7 @@ export function parseVoiceAudio(filePath: string, profileId: number, durationSec
     void ensureAuth().then(() => {
       const runtime = getRuntimeConfig()
       if (runtime.transport === 'cloud') return parseVoiceAudioCloud(filePath, profileId, durationSeconds).then(resolve, reject)
-      return wx.uploadFile({ url: `${runtime.apiBaseUrl}/ai/voice/parse`, timeout: runtime.requestTimeoutMs, filePath, name: 'audio', formData: { profile_id: String(profileId), duration_seconds: String(Math.max(1, Math.round(durationSeconds))) }, header: { Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}` }, success: (response: any) => { try { const data = JSON.parse(response.data); response.statusCode >= 200 && response.statusCode < 300 ? resolve(data) : reject(new Error(data?.detail || '语音解析失败')) } catch (_) { reject(new Error('语音解析返回格式错误')) } }, fail: (error: any) => reject(new Error(networkFailureMessage(error))) })
+      return wx.uploadFile({ url: `${runtime.apiBaseUrl}/ai/voice/parse`, timeout: runtime.requestTimeoutMs, filePath, name: 'audio', formData: { profile_id: String(profileId), duration_seconds: String(Math.max(1, Math.round(durationSeconds))) }, header: { Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}` }, success: (response: any) => { try { const data = JSON.parse(response.data); response.statusCode >= 200 && response.statusCode < 300 ? resolve(data) : reject(responseError(data, '语音解析失败')) } catch (_) { reject(new Error('语音解析返回格式错误')) } }, fail: (error: any) => reject(new Error(networkFailureMessage(error))) })
     }).catch((error) => reject(error instanceof Error ? error : new Error('语音上传失败')))
   })
 }

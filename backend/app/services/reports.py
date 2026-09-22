@@ -44,6 +44,12 @@ def _template_interpretation(metrics: PeriodMetrics) -> str:
             change_text = f"，比上一周期减少约 {abs(percentage)}%"
         else:
             change_text = "，与上一周期基本持平"
+    else:
+        # A new profile has no previous period to compare with. Keep the
+        # report encouraging and explicit rather than implying that the
+        # comparison failed or that activity decreased.
+        previous_label = "上周" if metrics.period_type == "week" else "上月"
+        change_text = f"，这是第一{'周' if metrics.period_type == 'week' else '个月'}，暂时没有{previous_label}记录可对比"
     return (
         f"这段时间共记录 {metrics.outdoor_total_minutes} 分钟户外活动，"
         f"有 {metrics.goal_days} 天达到每日目标、{metrics.checkin_days} 天获得有效打卡，"

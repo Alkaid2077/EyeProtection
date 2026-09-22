@@ -8,7 +8,9 @@ type ReportTab = 'day' | ReportPeriod
 function comparisonText(report: PeriodReport, tab: ReportPeriod): string {
   const change = tab === 'week' ? report.change_vs_last_week : report.change_vs_last_month
   const previousLabel = tab === 'week' ? '上周' : '上月'
-  if (change === null) return `暂无${previousLabel}数据可对比`
+  if (change === null) return tab === 'week'
+    ? '上周暂无记录，本周是第一个完整记录周'
+    : '上月暂无记录，本月是第一个完整记录月'
   if (change > 0) return `比${previousLabel}增加 ${Math.round(change * 100)}%`
   if (change < 0) return `比${previousLabel}减少 ${Math.abs(Math.round(change * 100))}%`
   return `与${previousLabel}基本持平`

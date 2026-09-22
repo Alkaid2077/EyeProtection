@@ -91,7 +91,20 @@ def parse_outdoor_text(text: str, today: date | None = None) -> OutdoorParseResu
     if not text or len(text) > 1000 or any(word in text for word in _UNSUPPORTED):
         return OutdoorParseResult(valid=False, intent="unsupported")
     activity = "户外活动" if any(word in text for word in ("户外", "出去", "公园", "玩", "散步", "操场", "楼下", "小区", "活动", "待了")) else None
+    # Parse times before deciding whether the utterance is an outdoor record.
+    # A bare time range is potentially a record, but it is not safe to infer
+    # that (for example) a meeting was outdoor activity. Ask one clarification
+    # question instead of treating it as unrelated input.
+    times = _extract_time_ranges(text)
     if activity is None:
+        if len(times) >= 2:
+            return OutdoorParseResult(
+                valid=True,
+                intent="outdoor_log",
+                date=_date(text, today),
+                needs_clarification=True,
+                clarification_question="这段时间是户外活动吗？",
+            )
         return OutdoorParseResult(valid=False, intent="unsupported")
     duration = _duration_minutes(text)
     if duration is not None and not 1 <= duration <= 1440:
@@ -99,7 +112,6 @@ def parse_outdoor_text(text: str, today: date | None = None) -> OutdoorParseResu
             valid=True, intent="outdoor_log", date=_date(text, today), needs_clarification=True,
             clarification_question="请提供 1 到 1440 分钟以内的户外活动时长。", activity=activity,
         )
-    times = _extract_time_ranges(text)
     if len(times) >= 2 and times[0][0] >= 12 and times[1][0] < 12:
         times[1] = (times[1][0] + 12, times[1][1])
     start_time = end_time = None
@@ -125,7 +137,7 @@ def parse_outdoor_text(text: str, today: date | None = None) -> OutdoorParseResu
             clarification_question="今天大约户外活动了多久？", activity=activity,
         )
     location = None
-    loc = re.search(r"在([^，。,.；;\s]+?)(?:玩|活动|活動|散步|待|呆|了|$)", text)
+    loc = re.search(r"在\s*([^，。,.；;\s]+?)(?:玩|活动|活動|散步|待|呆|了|$)", text)
     if loc:
         location = loc.group(1)[:100]
     return OutdoorParseResult(

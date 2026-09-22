@@ -106,14 +106,28 @@ Page({
       success: (result: any) => {
         this.setData({ imagePath: result.tempFilePath })
         if (wx.showShareImageMenu) {
-          wx.showShareImageMenu({ path: result.tempFilePath, fail: () => wx.previewImage({ urls: [result.tempFilePath] }) })
+          wx.showShareImageMenu({
+            path: result.tempFilePath,
+            fail: () => this.setData({ error: '图片已生成，但微信分享菜单暂时不可用。请点击“预览并保存图片”，再从微信发送。' }),
+          })
         } else {
-          wx.previewImage({ urls: [result.tempFilePath] })
+          this.setData({ error: '当前微信版本不支持直接分享图片。请点击“预览并保存图片”，再从微信发送。' })
         }
       },
-      fail: () => this.setData({ error: '分享图生成失败，请稍后重试' }),
+      fail: () => this.setData({ error: '分享图生成失败，请检查权限后重试；如果仍失败，请返回报告页重新打开分享卡片。' }),
       complete: () => this.setData({ exporting: false }),
     }, this)
+  },
+
+  previewImage() {
+    if (!this.data.imagePath) {
+      this.setData({ error: '请先生成分享图片。' })
+      return
+    }
+    wx.previewImage({
+      urls: [this.data.imagePath],
+      fail: () => this.setData({ error: '图片预览失败，请重新生成分享图片后再试。' }),
+    })
   },
 
   onShareAppMessage() {

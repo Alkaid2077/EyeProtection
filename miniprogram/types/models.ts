@@ -29,6 +29,7 @@ export interface WeatherRecommendation {
   checkin_earned: boolean
   location_available: boolean
   weather_available: boolean
+  location_label?: string | null
   current_weather: WeatherHour | null
   recommended_slots: RecommendationSlot[]
   message: string

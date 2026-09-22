@@ -20,6 +20,7 @@ def _settings(**kwargs):
 def _clear_cache():
     weather._AmapCache.weather.clear()
     weather._AmapCache.adcodes.clear()
+    weather._AmapCache.labels.clear()
     weather._AmapCache.request_count.clear()
 
 
@@ -46,7 +47,7 @@ class _Client:
     async def get(self, url, params):
         self.calls.append((url, params))
         if url.endswith("/regeo"):
-            return _Response({"status": "1", "regeocode": {"addressComponent": {"adcode": "110105"}}})
+            return _Response({"status": "1", "regeocode": {"addressComponent": {"adcode": "110105", "province": "北京市", "city": [], "district": "朝阳区"}}})
         return _Response(
             {
                 "status": "1",
@@ -100,6 +101,15 @@ def test_amap_cache_avoids_repeated_quota_calls(monkeypatch):
     assert len(_Client.calls) == 1
 
 
+def test_amap_location_label_uses_province_for_municipality(monkeypatch):
+    _clear_cache()
+    _Client.calls = []
+    monkeypatch.setattr(weather.httpx, "AsyncClient", _Client)
+    provider = weather.AmapWeatherProvider(_settings())
+    label = asyncio.run(provider.get_location_label({"latitude": 39.9, "longitude": 116.4}))
+    assert label == "北京市 朝阳区"
+
+
 def test_amap_missing_key_fails_closed():
     _clear_cache()
     provider = weather.AmapWeatherProvider(_settings(weather_api_key=None))
@@ -109,3 +119,9 @@ def test_amap_missing_key_fails_closed():
         assert "尚未配置" in str(exc)
     else:
         raise AssertionError("missing key should fail closed")
+
+
+def test_amap_location_label_handles_municipality_without_city():
+    assert weather.AmapWeatherProvider._location_label({"province": "北京市", "city": [], "district": "朝阳区"}) == "北京市 朝阳区"
+    assert weather.AmapWeatherProvider._location_label({"province": "浙江省", "city": "杭州市", "district": "西湖区"}) == "杭州市 西湖区"
+    assert weather.AmapWeatherProvider._location_label({"province": "", "city": []}) is None

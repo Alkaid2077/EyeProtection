@@ -3,9 +3,10 @@ import type { AIQuota, VoiceParseResponse, VoiceParseResult } from '../../types/
 import { localDate } from '../../utils/date'
 import { readTimerState } from '../../utils/timer'
 import { openProfileSwitcher } from '../../utils/profile-navigation'
+import { getWeatherLocation } from '../../utils/location'
 
 Page({
-  data: { loading: true, profile: null as any, metrics: null as any, goalLabel: '', goalMinutes: 0, weatherTrend: '', weatherTemperature: '', error: '', timerState: null as any, recording: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
+  data: { loading: true, profile: null as any, metrics: null as any, goalLabel: '', goalMinutes: 0, goalCompleted: false, weatherTrend: '', weatherTemperature: '', weatherLocationLabel: '', error: '', timerState: null as any, recording: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
   recorder: null as any,
   pressTimer: null as any,
   stopTimer: null as any,
@@ -69,7 +70,7 @@ Page({
       const selected = Number(wx.getStorageSync('profileId'))
       const profile = profiles.find((item) => item.id === selected) || profiles[0]
       wx.setStorageSync('profileId', profile.id)
-      const location = await this.getCoarseLocation()
+      const location = await getWeatherLocation()
       const [metrics, quota, weather] = await Promise.all([
         getDailyMetrics(profile.id, localDate()),
         getAIQuota().catch(() => null as AIQuota | null),
@@ -77,33 +78,18 @@ Page({
       ])
       const currentWeather = weather?.current_weather || null
       const nextWeather = weather?.recommended_slots?.[0]?.weather || null
-      const weatherTrend = currentWeather ? `${currentWeather.condition}${nextWeather && nextWeather.condition !== currentWeather.condition ? ` → ${nextWeather.condition}` : ''}` : (weather?.message || '')
-      this.setData({ profile, metrics, goalLabel: metrics.goal_met ? '今天已完成户外' : '今天还需户外', goalMinutes: metrics.goal_met ? metrics.outdoor_minutes : metrics.remaining_minutes, quota, weatherTrend, weatherTemperature: currentWeather ? `${Math.round(currentWeather.temperature_c)}℃` : '' })
+      const weatherTrend = currentWeather
+        ? `${currentWeather.condition}${nextWeather && nextWeather.condition !== currentWeather.condition ? ` → ${nextWeather.condition}` : ''}`
+        : (weather?.message || '天气建议暂时不可用，户外记录仍可正常使用。')
+      const weatherLocationLabel = String(weather?.location_label || '').replace(/\s+/g, ' · ')
+      this.setData({ profile, metrics, goalLabel: metrics.goal_met ? '今日户外目标已完成' : '今天还需户外', goalMinutes: metrics.goal_met ? metrics.outdoor_minutes : metrics.remaining_minutes, goalCompleted: !!metrics.goal_met, quota, weatherTrend, weatherLocationLabel, weatherTemperature: currentWeather ? `${Math.round(currentWeather.temperature_c)}℃` : '' })
     } catch (error) { this.setData({ error: (error as Error).message }) }
     finally { this.setData({ loading: false }) }
   },
   openProfiles() { openProfileSwitcher('/pages/record/index') },
   openManual() { wx.navigateTo({ url: '/pages/manual-log/index' }) },
   openTimer() { wx.navigateTo({ url: '/pages/timer/index' }) },
-  async getCoarseLocation(): Promise<{ latitude: number; longitude: number } | undefined> {
-    const cached = wx.getStorageSync('weatherLocation') as { latitude?: number; longitude?: number; expiresAt?: number } | undefined
-    if (cached && Number(cached.expiresAt) > Date.now() && Number.isFinite(cached.latitude) && Number.isFinite(cached.longitude)) {
-      return { latitude: Number(cached.latitude), longitude: Number(cached.longitude) }
-    }
-    try {
-      const precise = await new Promise<{ latitude: number; longitude: number }>((resolve, reject) => {
-        wx.getLocation({ type: 'wgs84', success: resolve, fail: reject })
-      })
-      const location = {
-        latitude: Math.round(precise.latitude * 1000) / 1000,
-        longitude: Math.round(precise.longitude * 1000) / 1000,
-      }
-      wx.setStorageSync('weatherLocation', { ...location, expiresAt: Date.now() + 6 * 60 * 60 * 1000 })
-      return location
-    } catch (_) {
-      return undefined
-    }
-  },
+  openChildVoice() { wx.navigateTo({ url: '/pages/child-voice/index' }) },
   startVoice() {
     if (this.recorderState !== 'idle' || this.data.processing) return
     if (this.data.voiceResult) { this.setData({ voiceError: '请先确认或取消当前语音记录。' }); return }

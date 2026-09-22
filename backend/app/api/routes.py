@@ -1,5 +1,7 @@
 import base64
 import binascii
+import hashlib
+import logging
 import os
 from datetime import date, datetime
 from pathlib import Path
@@ -69,6 +71,7 @@ from app.services.weather import get_weather_provider
 
 router = APIRouter()
 _voice_last_request: dict[int, float] = {}
+logger = logging.getLogger(__name__)
 
 
 @router.get("/knowledge-cards", response_model=list[KnowledgeCardRead])
@@ -454,7 +457,7 @@ async def _build_weather_recommendation(
         profile_id=profile.id, date=now.date(), current_time=now,
         outdoor_minutes=metrics.outdoor_minutes, daily_goal_minutes=metrics.daily_goal_minutes,
         remaining_minutes=metrics.remaining_minutes, checkin_earned=checkin_earned,
-        location_available=location_available, weather_available=False, message="",
+        location_available=location_available, weather_available=False, location_label=None, message="",
     )
     if location_available:
         assert latitude is not None and longitude is not None
@@ -463,10 +466,16 @@ async def _build_weather_recommendation(
         coarse_location = {"latitude": round(latitude, 3), "longitude": round(longitude, 3)}
     else:
         coarse_location = None
+    provider = get_weather_provider(get_settings().weather_provider)
+    if coarse_location is not None:
+        try:
+            response.location_label = await provider.get_location_label(coarse_location)
+        except Exception:
+            # The city label is display-only; reverse-geocoding failures must
+            # not make weather recommendations unavailable.
+            response.location_label = None
     try:
-        weather = await get_weather_provider(get_settings().weather_provider).get_hourly_weather(
-            coarse_location, start=now,
-        )
+        weather = await provider.get_hourly_weather(coarse_location, start=now)
     except Exception:
         response.message = (
             "今日户外目标已完成。天气建议暂时不可用，户外记录仍可正常使用。"
@@ -505,6 +514,20 @@ async def _voice_response_async(db, user_id: int, profile_id: int, text: str) ->
     if owned_profile(db, profile_id, user_id) is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
     settings = get_settings()
+    transcript_fingerprint = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    # Keep voice diagnostics structured and privacy-safe: transcript text,
+    # location and activity are intentionally never emitted to logs.
+    logger.info(
+        "voice_parse_started",
+        extra={
+            "event": "voice_parse_started",
+            "user_id": user_id,
+            "profile_id": profile_id,
+            "transcript_length": len(text),
+            "transcript_fingerprint": transcript_fingerprint,
+            "input_channel": "text",
+        },
+    )
     if len(text) > settings.voice_max_text_length:
         raise HTTPException(status_code=413, detail="语音内容过长，请控制在 1000 字以内")
     try:
@@ -512,13 +535,50 @@ async def _voice_response_async(db, user_id: int, profile_id: int, text: str) ->
     except ValueError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
     result = parse_outdoor_text(text)
+    logger.info(
+        "voice_rule_parser_completed",
+        extra={
+            "event": "voice_rule_parser_completed",
+            "user_id": user_id,
+            "profile_id": profile_id,
+            "transcript_length": len(text),
+            "transcript_fingerprint": transcript_fingerprint,
+            "parser_status": "clarification" if result.needs_clarification else result.intent,
+            "intent": result.intent,
+            "duration_minutes": result.duration_minutes,
+            "clarification_reason": result.clarification_question,
+        },
+    )
     # The LLM boundary is intentionally provider-based. Fake/dev mode returns only
     # a strict unsupported object; real credentials can be configured server-side.
     if (result.intent == "unsupported" or result.needs_clarification) and settings.llm_provider != "fake":
+        logger.info(
+            "voice_llm_fallback_started",
+            extra={
+                "event": "voice_llm_fallback_started",
+                "user_id": user_id,
+                "profile_id": profile_id,
+                "transcript_length": len(text),
+                "transcript_fingerprint": transcript_fingerprint,
+                "provider": settings.llm_provider,
+            },
+        )
         try:
             raw = await get_llm_provider(settings.llm_provider).parse_outdoor_log(text, {"today": str(date.today())})
             result = OutdoorParseResult.model_validate(raw)
         except Exception as exc:
+            logger.warning(
+                "voice_llm_fallback_failed",
+                extra={
+                    "event": "voice_llm_fallback_failed",
+                    "user_id": user_id,
+                    "profile_id": profile_id,
+                    "transcript_length": len(text),
+                    "transcript_fingerprint": transcript_fingerprint,
+                    "provider": settings.llm_provider,
+                    "error_type": type(exc).__name__,
+                },
+            )
             raise HTTPException(status_code=502, detail="AI 解析服务暂不可用，请稍后再试") from exc
     if result.intent == "outdoor_log" and not result.needs_clarification:
         try:
@@ -529,6 +589,21 @@ async def _voice_response_async(db, user_id: int, profile_id: int, text: str) ->
         used, limit = quota(db, user_id)
     status_name: Literal["parsed", "clarification", "unsupported"] = (
         "unsupported" if result.intent == "unsupported" else ("clarification" if result.needs_clarification else "parsed")
+    )
+    logger.info(
+        "voice_parse_completed",
+        extra={
+            "event": "voice_parse_completed",
+            "user_id": user_id,
+            "profile_id": profile_id,
+            "transcript_length": len(text),
+            "transcript_fingerprint": transcript_fingerprint,
+            "status": status_name,
+            "intent": result.intent,
+            "duration_minutes": result.duration_minutes,
+            "clarification_reason": result.clarification_question,
+            "remaining_quota": max(limit - used, 0),
+        },
     )
     return VoiceParseResponse(status=status_name, transcript=text, result=result, remaining_quota=max(limit - used, 0))
 
@@ -584,7 +659,28 @@ async def _parse_voice_audio_bytes(
         temp.close()
         try:
             text = await get_asr_provider(settings.asr_provider).transcribe(temp.name)
+            logger.info(
+                "voice_asr_completed",
+                extra={
+                    "event": "voice_asr_completed",
+                    "user_id": user_id,
+                    "profile_id": profile_id,
+                    "transcript_length": len(text),
+                    "provider": settings.asr_provider,
+                    "input_channel": "audio",
+                },
+            )
         except ProviderError as exc:
+            logger.warning(
+                "voice_asr_failed",
+                extra={
+                    "event": "voice_asr_failed",
+                    "user_id": user_id,
+                    "profile_id": profile_id,
+                    "provider": settings.asr_provider,
+                    "error_type": type(exc).__name__,
+                },
+            )
             raise HTTPException(status_code=502, detail=str(exc)) from exc
     finally:
         try:

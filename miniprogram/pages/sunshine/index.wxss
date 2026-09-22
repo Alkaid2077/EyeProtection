@@ -11,7 +11,9 @@
 .progress-fill { height: 100%; min-width: 0; background: #8fbf9f; border-radius: 999rpx; }
 .progress-foot { margin-top: 16rpx; color: #6b501d; font-size: 28rpx; }
 .progress-foot.complete { color: #52745c; }
-.checkin { margin-top: 16rpx; font-size: 24rpx; }
+.checkin { margin-top: 16rpx; font-size: 25rpx; line-height: 1.5; }
+.checkin-earned { display: flex; align-items: baseline; gap: 12rpx; color: #52745c; font-size: 34rpx; font-weight: 650; }
+.checkin-detail { color: #6f6f68; font-size: 23rpx; font-weight: 400; }
 .recommendation-section { padding: 42rpx 0; border-bottom: 1rpx solid #ece9e0; }
 .section-title { color: #252522; font-size: 32rpx; font-weight: 600; }
 .recommendation-message { margin-top: 16rpx; color: #45453f; font-size: 28rpx; line-height: 1.65; }

@@ -24,5 +24,10 @@
 .empty-note { margin-top: 34rpx; color: #77776f; font-size: 26rpx; line-height: 1.6; }
 .retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }
 
-.share-entry { min-height: 72rpx; margin: 12rpx auto 0; padding: 8rpx 18rpx; background: transparent; color: #6b501d; font-size: 26rpx; }
+.share-entry { display: flex; align-items: center; gap: 18rpx; width: 100%; min-height: 126rpx; margin: 40rpx auto 0; padding: 22rpx 24rpx; box-sizing: border-box; border: 2rpx solid #e8d7ae; border-radius: 18rpx; background: #fff8e8; color: #6b501d; text-align: left; }
 .share-entry::after { border: 0; }
+.share-icon { display: flex; align-items: center; justify-content: center; width: 58rpx; height: 58rpx; flex: 0 0 58rpx; border-radius: 50%; background: #f4b942; color: #fffdf8; font-size: 34rpx; font-weight: 600; }
+.share-copy { min-width: 0; flex: 1; }
+.share-title { display: block; color: #5d471e; font-size: 30rpx; font-weight: 600; line-height: 1.4; }
+.share-subtitle { display: block; margin-top: 6rpx; color: #8b7959; font-size: 23rpx; line-height: 1.4; }
+.share-arrow { color: #a67520; font-size: 40rpx; line-height: 1; }

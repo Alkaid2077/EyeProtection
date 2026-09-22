@@ -57,6 +57,7 @@ def test_weather_endpoint_supports_no_location_permission(client, auth):
         params={"profile_id": profile["id"], "current_time": "2026-09-14T15:00:00+08:00"},
     ).json()
     assert body["location_available"] is False
+    assert body["location_label"] is None
     assert "未开启定位" in body["message"]
 
 

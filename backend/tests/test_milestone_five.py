@@ -68,6 +68,22 @@ def test_one_day_metrics_and_daily_report_use_the_same_source_totals(client, aut
     assert daily["goal_met"] is False
 
 
+def test_first_week_without_previous_records_uses_friendly_comparison_copy(client, auth):
+    headers = auth()
+    profile = _profile(client, headers)
+    _log(client, headers, profile["id"], date(2026, 9, 9), 60)
+    report = client.get(
+        "/reports/weekly",
+        headers=headers,
+        params={"profile_id": profile["id"], "date": "2026-09-09"},
+    )
+    assert report.status_code == 200
+    body = report.json()
+    assert body["change_vs_last_week"] is None
+    assert "第一周" in body["interpretation"]
+    assert "没有上周记录" in body["interpretation"]
+
+
 def test_complete_seven_day_week_calculates_goal_checkins_and_streak(client, auth):
     headers = auth()
     profile = _profile(client, headers)

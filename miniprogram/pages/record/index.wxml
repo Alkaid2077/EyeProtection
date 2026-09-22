@@ -12,12 +12,12 @@
       <view class="chevron"></view>
     </button>
   </view>
-  <view class="goal-summary">
+  <view class="goal-summary {{goalCompleted ? 'goal-complete' : ''}}">
     <view class="goal-label">{{goalLabel}}</view>
     <view class="goal-value"><text>{{goalMinutes}}</text><text class="goal-unit">分钟</text></view>
   </view>
-  <view class="weather-strip" wx:if="{{weatherTrend}}" aria-label="今日天气 {{weatherTrend}}，{{weatherTemperature}}">
-    <view><text class="weather-label">今日天气</text><text class="weather-condition">{{weatherTrend}}</text></view>
+  <view class="weather-strip" aria-label="{{weatherLocationLabel ? weatherLocationLabel + '，' : ''}}{{weatherTrend}}，{{weatherTemperature}}">
+    <view class="weather-copy"><text class="weather-label" wx:if="{{weatherLocationLabel}}">📍 {{weatherLocationLabel}}</text><text class="weather-condition">{{weatherTrend}}</text></view>
     <text class="weather-temperature">{{weatherTemperature}}</text>
   </view>
   <button class="voice {{recording ? 'is-recording' : ''}}" disabled="{{processing}}" bindtouchstart="startVoice" bindtouchend="stopVoice" bindtouchcancel="stopVoice" aria-label="按住说话记录户外时间">
@@ -50,10 +50,9 @@
     </block>
     <button class="secondary voice-cancel" bindtap="cancelVoice">取消</button>
   </view>
-  <button class="manual secondary" bindtap="openManual">手动记录</button>
-  <view class="timer-entry" wx:if="{{timerState}}">
-    <text class="timer-entry-label">{{timerState.phase === 'running' ? '户外计时进行中' : '有一段计时待确认'}}</text>
-    <button class="timer-link" bindtap="openTimer">继续处理</button>
+  <view class="quick-actions">
+    <button class="quick-action secondary" bindtap="openManual">手动记录</button>
+    <button class="quick-action secondary" bindtap="openTimer">{{timerState ? (timerState.phase === 'running' ? '继续计时' : '确认计时') : '开始计时'}}</button>
   </view>
-  <button class="timer-start secondary" wx:else bindtap="openTimer">开始户外计时</button>
+  <button class="child-voice-entry" bindtap="openChildVoice">让孩子自己说</button>
 </view>
