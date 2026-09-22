@@ -7,4 +7,5 @@ psycopg[binary]==3.2.10
 PyMySQL==1.1.2
 python-multipart==0.0.20
 httpx==0.28.1
+certifi>=2025.8,<2027
 edge-tts>=7.0,<8.0

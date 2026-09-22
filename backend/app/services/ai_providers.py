@@ -13,6 +13,7 @@ import httpx
 
 from app.core.config import Settings, get_settings
 from app.schemas.voice import OutdoorParseResult
+from app.services.http_transport import outbound_ssl_context
 
 try:
     edge_tts: Any = importlib.import_module("edge_tts")
@@ -95,6 +96,7 @@ class OpenAICompatibleASRProvider(ASRProvider):
                 base_url=self.settings.ai_base_url.rstrip("/"),
                 timeout=self.settings.ai_timeout_seconds,
                 headers={"Authorization": f"Bearer {api_key}"},
+                verify=outbound_ssl_context(),
             ) as client:
                 with path.open("rb") as source:
                     response = await client.post(
@@ -142,6 +144,7 @@ class OpenAICompatibleLLMProvider(LLMProvider):
                 base_url=self.settings.ai_base_url.rstrip("/"),
                 timeout=self.settings.ai_timeout_seconds,
                 headers={"Authorization": f"Bearer {api_key}"},
+                verify=outbound_ssl_context(),
             ) as client:
                 response = await client.post("/chat/completions", json=payload)
                 response.raise_for_status()
@@ -172,6 +175,7 @@ class OpenAICompatibleLLMProvider(LLMProvider):
                 base_url=self.settings.ai_base_url.rstrip("/"),
                 timeout=self.settings.ai_timeout_seconds,
                 headers={"Authorization": f"Bearer {api_key}"},
+                verify=outbound_ssl_context(),
             ) as client:
                 response = await client.post("/chat/completions", json=payload)
                 response.raise_for_status()
@@ -196,6 +200,7 @@ class OpenAICompatibleTTSProvider(TTSProvider):
                 base_url=self.settings.ai_base_url.rstrip("/"),
                 timeout=self.settings.ai_timeout_seconds,
                 headers={"Authorization": f"Bearer {api_key}"},
+                verify=outbound_ssl_context(),
             ) as client:
                 response = await client.post(
                     "/audio/speech",

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.models import User
+from app.services.http_transport import outbound_ssl_context
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,28 @@ class AuthService:
     def authenticate(self, db: Session, subject: str) -> tuple[User, str]:
         return self.authenticate_dev(db, subject)
 
+    def authenticate_cloudbase(
+        self,
+        db: Session,
+        openid: str,
+        appid: str,
+        env_id: str,
+        settings: Settings | None = None,
+    ) -> tuple[User, str]:
+        """Authenticate identity injected by the private WeChat CloudBase gateway."""
+        settings = settings or get_settings()
+        token_secret = settings.auth_token_secret.get_secret_value() if settings.auth_token_secret else ""
+        expected_appid = settings.wechat_app_id.strip()
+        expected_env = settings.cloudbase_env_id.strip()
+        if not token_secret or not expected_appid or not expected_env:
+            raise WechatAuthError("微信云托管登录尚未配置")
+        if not hmac.compare_digest(appid.strip(), expected_appid) or not hmac.compare_digest(env_id.strip(), expected_env):
+            raise WechatAuthError("微信云托管身份校验失败")
+        normalized_openid = openid.strip()
+        if not normalized_openid or len(normalized_openid) > 128 or not re.fullmatch(r"[A-Za-z0-9_-]+", normalized_openid):
+            raise WechatAuthError("微信云托管身份无效")
+        return self._user_and_token(db, normalized_openid, settings)
+
     async def authenticate_wechat(self, db: Session, code: str, settings: Settings | None = None) -> tuple[User, str]:
         settings = settings or get_settings()
         app_secret = settings.wechat_app_secret.get_secret_value() if settings.wechat_app_secret else ""
@@ -53,7 +76,7 @@ class AuthService:
         if not settings.wechat_app_id.strip() or not app_secret or not token_secret:
             raise WechatAuthError("微信登录服务尚未配置")
         try:
-            transport = httpx.AsyncHTTPTransport(retries=2)
+            transport = httpx.AsyncHTTPTransport(retries=2, verify=outbound_ssl_context())
             async with httpx.AsyncClient(
                 timeout=settings.ai_timeout_seconds,
                 transport=transport,
@@ -92,6 +115,9 @@ class AuthService:
             # Do not return errcode/errmsg to the client; they may reveal app configuration.
             raise WechatAuthError("微信登录失败，请稍后重试")
         openid = str(payload["openid"])
+        return self._user_and_token(db, openid, settings)
+
+    def _user_and_token(self, db: Session, openid: str, settings: Settings) -> tuple[User, str]:
         user = db.scalar(select(User).where(User.wechat_openid == openid))
         if user is None:
             user = User(wechat_openid=openid)

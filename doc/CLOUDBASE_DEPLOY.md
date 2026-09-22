@@ -40,6 +40,7 @@ WEATHER_GEOCODE_BASE_URL=https://restapi.amap.com/v3/geocode/regeo
 
 WECHAT_APP_ID=wx1c1267ca4dc9950e
 WECHAT_APP_SECRET=填写微信公众平台AppSecret
+CLOUDBASE_ENV_ID=prod-d8gjvi3go3d38f398
 AUTH_TOKEN_SECRET=填写至少32字节的随机密钥
 ```
 
@@ -78,6 +79,8 @@ CloudBase MySQL 是独立于云托管容器的持久化资源：重新发布、�
 3. `miniprogram/app.ts` 在 `onLaunch` 中调用 `wx.cloud.init`。
 
 私有链路不是浏览器跨域请求，因此不需要 CORS；`CORS_ORIGINS` 可留空。只有未来新增网页/H5 客户端时，才填写该网页自己的 HTTPS 来源，生产环境不要使用 `*`。
+
+体验版和正式版登录优先使用 `callContainer` 由云托管网关注入的 `X-WX-OPENID`、`X-WX-APPID` 和 `X-WX-ENV`。确认体验版登录正常后，应在服务设置关闭“公网访问”，防止公网请求伪造身份头；关闭它不会影响 `callContainer`。用于访问微信、高德、硅基流动和 TTS 的“公网出口”必须保持开启，这两个开关不是一回事。
 
 语音上传在私有链路中使用 JSON/base64 端点 `/ai/voice/parse-base64`，报告音频使用 `/reports/{period}/audio-base64`，前端解码后写入小程序本地文件供播放器使用。原有 multipart 和二进制端点继续保留，供本地开发及兼容测试使用。
 

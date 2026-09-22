@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 import httpx
 
 from app.core.config import Settings, get_settings
+from app.services.http_transport import outbound_ssl_context
 
 
 class WeatherProviderError(RuntimeError):
@@ -97,7 +98,10 @@ class AmapWeatherProvider(WeatherProvider):
             raise WeatherProviderError("天气服务调用次数达到今日保护上限")
         _AmapCache.count_request()
         try:
-            async with httpx.AsyncClient(timeout=self.settings.weather_timeout_seconds) as client:
+            async with httpx.AsyncClient(
+                timeout=self.settings.weather_timeout_seconds,
+                verify=outbound_ssl_context(),
+            ) as client:
                 response = await client.get(url, params=params)
                 response.raise_for_status()
                 payload = response.json()

@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 from time import monotonic
 from typing import Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, File, Form, Header, HTTPException, Query, Response, UploadFile, status
 from pydantic import ValidationError
 from sqlalchemy import select
 
@@ -171,10 +171,24 @@ def dev_auth(payload: DevAuthRequest, db: Db) -> AuthResponse:
 
 
 @router.post("/auth/wechat", response_model=AuthResponse)
-async def wechat_auth(payload: WechatAuthRequest, db: Db) -> AuthResponse:
-    """Exchange a one-time wx.login code on the server; secrets never reach the client."""
+async def wechat_auth(
+    payload: WechatAuthRequest,
+    db: Db,
+    x_wx_openid: str | None = Header(default=None, alias="X-WX-OPENID"),
+    x_wx_appid: str | None = Header(default=None, alias="X-WX-APPID"),
+    x_wx_env: str | None = Header(default=None, alias="X-WX-ENV"),
+) -> AuthResponse:
+    """Authenticate CloudBase identity, falling back to a regular code exchange."""
     try:
-        _, token = await auth_service.authenticate_wechat(db, payload.code)
+        if x_wx_openid is not None:
+            _, token = auth_service.authenticate_cloudbase(
+                db,
+                x_wx_openid,
+                x_wx_appid or "",
+                x_wx_env or "",
+            )
+        else:
+            _, token = await auth_service.authenticate_wechat(db, payload.code)
     except WechatAuthError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return AuthResponse(access_token=token)

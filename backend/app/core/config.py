@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     wechat_app_id: str = ""
     wechat_app_secret: SecretStr | None = None
     wechat_api_base_url: str = "https://api.weixin.qq.com/sns/jscode2session"
+    cloudbase_env_id: str = "prod-d8gjvi3go3d38f398"
     auth_token_secret: SecretStr | None = None
     auth_token_ttl_seconds: int = 60 * 60 * 24 * 30
 
