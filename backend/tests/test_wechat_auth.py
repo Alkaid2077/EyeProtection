@@ -55,3 +55,10 @@ def test_wechat_login_fails_closed_without_server_configuration(client, monkeypa
     response = client.post("/auth/wechat", json={"code": "one-time-code"})
     assert response.status_code == 503
     assert "尚未配置" in response.json()["detail"]
+
+
+def test_connection_diagnostics_redact_urls():
+    error = RuntimeError("failed to connect to https://example.test/path?secret=do-not-log")
+    detail = auth._safe_connection_detail(error)
+    assert "<redacted-url>" in detail
+    assert "do-not-log" not in detail

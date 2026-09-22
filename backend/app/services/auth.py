@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
+import re
 import time
 
 import httpx
@@ -14,6 +15,13 @@ from app.core.config import Settings, get_settings
 from app.models import User
 
 logger = logging.getLogger(__name__)
+
+
+def _safe_connection_detail(exc: BaseException) -> str:
+    """Return useful transport diagnostics without logging request URLs or secrets."""
+    cause = exc.__cause__ or exc
+    detail = re.sub(r"https?://\S+", "<redacted-url>", str(cause)).strip()
+    return f"{type(cause).__name__}: {detail[:300] or 'no detail'}"
 
 
 class WechatAuthError(RuntimeError):
@@ -45,7 +53,12 @@ class AuthService:
         if not settings.wechat_app_id.strip() or not app_secret or not token_secret:
             raise WechatAuthError("微信登录服务尚未配置")
         try:
-            async with httpx.AsyncClient(timeout=settings.ai_timeout_seconds) as client:
+            transport = httpx.AsyncHTTPTransport(retries=2)
+            async with httpx.AsyncClient(
+                timeout=settings.ai_timeout_seconds,
+                transport=transport,
+                trust_env=False,
+            ) as client:
                 response = await client.get(
                     settings.wechat_api_base_url,
                     params={
@@ -64,7 +77,11 @@ class AuthService:
             logger.warning("WeChat code exchange returned HTTP %s", exc.response.status_code)
             raise WechatAuthError("微信登录服务暂不可用") from exc
         except httpx.RequestError as exc:
-            logger.warning("WeChat code exchange request failed: %s", type(exc).__name__)
+            logger.warning(
+                "WeChat code exchange request failed: %s (%s)",
+                type(exc).__name__,
+                _safe_connection_detail(exc),
+            )
             raise WechatAuthError("微信登录服务暂不可用") from exc
         except (ValueError, TypeError) as exc:
             logger.warning("WeChat code exchange returned an invalid response")
