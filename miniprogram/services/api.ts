@@ -1,5 +1,5 @@
 import type { AIQuota, DailyMetrics, DailyReport, ExerciseContent, ExerciseLog, ExercisePlan, KnowledgeCard, MonthlyLeaderboard, OutdoorLog, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
-import { getRuntimeConfig, networkFailureMessage } from '../config/runtime'
+import { getRuntimeConfig, networkFailureMessage, requestTimeoutFor } from '../config/runtime'
 
 let authInFlight: Promise<void> | null = null
 
@@ -43,7 +43,7 @@ function cloudRequestOptions(options: any, runtime: ReturnType<typeof getRuntime
     config: { env: runtime.cloudEnvId },
     path: options.url,
     method: options.method || 'GET',
-    timeout: runtime.requestTimeoutMs,
+    timeout: requestTimeoutFor(options.url, runtime),
     header: {
       ...authHeader(options.header),
       // This header selects the Cloud Run service; it is not a public URL.
@@ -187,7 +187,7 @@ export function parseVoiceAudio(filePath: string, profileId: number, durationSec
     void ensureAuth().then(() => {
       const runtime = getRuntimeConfig()
       if (runtime.transport === 'cloud') return parseVoiceAudioCloud(filePath, profileId, durationSeconds).then(resolve, reject)
-      return wx.uploadFile({ url: `${runtime.apiBaseUrl}/ai/voice/parse`, timeout: runtime.requestTimeoutMs, filePath, name: 'audio', formData: { profile_id: String(profileId), duration_seconds: String(Math.max(1, Math.round(durationSeconds))) }, header: { Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}` }, success: (response: any) => { try { const data = JSON.parse(response.data); response.statusCode >= 200 && response.statusCode < 300 ? resolve(data) : reject(responseError(data, '语音解析失败')) } catch (_) { reject(new Error('语音解析返回格式错误')) } }, fail: (error: any) => reject(new Error(networkFailureMessage(error))) })
+      return wx.uploadFile({ url: `${runtime.apiBaseUrl}/ai/voice/parse`, timeout: requestTimeoutFor('/ai/voice/parse', runtime), filePath, name: 'audio', formData: { profile_id: String(profileId), duration_seconds: String(Math.max(1, Math.round(durationSeconds))) }, header: { Authorization: `Bearer ${wx.getStorageSync('accessToken') || ''}` }, success: (response: any) => { try { const data = JSON.parse(response.data); response.statusCode >= 200 && response.statusCode < 300 ? resolve(data) : reject(responseError(data, '语音解析失败')) } catch (_) { reject(new Error('语音解析返回格式错误')) } }, fail: (error: any) => reject(new Error(networkFailureMessage(error))) })
     }).catch((error) => reject(error instanceof Error ? error : new Error('语音上传失败')))
   })
 }

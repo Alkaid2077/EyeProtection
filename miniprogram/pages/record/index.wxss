@@ -34,7 +34,7 @@
 .weather-label { display: block; margin-bottom: 4rpx; color: #77776f; font-size: 23rpx; white-space: normal; }
 .weather-condition { color: #45453f; font-size: 27rpx; font-weight: 600; line-height: 1.35; }
 .weather-temperature { color: #6b501d; font-size: 32rpx; font-weight: 600; white-space: nowrap; }
-.voice { width: 280rpx; height: 280rpx; margin: 54rpx auto 0; display: flex; align-items: center; justify-content: center; user-select: none; }
+.voice { width: 320rpx; height: 320rpx; min-width: 320rpx; flex: 0 0 320rpx; margin: 34rpx auto 0; display: flex; align-items: center; justify-content: center; user-select: none; overflow: visible; }
 .voice { padding: 0; border: 0; background: transparent; line-height: 1.2; }
 .voice::after { border: 0; }
 .voice.is-recording .sun-mark { background: #e0a52f; transform: scale(1.04); }
