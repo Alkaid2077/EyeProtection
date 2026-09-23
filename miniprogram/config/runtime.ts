@@ -51,8 +51,9 @@ export function getRuntimeConfig(): RuntimeConfig {
   return resolveRuntimeConfig(currentEnvironment())
 }
 
-export function networkFailureMessage(error?: { errMsg?: string }): string {
-  return error?.errMsg?.toLowerCase().includes('timeout')
-    ? '连接超时，请检查网络后重试'
-    : '暂时无法连接服务，请稍后再试'
+export function networkFailureMessage(error?: { errMsg?: string; message?: string; code?: string | number }): string {
+  const detail = `${error?.errMsg || ''} ${error?.message || ''} ${error?.code || ''}`.toLowerCase()
+  if (detail.includes('timeout') || detail.includes('timed out')) return '连接超时，请检查网络后重试'
+  if (detail.includes('payload') || detail.includes('request body') || detail.includes('size limit')) return '录音文件较大，请缩短后重新录制'
+  return '暂时无法连接服务，请稍后再试'
 }

@@ -62,7 +62,9 @@ async function callCloudContainer(options: any, runtime: ReturnType<typeof getRu
   try {
     response = await wx.cloud.callContainer(cloudRequestOptions(options, runtime))
   } catch (error) {
-    throw new Error(networkFailureMessage(error as { errMsg?: string }))
+    const detail = error as { errMsg?: string; message?: string; code?: string | number }
+    console.error('cloud.callContainer failed', { path: options.url, errMsg: detail?.errMsg, message: detail?.message, code: detail?.code })
+    throw new Error(networkFailureMessage(detail))
   }
   if (response.statusCode === 401 && retryUnauthorized && !String(options.url || '').startsWith('/auth/')) {
     wx.removeStorageSync('accessToken')

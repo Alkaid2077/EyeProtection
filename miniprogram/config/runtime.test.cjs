@@ -26,6 +26,8 @@ assert.equal(trial.transport, 'cloud')
 assert.equal(trial.cloudEnvId, 'prod-d8gjvi3go3d38f398')
 
 assert.match(networkFailureMessage({ errMsg: 'request:fail timeout' }), /超时/)
+assert.match(networkFailureMessage({ message: 'cloud.callContainer:fail timed out' }), /超时/)
+assert.match(networkFailureMessage({ code: 'EXCEED_MAX_PAYLOAD_SIZE' }), /录音文件较大/)
 assert.match(networkFailureMessage({ errMsg: 'request:fail network' }), /暂时无法连接/)
 
 console.log('runtime config tests passed')
