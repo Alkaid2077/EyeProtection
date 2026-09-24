@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # as the default while still allowing deployments to override it.
     tts_voice: str = "zh-CN-XiaoxiaoNeural"
     ai_timeout_seconds: float = 30
+    # ASR providers can take longer than LLM requests for short recordings.
+    # Keep this bounded so a stalled upstream cannot hold a request forever.
+    asr_timeout_seconds: float = Field(default=50, ge=5, le=120)
     llm_max_output_tokens: int = 500
     voice_daily_limit: int = 5
     voice_max_audio_bytes: int = 5 * 1024 * 1024

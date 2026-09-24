@@ -320,3 +320,12 @@ def test_real_providers_require_server_side_configuration():
             asyncio.run(OpenAICompatibleLLMProvider(settings).parse_outdoor_log("今天出去玩了", {"today": "2026-09-14"}))
     finally:
         audio_path.unlink(missing_ok=True)
+
+
+def test_asr_timeout_is_dedicated_and_bounded():
+    """ASR may be slower than LLM, but its deployment value remains bounded."""
+    assert Settings().asr_timeout_seconds == 50
+    with pytest.raises(ValidationError):
+        Settings(asr_timeout_seconds=4)
+    with pytest.raises(ValidationError):
+        Settings(asr_timeout_seconds=121)

@@ -663,6 +663,7 @@ async def _parse_voice_audio_bytes(
     try:
         temp.write(data)
         temp.close()
+        asr_started = monotonic()
         try:
             text = await get_asr_provider(settings.asr_provider).transcribe(temp.name)
             logger.info(
@@ -674,6 +675,8 @@ async def _parse_voice_audio_bytes(
                     "transcript_length": len(text),
                     "provider": settings.asr_provider,
                     "input_channel": "audio",
+                    "elapsed_ms": round((monotonic() - asr_started) * 1000),
+                    "upstream_status": 200,
                 },
             )
         except ProviderError as exc:
@@ -685,6 +688,8 @@ async def _parse_voice_audio_bytes(
                     "profile_id": profile_id,
                     "provider": settings.asr_provider,
                     "error_type": type(exc).__name__,
+                    "elapsed_ms": round((monotonic() - asr_started) * 1000),
+                    "upstream_status": getattr(exc, "upstream_status", None),
                 },
             )
             raise HTTPException(status_code=502, detail=str(exc)) from exc

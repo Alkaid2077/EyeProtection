@@ -24,6 +24,10 @@ except ImportError:  # Keep ASR/LLM usable when the optional TTS dependency is a
 class ProviderError(RuntimeError):
     """A provider failed; callers must not consume quota."""
 
+    def __init__(self, message: str, *, upstream_status: int | None = None):
+        super().__init__(message)
+        self.upstream_status = upstream_status
+
 
 class ASRProvider(ABC):
     @abstractmethod
@@ -91,10 +95,11 @@ class OpenAICompatibleASRProvider(ASRProvider):
             raise ProviderError("ASR 服务尚未配置")
         path = Path(audio_path)
         content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        response = None
         try:
             async with httpx.AsyncClient(
                 base_url=self.settings.ai_base_url.rstrip("/"),
-                timeout=self.settings.ai_timeout_seconds,
+                timeout=self.settings.asr_timeout_seconds,
                 headers={"Authorization": f"Bearer {api_key}"},
                 verify=outbound_ssl_context(),
             ) as client:
@@ -107,7 +112,10 @@ class OpenAICompatibleASRProvider(ASRProvider):
                 response.raise_for_status()
                 text = response.json().get("text", "").strip()
         except (OSError, httpx.HTTPError, ValueError, AttributeError) as exc:
-            raise ProviderError("语音识别服务暂不可用，请稍后再试") from exc
+            raise ProviderError(
+                "语音识别服务暂不可用，请稍后再试",
+                upstream_status=response.status_code if response is not None else None,
+            ) from exc
         if not text:
             raise ProviderError("没有听清，请再说一次")
         return text

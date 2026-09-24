@@ -85,7 +85,7 @@ function request<T>(options: any, retryUnauthorized = true): Promise<T> {
   return new Promise((resolve, reject) => wx.request({
     ...options,
     url: `${runtime.apiBaseUrl}${options.url}`,
-    timeout: runtime.requestTimeoutMs,
+    timeout: requestTimeoutFor(options.url, runtime),
     header: authHeader(options.header),
     success: (response: any) => {
       if (response.statusCode >= 200 && response.statusCode < 300) { resolve(response.data as T); return }

@@ -4,6 +4,7 @@ export type RuntimeTransport = 'local' | 'cloud'
 export interface RuntimeConfig {
   apiBaseUrl: string
   allowDevelopmentAuth: boolean
+  authRequestTimeoutMs: number
   requestTimeoutMs: number
   voiceRequestTimeoutMs: number
   transport: RuntimeTransport
@@ -18,18 +19,21 @@ const LOCAL_API_BASE_URL = 'http://127.0.0.1:8000'
 export const CLOUD_ENV_ID = 'prod-d8gjvi3go3d38f398'
 export const CLOUD_SERVICE_NAME = 'eye-protection-api'
 const VOICE_REQUEST_PATHS = new Set(['/ai/voice/parse', '/ai/voice/parse-base64'])
+const AUTH_REQUEST_PATHS = new Set(['/auth/dev', '/auth/wechat'])
 
 export function requestTimeoutFor(path: string, runtime: RuntimeConfig): number {
+  if (AUTH_REQUEST_PATHS.has(path)) return runtime.authRequestTimeoutMs
   return VOICE_REQUEST_PATHS.has(path) ? runtime.voiceRequestTimeoutMs : runtime.requestTimeoutMs
 }
 
 export function resolveRuntimeConfig(environment: MiniProgramEnvironment): RuntimeConfig {
   if (environment === 'develop') {
-    return { apiBaseUrl: LOCAL_API_BASE_URL, allowDevelopmentAuth: true, requestTimeoutMs: 15000, voiceRequestTimeoutMs: 60000, transport: 'local' }
+    return { apiBaseUrl: LOCAL_API_BASE_URL, allowDevelopmentAuth: true, authRequestTimeoutMs: 30000, requestTimeoutMs: 15000, voiceRequestTimeoutMs: 60000, transport: 'local' }
   }
   return {
     apiBaseUrl: '',
     allowDevelopmentAuth: false,
+    authRequestTimeoutMs: 30000,
     requestTimeoutMs: 15000,
     voiceRequestTimeoutMs: 60000,
     transport: 'cloud',

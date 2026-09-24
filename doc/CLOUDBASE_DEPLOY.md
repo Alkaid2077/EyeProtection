@@ -29,6 +29,7 @@ TTS_PROVIDER=edge_tts
 AI_BASE_URL=https://api.siliconflow.cn/v1
 AI_API_KEY=填写硅基流动密钥
 ASR_MODEL=FunAudioLLM/SenseVoiceSmall
+ASR_TIMEOUT_SECONDS=50
 LLM_MODEL=Qwen/Qwen3.5-4B
 TTS_MODEL=
 TTS_VOICE=zh-CN-XiaoxiaoNeural
