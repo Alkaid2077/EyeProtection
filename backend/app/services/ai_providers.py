@@ -177,7 +177,8 @@ class OpenAICompatibleLLMProvider(LLMProvider):
             raise ProviderError("AI 解析服务尚未配置")
         schema = OutdoorParseResult.model_json_schema()
         system_prompt = (
-            "你只解析儿童户外活动记录，不进行通用聊天、医疗诊断或统计计算。"
+            "你只从儿童户外活动语音中提取 duration_minutes（分钟），不进行通用聊天、医疗诊断或统计计算。"
+            "地点、活动名称、起止时间都是可选历史字段，必须忽略地点且不得作为成功条件；没有可靠时长就澄清。"
             "只返回符合给定 JSON Schema 的对象。缺少时长时必须 needs_clarification=true，"
             "一次只问一个必要问题，绝不能猜测数字。与户外记录无关时返回 unsupported。"
         )

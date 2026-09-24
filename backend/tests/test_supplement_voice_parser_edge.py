@@ -6,17 +6,33 @@ from app.services.voice_parser import parse_outdoor_text
 
 
 @pytest.mark.parametrize(
-    ("text", "expected_location"),
+    ("text",),
     [
-        ("今天在 公园玩了一个小时", "公园"),
-        ("今天在公园玩了一个小时", "公园"),
-        ("今天在小区楼下的公园玩了一个小时", "小区楼下的公园"),
+        ("今天在 公园玩了一个小时",),
+        ("今天在公园玩了一个小时",),
+        ("今天在小区楼下的公园玩了一个小时",),
     ],
 )
-def test_location_spacing_and_composite_names(text, expected_location):
+def test_voice_ignores_location_and_extracts_duration(text):
     result = parse_outdoor_text(text, today=date(2026, 9, 22))
-    assert result.location == expected_location
+    assert result.location is None
     assert result.duration_minutes == 60
+
+
+def test_duration_alone_is_a_successful_voice_record():
+    result = parse_outdoor_text("60分钟", today=date(2026, 9, 22))
+    assert result.intent == "outdoor_log"
+    assert result.needs_clarification is False
+    assert result.duration_minutes == 60
+
+
+def test_unrecognized_place_words_do_not_block_duration():
+    result = parse_outdoor_text("草地20分钟", today=date(2026, 9, 22))
+    assert result.intent == "outdoor_log"
+    assert result.needs_clarification is False
+    assert result.duration_minutes == 20
+    assert result.location is None
+    assert result.activity is None
 
 
 def test_time_range_without_outdoor_signal_needs_clarification():

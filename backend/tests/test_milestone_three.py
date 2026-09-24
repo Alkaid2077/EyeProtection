@@ -71,7 +71,8 @@ def test_time_range_without_outdoor_context_asks_for_clarification():
 
 def test_location_parser_accepts_whitespace_after_zai():
     result = parse_outdoor_text("今天在  公园玩了一个小时", today=date(2026, 9, 11))
-    assert result.location == "公园"
+    assert result.location is None
+    assert result.activity is None
 
 
 def test_relative_dates():
@@ -116,11 +117,12 @@ def test_fake_audio_pipeline_and_voice_save(client, auth):
         "/outdoor-logs", headers=headers,
         json={"profile_id": profile["id"], "date": result["date"], "start_time": result["start_time"],
               "end_time": result["end_time"], "duration_minutes": result["duration_minutes"],
-              "location_text": result["location"], "activity_type": result["activity"], "source": "voice"},
+              "location_text": None, "activity_type": None, "source": "voice"},
     )
     assert saved.status_code == 201
     assert saved.json()["source"] == "voice"
-    assert saved.json()["activity_type"] == "户外活动"
+    assert saved.json()["location_text"] is None
+    assert saved.json()["activity_type"] is None
 
 
 def test_base64_audio_pipeline_supports_call_container_json(client, auth):

@@ -28,7 +28,7 @@
   <button class="voice {{recording ? 'is-recording' : ''}}" disabled="{{processing}}" bindtouchstart="startVoice" bindtouchend="stopVoice" bindtouchcancel="stopVoice" aria-label="按住说话记录户外时间">
     <view class="sun-mark"><text class="voice-symbol">{{recording ? '松开结束' : (processing ? '正在解析…' : '按住说话')}}</text></view>
   </button>
-  <view class="voice-hint">{{recording ? '说完户外日期、时长和地点' : '例如：今天在公园玩了 60 分钟'}}</view>
+  <view class="voice-hint">{{recording ? '说出户外活动时长' : '例如：60 分钟'}}</view>
   <view class="quota" wx:if="{{quota}}">今日 AI 语音 {{quota.used}} / {{quota.limit}}</view>
   <view class="voice-error" wx:if="{{voiceError}}">{{voiceError}}</view>
   <view class="voice-card" wx:if="{{voiceResult}}">
@@ -49,7 +49,6 @@
         <button class="time-toggle" bindtap="omitVoiceTimes">省略具体起止时间</button>
       </block>
       <view class="field"><text class="label">户外时长（分钟）</text><input class="voice-input" type="number" value="{{draft.duration_minutes}}" bindinput="voiceDurationChange" /></view>
-      <view class="field"><text class="label">地点（可选）</text><input class="voice-input" value="{{draft.location}}" data-field="location" bindinput="editVoiceField" maxlength="100" placeholder="例如：公园" /></view>
       <button class="primary voice-action" loading="{{savingVoice}}" disabled="{{savingVoice}}" bindtap="saveVoice">确认保存</button>
     </block>
     <button class="secondary voice-cancel" bindtap="cancelVoice">取消</button>

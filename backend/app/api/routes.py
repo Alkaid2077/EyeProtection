@@ -541,7 +541,7 @@ async def _voice_response_async(db, user_id: int, profile_id: int, text: str) ->
         ensure_available(db, user_id)
     except ValueError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
-    result = parse_outdoor_text(text)
+    result = parse_outdoor_text(text).model_copy(update={"location": None, "activity": None})
     logger.info(
         "voice_rule_parser_completed",
         extra={
@@ -572,7 +572,7 @@ async def _voice_response_async(db, user_id: int, profile_id: int, text: str) ->
         )
         try:
             raw = await get_llm_provider(settings.llm_provider).parse_outdoor_log(text, {"today": str(date.today())})
-            result = OutdoorParseResult.model_validate(raw)
+            result = OutdoorParseResult.model_validate(raw).model_copy(update={"location": None, "activity": None})
         except Exception as exc:
             logger.warning(
                 "voice_llm_fallback_failed",

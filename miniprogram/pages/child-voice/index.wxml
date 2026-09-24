@@ -10,7 +10,7 @@
     <button class="voice {{recording ? 'recording' : ''}}" disabled="{{processing}}" bindtouchstart="startVoice" bindtouchend="stopVoice" bindtouchcancel="stopVoice" aria-label="按住告诉我今天的户外活动">
       <view class="sun-mark">{{recording ? '松开' : '按住说'}}</view>
     </button>
-    <view class="hint">{{processing ? '请稍等一下' : '说一句就好，例如：今天在公园玩了一小时'}}</view>
+    <view class="hint">{{processing ? '请稍等一下' : '说一句就好，例如：60 分钟'}}</view>
     <view class="error" wx:if="{{error}}" role="alert">{{error}}</view>
   </view>
 
@@ -26,7 +26,6 @@
     <block wx:if="{{canConfirm && draft}}">
       <view class="summary-row"><text>日期</text><text>{{draft.date}}</text></view>
       <view class="summary-row"><text>户外时长</text><text>{{draft.duration_minutes}} 分钟</text></view>
-      <view class="summary-row" wx:if="{{draft.location}}"><text>地点</text><text>{{draft.location}}</text></view>
       <button class="primary parent-action" loading="{{saving}}" disabled="{{saving}}" bindtap="save">确认保存</button>
     </block>
     <button class="secondary parent-action" wx:if="{{!canConfirm}}" bindtap="openParentRecord">去家长记录页补充</button>

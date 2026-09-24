@@ -91,8 +91,8 @@ Page({
         start_time: draft.start_time,
         end_time: draft.end_time,
         duration_minutes: Number(draft.duration_minutes),
-        location_text: draft.location,
-        activity_type: draft.activity,
+        location_text: null,
+        activity_type: null,
         source: 'voice',
       })
       this.setData({ stage: 'done', childMessage: '记录好啦，可以把手机放下了。' })
