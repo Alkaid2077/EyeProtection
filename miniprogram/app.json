@@ -19,6 +19,9 @@
     "navigationBarTextStyle": "black",
     "backgroundColor": "#FFFDF8"
   },
+  "networkTimeout": {
+    "request": 100000
+  },
   "tabBar": {
     "color": "#6F6F68",
     "selectedColor": "#9A6A12",

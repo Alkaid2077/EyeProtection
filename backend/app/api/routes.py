@@ -3,6 +3,7 @@ import binascii
 import hashlib
 import logging
 import os
+import uuid
 from datetime import date, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -659,6 +660,19 @@ async def _parse_voice_audio_bytes(
             _voice_last_request.pop(stale_user, None)
 
     suffix = Path(filename or "").suffix[:10] or ".audio"
+    trace_id = uuid.uuid4().hex[:16]
+    logger.info(
+        "voice_audio_received",
+        extra={
+            "event": "voice_audio_received",
+            "trace_id": trace_id,
+            "user_id": user_id,
+            "profile_id": profile_id,
+            "bytes": len(data),
+            "suffix": suffix,
+            "content_type": content_type,
+        },
+    )
     temp = NamedTemporaryFile(suffix=suffix, delete=False)
     try:
         temp.write(data)
@@ -672,11 +686,13 @@ async def _parse_voice_audio_bytes(
                     "event": "voice_asr_completed",
                     "user_id": user_id,
                     "profile_id": profile_id,
+                    "trace_id": trace_id,
                     "transcript_length": len(text),
                     "provider": settings.asr_provider,
                     "input_channel": "audio",
                     "elapsed_ms": round((monotonic() - asr_started) * 1000),
                     "upstream_status": 200,
+                    "error_code": None,
                 },
             )
         except ProviderError as exc:
@@ -686,10 +702,12 @@ async def _parse_voice_audio_bytes(
                     "event": "voice_asr_failed",
                     "user_id": user_id,
                     "profile_id": profile_id,
+                    "trace_id": getattr(exc, "trace_id", None) or trace_id,
                     "provider": settings.asr_provider,
                     "error_type": type(exc).__name__,
                     "elapsed_ms": round((monotonic() - asr_started) * 1000),
                     "upstream_status": getattr(exc, "upstream_status", None),
+                    "error_code": getattr(exc, "error_code", None),
                 },
             )
             raise HTTPException(status_code=502, detail=str(exc)) from exc

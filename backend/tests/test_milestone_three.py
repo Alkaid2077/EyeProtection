@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import pytest
+import httpx
 from pydantic import ValidationError
 
 from app.core.config import Settings
@@ -329,3 +330,35 @@ def test_asr_timeout_is_dedicated_and_bounded():
         Settings(asr_timeout_seconds=4)
     with pytest.raises(ValidationError):
         Settings(asr_timeout_seconds=121)
+
+
+def test_asr_sends_siliconflow_multipart_file_and_model(monkeypatch, tmp_path):
+    """SiliconFlow requires both fields in the multipart body."""
+    captured = {}
+
+    async def handler(request):
+        captured["content_type"] = request.headers["content-type"]
+        captured["body"] = await request.aread()
+        return httpx.Response(200, json={"text": "今天户外一小时"})
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.AsyncClient
+
+    def client_factory(*args, **kwargs):
+        kwargs["transport"] = transport
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr("app.services.ai_providers.httpx.AsyncClient", client_factory)
+    settings = Settings(ai_api_key="test-key", asr_model="FunAudioLLM/SenseVoiceSmall", ai_base_url="https://api.siliconflow.cn/v1")
+    audio_path = tmp_path / "sample.m4a"
+    audio_path.write_bytes(b"audio")
+    transcript = asyncio.run(OpenAICompatibleASRProvider(settings).transcribe(str(audio_path)))
+
+    body = captured["body"]
+    assert transcript == "今天户外一小时"
+    assert "multipart/form-data" in captured["content_type"]
+    assert b'name="file"' in body
+    assert b'filename="sample.m4a"' in body
+    assert b'Content-Type: audio/mp4' in body
+    assert b'name="model"' in body
+    assert b"FunAudioLLM/SenseVoiceSmall" in body

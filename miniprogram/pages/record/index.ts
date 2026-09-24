@@ -119,7 +119,7 @@ Page({
       this.pressTimer = null
       if (!this.pageVisible || this.recorderState !== 'starting') return
       try {
-        this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1 })
+        this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 48000 })
       } catch (_) {
         this.recorderState = 'idle'
         this.setData({ recording: false, voiceError: '录音启动失败，请检查录音权限后再试。' })

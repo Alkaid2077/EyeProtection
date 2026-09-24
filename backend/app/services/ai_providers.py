@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import importlib
 import json
+import logging
 import mimetypes
 import os
+import uuid
 from abc import ABC, abstractmethod
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -20,13 +22,24 @@ try:
 except ImportError:  # Keep ASR/LLM usable when the optional TTS dependency is absent.
     edge_tts = None
 
+logger = logging.getLogger(__name__)
+
 
 class ProviderError(RuntimeError):
     """A provider failed; callers must not consume quota."""
 
-    def __init__(self, message: str, *, upstream_status: int | None = None):
+    def __init__(
+        self,
+        message: str,
+        *,
+        upstream_status: int | None = None,
+        trace_id: str | None = None,
+        error_code: str | None = None,
+    ):
         super().__init__(message)
         self.upstream_status = upstream_status
+        self.trace_id = trace_id
+        self.error_code = error_code
 
 
 class ASRProvider(ABC):
@@ -95,7 +108,22 @@ class OpenAICompatibleASRProvider(ASRProvider):
             raise ProviderError("ASR 服务尚未配置")
         path = Path(audio_path)
         content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        trace_id = uuid.uuid4().hex[:16]
         response = None
+        try:
+            audio_bytes = path.stat().st_size
+        except OSError:
+            audio_bytes = None
+        logger.info(
+            "asr_request_started",
+            extra={
+                "event": "asr_request_started",
+                "trace_id": trace_id,
+                "bytes": audio_bytes,
+                "suffix": path.suffix[:10],
+                "content_type": content_type,
+            },
+        )
         try:
             async with httpx.AsyncClient(
                 base_url=self.settings.ai_base_url.rstrip("/"),
@@ -106,18 +134,36 @@ class OpenAICompatibleASRProvider(ASRProvider):
                 with path.open("rb") as source:
                     response = await client.post(
                         "/audio/transcriptions",
-                        data={"model": self.settings.asr_model},
-                        files={"file": (path.name, source, content_type)},
+                        files={
+                            "file": (path.name, source, content_type),
+                            # SiliconFlow's multipart endpoint expects model as
+                            # a multipart field alongside file.
+                            "model": (None, self.settings.asr_model),
+                        },
                     )
                 response.raise_for_status()
                 text = response.json().get("text", "").strip()
         except (OSError, httpx.HTTPError, ValueError, AttributeError) as exc:
+            error_code = f"http_{response.status_code}" if response is not None and response.status_code >= 400 else type(exc).__name__
+            logger.warning(
+                "asr_request_failed",
+                extra={
+                    "event": "asr_request_failed",
+                    "trace_id": trace_id,
+                    "error_code": error_code,
+                    "upstream_status": response.status_code if response is not None else None,
+                },
+            )
             raise ProviderError(
                 "语音识别服务暂不可用，请稍后再试",
                 upstream_status=response.status_code if response is not None else None,
+                trace_id=trace_id,
+                error_code=error_code,
             ) from exc
         if not text:
-            raise ProviderError("没有听清，请再说一次")
+            logger.warning("asr_empty_transcript", extra={"event": "asr_empty_transcript", "trace_id": trace_id, "error_code": "empty_text"})
+            raise ProviderError("没有听清，请再说一次", trace_id=trace_id, error_code="empty_text")
+        logger.info("asr_request_completed", extra={"event": "asr_request_completed", "trace_id": trace_id, "upstream_status": response.status_code if response is not None else None, "transcript_length": len(text)})
         return text
 
 

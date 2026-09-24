@@ -28,14 +28,14 @@ export function requestTimeoutFor(path: string, runtime: RuntimeConfig): number 
 
 export function resolveRuntimeConfig(environment: MiniProgramEnvironment): RuntimeConfig {
   if (environment === 'develop') {
-    return { apiBaseUrl: LOCAL_API_BASE_URL, allowDevelopmentAuth: true, authRequestTimeoutMs: 30000, requestTimeoutMs: 15000, voiceRequestTimeoutMs: 60000, transport: 'local' }
+    return { apiBaseUrl: LOCAL_API_BASE_URL, allowDevelopmentAuth: true, authRequestTimeoutMs: 30000, requestTimeoutMs: 15000, voiceRequestTimeoutMs: 100000, transport: 'local' }
   }
   return {
     apiBaseUrl: '',
     allowDevelopmentAuth: false,
     authRequestTimeoutMs: 30000,
     requestTimeoutMs: 15000,
-    voiceRequestTimeoutMs: 60000,
+    voiceRequestTimeoutMs: 100000,
     transport: 'cloud',
     cloudEnvId: CLOUD_ENV_ID,
     cloudServiceName: CLOUD_SERVICE_NAME,

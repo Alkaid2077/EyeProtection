@@ -56,7 +56,7 @@ Page({
       if (!this.pageVisible) return
       this.recordingStartedAt = Date.now()
       this.setData({ recording: true, childMessage: '正在听你说' })
-      this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1 })
+      this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 48000 })
     }, 280)
   },
   stopVoice() {
