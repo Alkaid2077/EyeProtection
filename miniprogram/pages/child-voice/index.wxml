@@ -10,7 +10,7 @@
     <button class="voice {{recording ? 'recording' : ''}}" disabled="{{processing}}" bindtouchstart="startVoice" bindtouchend="stopVoice" bindtouchcancel="stopVoice" aria-label="按住告诉我今天的户外活动">
       <view class="sun-mark">{{recording ? '松开' : '按住说'}}</view>
     </button>
-    <view class="hint">{{processing ? '请稍等一下' : '说一句就好，例如：60 分钟'}}</view>
+    <view class="hint">{{processing ? '请稍等一下' : (recorderStarting ? '正在准备录音，请稍等…' : (recording ? '请说清分钟数，例如：60 分钟' : '说一句就好，例如：60 分钟'))}}</view>
     <view class="error" wx:if="{{error}}" role="alert">{{error}}</view>
   </view>
 
