@@ -67,7 +67,7 @@ from app.services.quota import consume, ensure_available, quota
 from app.services.recommendation import find_suitable_slots
 from app.services.reports import build_daily_report, build_period_report
 from app.services.vision import build_vision_trend, list_vision_records
-from app.services.voice_parser import parse_outdoor_text
+from app.services.voice_parser import has_explicit_duration, parse_outdoor_text
 from app.services.weather import get_weather_provider
 
 router = APIRouter()
@@ -558,7 +558,12 @@ async def _voice_response_async(db, user_id: int, profile_id: int, text: str) ->
     )
     # The LLM boundary is intentionally provider-based. Fake/dev mode returns only
     # a strict unsupported object; real credentials can be configured server-side.
-    if (result.intent == "unsupported" or result.needs_clarification) and settings.llm_provider != "fake":
+    # Explicit but invalid/contradictory duration claims are handled by the
+    # deterministic parser; an LLM must not pick one candidate or repair it by
+    # guessing. Keep LLM fallback for missing context and unrelated input.
+    if (result.intent == "unsupported" or result.needs_clarification) and settings.llm_provider != "fake" and not (
+        result.needs_clarification and has_explicit_duration(text)
+    ):
         logger.info(
             "voice_llm_fallback_started",
             extra={

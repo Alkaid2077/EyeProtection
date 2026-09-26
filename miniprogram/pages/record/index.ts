@@ -19,7 +19,7 @@ function weatherIconFor(condition: string): WeatherIcon {
 }
 
 Page({
-  data: { loading: true, profile: null as any, metrics: null as any, goalLabel: '', goalMinutes: 0, goalCompleted: false, weatherTrend: '', weatherTemperature: '', weatherLocationLabel: '', weatherIcon: '' as WeatherIcon, error: '', timerState: null as any, recording: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
+  data: { loading: true, profile: null as any, metrics: null as any, goalLabel: '', goalMinutes: 0, goalCompleted: false, weatherTrend: '', weatherTemperature: '', weatherLocationLabel: '', weatherIcon: '' as WeatherIcon, error: '', timerState: null as any, recording: false, recorderStarting: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
   recorder: null as any,
   pressTimer: null as any,
   stopTimer: null as any,
@@ -40,13 +40,13 @@ Page({
         return
       }
       this.recorderState = 'recording'
-      this.setData({ recording: true })
+      this.setData({ recorderStarting: false, recording: true })
     })
     this.recorder.onStop((result: any) => { void this.handleRecording(result) })
     this.recorder.onError(() => {
       this.clearStopTimer()
       this.recorderState = 'idle'
-      if (this.pageVisible) this.setData({ recording: false, processing: false, voiceError: '录音没有成功，请检查录音权限后再试。' })
+      if (this.pageVisible) this.setData({ recorderStarting: false, recording: false, processing: false, voiceError: '录音没有成功，请检查录音权限后再试。' })
     })
   },
   onShow() { this.pageVisible = true; void this.load() },
@@ -73,7 +73,7 @@ Page({
       try { this.recorder?.stop() } catch (_) { this.recorderState = 'idle' }
       this.armStopRecovery('discarding')
     }
-    this.setData({ recording: false, processing: false })
+    this.setData({ recorderStarting: false, recording: false, processing: false })
   },
   async load() {
     this.setData({ loading: true, error: '', timerState: readTimerState() })
@@ -113,18 +113,16 @@ Page({
     if (this.data.voiceResult) { this.setData({ voiceError: '请先确认或取消当前语音记录。' }); return }
     if (this.data.quota && this.data.quota.remaining <= 0) { this.setData({ voiceError: '今天的 AI 语音次数用完啦。你仍可使用手动记录和户外计时。' }); return }
     this.touchHeld = true
-    this.setData({ voiceError: '' })
+    this.setData({ voiceError: '', recorderStarting: true })
     this.recorderState = 'starting'
-    this.pressTimer = setTimeout(() => {
-      this.pressTimer = null
-      if (!this.pageVisible || this.recorderState !== 'starting') return
-      try {
-        this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 48000 })
-      } catch (_) {
-        this.recorderState = 'idle'
-        this.setData({ recording: false, voiceError: '录音启动失败，请检查录音权限后再试。' })
-      }
-    }, 280)
+    try {
+      // Start on touch-down: a pre-roll timeout can consume a large part of a
+      // short utterance such as “60分钟” before the microphone is active.
+      this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 48000 })
+    } catch (_) {
+      this.recorderState = 'idle'
+      this.setData({ recorderStarting: false, recording: false, voiceError: '录音启动失败，请检查录音权限后再试。' })
+    }
   },
   stopVoice() {
     this.touchHeld = false
@@ -132,7 +130,7 @@ Page({
     if (this.pressTimer) { clearTimeout(this.pressTimer); this.pressTimer = null }
     if (this.recorderState === 'starting') {
       if (waitingForHold) this.recorderState = 'idle'
-      this.setData({ recording: false })
+      this.setData({ recorderStarting: false, recording: false })
       return
     }
     if (this.recorderState !== 'recording') return
@@ -160,8 +158,9 @@ Page({
     this.recorderState = 'idle'
     if (!this.pageVisible) return
     const profileId = this.data.profile?.id
-    if (!profileId || !result?.tempFilePath) { this.setData({ recording: false, processing: false, voiceError: '没有获得录音文件，请再试一次。' }); return }
+    if (!profileId || !result?.tempFilePath) { this.setData({ recording: false, recorderStarting: false, processing: false, voiceError: '没有获得录音文件，请再试一次。' }); return }
     const duration = Number(result.duration) > 0 ? Number(result.duration) / 1000 : (Date.now() - this.recordingStartedAt) / 1000
+    if (duration < 0.6) { this.setData({ recording: false, recorderStarting: false, processing: false, voiceError: '录音太短了，请按住说完“60分钟”后再松开。' }); return }
     this.setData({ recording: false, processing: true, voiceError: '' })
     try {
       const response = await parseVoiceAudio(result.tempFilePath, profileId, duration)

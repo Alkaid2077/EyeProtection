@@ -9,6 +9,7 @@ Page({
     loading: true,
     processing: false,
     recording: false,
+    recorderStarting: false,
     saving: false,
     error: '',
     profile: null as Profile | null,
@@ -22,20 +23,49 @@ Page({
   pressTimer: null as any,
   recordingStartedAt: 0,
   pageVisible: false,
+  touchHeld: false,
+  recorderState: 'idle' as 'idle' | 'starting' | 'recording' | 'stopping' | 'discarding',
 
   onLoad() {
     this.recorder = wx.getRecorderManager()
+    this.recorder.onStart(() => {
+      if (this.recorderState !== 'starting') return
+      this.recordingStartedAt = Date.now()
+      if (!this.touchHeld || !this.pageVisible) {
+        this.recorderState = 'discarding'
+        try { this.recorder.stop() } catch (_) { this.recorderState = 'idle' }
+        return
+      }
+      this.recorderState = 'recording'
+      this.setData({ recorderStarting: false, recording: true, childMessage: '正在听你说' })
+    })
     this.recorder.onStop((result: any) => { void this.handleRecording(result) })
-    this.recorder.onError(() => this.setData({ recording: false, processing: false, error: '录音没有成功，请交给家长检查录音权限。' }))
+    this.recorder.onError(() => {
+      this.recorderState = 'idle'
+      this.setData({ recorderStarting: false, recording: false, processing: false, error: '录音没有成功，请交给家长检查录音权限。' })
+    })
   },
   onShow() { this.pageVisible = true; if (!this.data.profile) void this.load() },
   onHide() {
     this.pageVisible = false
+    this.touchHeld = false
     if (this.pressTimer) { clearTimeout(this.pressTimer); this.pressTimer = null }
-    if (this.data.recording) this.recorder.stop()
-    this.setData({ recording: false })
+    if (this.recorderState === 'recording' || this.recorderState === 'starting') {
+      this.recorderState = 'discarding'
+      try { this.recorder.stop() } catch (_) { this.recorderState = 'idle' }
+    }
+    this.setData({ recorderStarting: false, recording: false })
   },
-  onUnload() { this.pageVisible = false; if (this.pressTimer) clearTimeout(this.pressTimer) },
+  onUnload() {
+    this.pageVisible = false
+    this.touchHeld = false
+    if (this.pressTimer) { clearTimeout(this.pressTimer); this.pressTimer = null }
+    if (this.recorderState === 'recording' || this.recorderState === 'starting' || this.recorderState === 'stopping') {
+      const shouldStop = this.recorderState !== 'stopping'
+      this.recorderState = 'discarding'
+      if (shouldStop) { try { this.recorder.stop() } catch (_) { this.recorderState = 'idle' } }
+    }
+  },
 
   async load() {
     this.setData({ loading: true, error: '' })
@@ -50,24 +80,44 @@ Page({
     finally { this.setData({ loading: false }) }
   },
   startVoice() {
-    if (!this.pageVisible || this.data.recording || this.data.processing || this.data.stage !== 'child') return
+    if (!this.pageVisible || this.recorderState !== 'idle' || this.data.processing || this.data.stage !== 'child') return
     this.setData({ error: '' })
-    this.pressTimer = setTimeout(() => {
-      if (!this.pageVisible) return
-      this.recordingStartedAt = Date.now()
-      this.setData({ recording: true, childMessage: '正在听你说' })
+    this.touchHeld = true
+    this.recorderState = 'starting'
+    this.setData({ recorderStarting: true })
+    try {
+      // Start immediately so a short numeric utterance is not clipped by a
+      // fixed delay before the recorder receives the touch.
       this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 48000 })
-    }, 280)
+    } catch (_) {
+      this.recorderState = 'idle'
+      this.setData({ recorderStarting: false, recording: false, error: '录音启动失败，请交给家长检查录音权限。' })
+    }
   },
   stopVoice() {
+    this.touchHeld = false
     if (this.pressTimer) { clearTimeout(this.pressTimer); this.pressTimer = null }
-    if (this.data.recording) this.recorder.stop()
+    if (this.recorderState === 'starting') {
+      this.setData({ recorderStarting: false, recording: false })
+      return
+    }
+    if (this.recorderState === 'recording') {
+      this.recorderState = 'stopping'
+      this.recorder.stop()
+    }
   },
   async handleRecording(result: any) {
+    if (this.recorderState === 'discarding') { this.recorderState = 'idle'; return }
+    if (this.recorderState !== 'recording' && this.recorderState !== 'stopping') return
+    this.recorderState = 'idle'
     if (!this.pageVisible) return
     const profileId = this.data.profile?.id
     if (!profileId || !result?.tempFilePath) { this.setData({ recording: false, childMessage: '今天出去玩了吗？', error: '没有获得录音文件，请再试一次。' }); return }
     const duration = Number(result.duration) > 0 ? Number(result.duration) / 1000 : (Date.now() - this.recordingStartedAt) / 1000
+    if (duration < 0.6) {
+      this.setData({ recorderStarting: false, recording: false, childMessage: '今天出去玩了吗？', error: '刚才说得太短啦，请按住说完“60分钟”再松开。' })
+      return
+    }
     this.setData({ recording: false, processing: true, childMessage: '正在整理你说的话', error: '' })
     try {
       const outcome = childVoiceOutcome(await parseVoiceAudio(result.tempFilePath, profileId, duration))
