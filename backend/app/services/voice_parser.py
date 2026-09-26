@@ -34,7 +34,8 @@ def _duration_minutes(text: str) -> int | None:
     half_before = re.search(rf"({_DURATION_NUMBER})\s*(?:个|個)?\s*半\s*{hour_unit}", text, re.I)
     if half_before:
         hours = _number(half_before.group(1))
-        return int((hours + 0.5) * 60) if hours is not None else None
+        total_minutes = (hours + 0.5) * 60 if hours is not None else None
+        return int(total_minutes) if total_minutes is not None and total_minutes.is_integer() else None
 
     hour_match = re.search(rf"({_DURATION_NUMBER})\s*(?:个|個)?\s*{hour_unit}", text, re.I)
     if hour_match:
@@ -43,18 +44,20 @@ def _duration_minutes(text: str) -> int | None:
             return None
         tail = text[hour_match.end():]
         if re.match(r"\s*半", tail):
-            return int(hours * 60 + 30)
+            total_minutes = hours * 60 + 30
+            return int(total_minutes) if total_minutes.is_integer() else None
         tail_minutes = re.match(rf"\s*(?:零|又)?\s*({_DURATION_NUMBER})\s*(?:分钟|分鐘|分)", tail)
         minutes = _number(tail_minutes.group(1)) if tail_minutes else 0
-        return int(hours * 60 + (minutes or 0))
+        total_minutes = hours * 60 + (minutes or 0)
+        return int(total_minutes) if total_minutes.is_integer() else None
 
     if "半小时" in text or "半小時" in text or "半钟头" in text or "半鐘頭" in text:
         return 30
     minute_matches = list(re.finditer(rf"({_DURATION_NUMBER})\s*(?:分钟|分鐘|分)", text))
-    minutes = [_number(match.group(1)) for match in minute_matches]
-    if len(minutes) > 1 and len(set(minutes)) > 1:
+    minute_values = [_number(match.group(1)) for match in minute_matches]
+    if len(minute_values) > 1 and len(set(minute_values)) > 1:
         return None
-    value = minutes[0] if minutes else None
+    value = minute_values[0] if minute_values else None
     return int(value) if value is not None else None
 
 
@@ -67,8 +70,16 @@ def _has_ambiguous_duration(text: str) -> bool:
     for match in re.finditer(rf"({_DURATION_NUMBER})\s*(?:个|個)?\s*半\s*{unit}", text, re.I):
         hours = _number(match.group(1))
         if hours is not None:
-            candidates.append((hours + 0.5) * 60)
+            total_minutes = (hours + 0.5) * 60
+            if not total_minutes.is_integer():
+                return True
+            candidates.append(total_minutes)
         consumed_minutes.append(match.span())
+
+    for match in re.finditer(rf"半\s*{unit}", text, re.I):
+        if any(start <= match.start() < end for start, end in consumed_minutes):
+            continue
+        candidates.append(30)
 
     for match in re.finditer(rf"({_DURATION_NUMBER})\s*(?:个|個)?\s*{unit}", text, re.I):
         if any(start <= match.start() < end for start, end in consumed_minutes):
@@ -79,8 +90,13 @@ def _has_ambiguous_duration(text: str) -> bool:
         tail = text[match.end():]
         if re.match(r"\s*半", tail):
             value = hours * 60 + 30
+            half_match = re.match(r"\s*半", tail)
+            if half_match:
+                consumed_minutes.append((match.end(), match.end() + half_match.end()))
         else:
             value = hours * 60
+        if not value.is_integer():
+            return True
         tail_minutes = re.match(rf"\s*(?:零|又)?\s*({_DURATION_NUMBER})\s*(?:分钟|分鐘|分)", tail)
         if tail_minutes:
             tail_value = _number(tail_minutes.group(1))
@@ -89,6 +105,8 @@ def _has_ambiguous_duration(text: str) -> bool:
                 if not tail_value.is_integer():
                     return True
                 value += tail_value
+            if not value.is_integer():
+                return True
         candidates.append(value)
 
     for match in re.finditer(rf"({_DURATION_NUMBER})\s*(?:分钟|分鐘|分)", text):
@@ -107,7 +125,7 @@ def _has_ambiguous_duration(text: str) -> bool:
 def has_explicit_duration(text: str) -> bool:
     """Whether the transcript already contains a duration claim the rule parser must validate."""
     return bool(
-        re.search(rf"{_DURATION_NUMBER}\s*(?:分钟|分鐘|分|小时|小時|钟头|鐘頭|h)", text, re.I)
+        re.search(rf"(?:{_DURATION_NUMBER})\s*(?:分钟|分鐘|分|小时|小時|钟头|鐘頭|h)", text, re.I)
         or re.search(r"半\s*(?:小时|小時|钟头|鐘頭)", text)
         or re.fullmatch(_DURATION_NUMBER, text.strip().replace(" ", ""))
     )
@@ -160,7 +178,13 @@ def parse_outdoor_text(text: str, today: date | None = None) -> OutdoorParseResu
     # embedded in ordinary speech from being mistaken for a duration.
     bare_number = re.fullmatch(_DURATION_NUMBER, text.replace(" ", ""))
     if bare_number:
-        duration = _number(bare_number.group(0))
+        bare_value = _number(bare_number.group(0))
+        if bare_value is not None and not bare_value.is_integer():
+            return OutdoorParseResult(
+                valid=True, intent="outdoor_log", date=_date(text, today), needs_clarification=True,
+                clarification_question="请提供整数分钟的户外活动时长。",
+            )
+        duration = int(bare_value) if bare_value is not None else None
         has_outdoor_signal = True
     if _has_ambiguous_duration(text):
         return OutdoorParseResult(
