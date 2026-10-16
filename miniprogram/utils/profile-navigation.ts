@@ -1,7 +1,7 @@
 const RETURN_KEY = 'profileReturnTarget'
 const MAX_RETURN_AGE_MS = 5 * 60 * 1000
-const TAB_PATHS = new Set(['/pages/record/index', '/pages/sunshine/index', '/pages/reports/index', '/pages/profile/index'])
-const DETAIL_PATHS = new Set(['/pages/vision/index', '/pages/exercise/index', '/pages/leaderboard/index'])
+const TAB_PATHS = new Set(['/pages/record/index', '/pages/sunshine/index', '/pages/vision/index', '/pages/reports/index', '/pages/profile/index'])
+const DETAIL_PATHS = new Set(['/pages/exercise/index', '/pages/leaderboard/index'])
 const DEFAULT_PATH = '/pages/record/index'
 
 export function resolveProfileReturnPath(stored: any, now: number): string {
