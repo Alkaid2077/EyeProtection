@@ -62,25 +62,63 @@ Page({
   },
 
   chooseFromAlbum() {
-    wx.chooseMedia({
-      count: 1,
-      mediaType: ['image'],
-      sizeType: ['compressed'],
-      success: async (res: any) => {
-        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath
-        if (!path) return
-        try {
-          const dataUrl = await readFileAsDataUrl(path)
-          this.setData({ tempAvatar: dataUrl })
-          wx.showToast({ title: '头像已选，点下方昵称框', icon: 'none', duration: 1500 })
-        } catch (err: any) {
-          wx.showToast({ title: err?.message || '图片读取失败', icon: 'none' })
-        }
-      },
-      fail: (err: any) => {
-        wx.showToast({ title: err?.errMsg || '相册选择失败', icon: 'none' })
-      },
-    })
+    const doChoose = () => {
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        sizeType: ['compressed'],
+        sourceType: ['album'],
+        success: async (res: any) => {
+          const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath
+          if (!path) return
+          try {
+            const dataUrl = await readFileAsDataUrl(path)
+            this.setData({ tempAvatar: dataUrl })
+            wx.showToast({ title: '头像已选，点下方昵称框', icon: 'none', duration: 1500 })
+          } catch (err: any) {
+            wx.showToast({ title: err?.message || '图片读取失败', icon: 'none' })
+          }
+        },
+        fail: (err: any) => {
+          const msg: string = err?.errMsg || ''
+          if (msg.includes('api scope is not declared')) {
+            wx.showToast({
+              title: '相册权限未生效：请确认小程序已发布包含隐私声明的新版本',
+              icon: 'none',
+              duration: 4000,
+            })
+          } else if (msg.includes('cancel')) {
+            /* 用户主动取消，静默 */
+          } else {
+            wx.showToast({ title: msg || '相册选择失败', icon: 'none', duration: 2500 })
+          }
+        },
+      })
+    }
+    // 主动隐私预授权：若已声明照片权限且用户尚未同意，先弹授权再选图
+    if (typeof (wx as any).getPrivacySetting === 'function') {
+      ;(wx as any).getPrivacySetting({
+        success: (res: any) => {
+          if (res && res.needAuthorization) {
+            if (typeof (wx as any).requirePrivacyAuthorize === 'function') {
+              ;(wx as any).requirePrivacyAuthorize({
+                success: () => doChoose(),
+                fail: () => {
+                  wx.showToast({ title: '未同意隐私授权，无法使用相册选图', icon: 'none', duration: 2500 })
+                },
+              })
+            } else {
+              doChoose()
+            }
+          } else {
+            doChoose()
+          }
+        },
+        fail: () => doChoose(),
+      })
+    } else {
+      doChoose()
+    }
   },
 
   onShow() {
