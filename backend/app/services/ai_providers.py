@@ -282,7 +282,9 @@ class TencentCloudASRProvider(ASRProvider):
                 "VoiceFormat": voice_format,
                 "Data": base64.b64encode(data).decode("ascii"),
                 "DataLen": len(data),
-                "VoiceId": uuid.uuid4().hex,
+                # 腾讯云 SentenceRecognition 没有 VoiceId 字段, 会报
+                # UnknownParameter; 用可选的 UsrAudioKey 标识一次请求。
+                "UsrAudioKey": uuid.uuid4().hex,
             },
             separators=(",", ":"),
         ).encode("utf-8")
