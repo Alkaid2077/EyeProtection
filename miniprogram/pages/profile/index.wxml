@@ -43,6 +43,7 @@
         <text wx:else class="avatar-plus">+</text>
       </button>
       <view class="avatar-hint">{{tempAvatar ? '点头像可重选' : '点这里选微信头像'}}</view>
+      <button class="privacy-link" bindtap="chooseFromAlbum">微信头像不可用时，点这儿从相册选</button>
     </view>
 
     <view class="nickname-label">昵称</view>
@@ -51,6 +52,18 @@
     <view class="modal-actions">
       <button class="modal-btn cancel" bindtap="cancelEdit">跳过</button>
       <button class="modal-btn save" bindtap="saveUser" disabled="{{saving}}">{{saving ? '保存中' : '保存'}}</button>
+    </view>
+  </view>
+</view>
+
+<view class="modal-mask" wx:if="{{showPrivacy}}" style="z-index: 200;">
+  <view class="modal-sheet">
+    <view class="modal-title">隐私保护提示</view>
+    <view class="modal-desc">使用微信头像、微信昵称前，请确认同意将二者仅用于户眼侠内的个人资料展示。可先查看隐私保护指引。</view>
+    <button class="privacy-link" open-type="openPrivacyContract">查看《户眼侠隐私保护指引》</button>
+    <view class="modal-actions">
+      <button class="modal-btn cancel" bindtap="onDismissPrivacy">拒绝</button>
+      <button class="modal-btn save" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="onAgreePrivacy">同意并继续</button>
     </view>
   </view>
 </view>

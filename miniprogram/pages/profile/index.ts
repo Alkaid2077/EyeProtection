@@ -35,6 +35,52 @@ Page({
     tempNickname: '',
     focusNickname: false,
     saving: false,
+    showPrivacy: false,
+  },
+  privacyResolve: null as any,
+
+  onLoad() {
+    if (typeof (wx as any).onNeedPrivacyAuthorization === 'function') {
+      (wx as any).onNeedPrivacyAuthorization((resolve: any) => {
+        this.privacyResolve = resolve
+        this.setData({ showPrivacy: true })
+      })
+    }
+  },
+
+  onAgreePrivacy() {
+    const resolve = this.privacyResolve
+    this.privacyResolve = null
+    this.setData({ showPrivacy: false })
+    if (typeof resolve === 'function') resolve()
+  },
+
+  onDismissPrivacy() {
+    this.privacyResolve = null
+    this.setData({ showPrivacy: false })
+    wx.showToast({ title: '未同意隐私授权，头像昵称功能不可用', icon: 'none' })
+  },
+
+  chooseFromAlbum() {
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      success: async (res: any) => {
+        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath
+        if (!path) return
+        try {
+          const dataUrl = await readFileAsDataUrl(path)
+          this.setData({ tempAvatar: dataUrl })
+          wx.showToast({ title: '头像已选，点下方昵称框', icon: 'none', duration: 1500 })
+        } catch (err: any) {
+          wx.showToast({ title: err?.message || '图片读取失败', icon: 'none' })
+        }
+      },
+      fail: (err: any) => {
+        wx.showToast({ title: err?.errMsg || '相册选择失败', icon: 'none' })
+      },
+    })
   },
 
   onShow() {
