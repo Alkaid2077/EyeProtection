@@ -85,13 +85,21 @@ CloudBase MySQL 是独立于云托管容器的持久化资源：重新发布、�
 
 语音上传在私有链路中使用 JSON/base64 端点 `/ai/voice/parse-base64`，报告音频使用 `/reports/{period}/audio-base64`，前端解码后写入小程序本地文件供播放器使用。原有 multipart 和二进制端点继续保留，供本地开发及兼容测试使用。
 
-## 语音链路的免费兜底（2026-10 修订）
+## 语音链路的免费方案（2026-10 修订）
 
-硅基流动账号一旦欠费（余额为负），连免费模型也会返回 HTTP 402，服务端 ASR/LLM/TTS 会同时失效。小程序端已接入微信同声传译插件（AppID `wx069ba97219f66d99`，app.json `plugins.WechatSI`）作为免费兜底：
+硅基流动账号一旦欠费（余额为负），连免费模型也会返回 HTTP 402，服务端 ASR/LLM/TTS 会同时失效。当前配置按“能不花钱就不花钱”的原则拆分：
 
-- 语音输入：插件录音识别得到文本后走 `/ai/voice/parse-text`（服务端规则解析，不依赖 LLM）；插件不可用时回退录音上传。
-- 听报告：服务端 TTS 失败时用插件 `textToSpeech` 在客户端合成报告解读文本（`interpretation` 字段）。
+- 听报告（TTS）：`TTS_PROVIDER=edge_tts`，用微软 Edge 神经语音，**免费、无需任何密钥**，`TTS_VOICE=zh-CN-XiaoxiaoNeural`。`synthesize_with_fallback` 仍会在 edge-tts 失败时尝试 `openai_compatible`，因此账号恢复后自动多一层兜底。edge-tts 需要容器能访问公网（“公网出口”开关保持开启）。
+- 语音输入（ASR）：小程序端只用内置 `wx.getRecorderManager()` 录音并上传 `/ai/voice/parse-base64`，服务端用硅基流动 `FunAudioLLM/SenseVoiceSmall`（免费模型）识别。**该链路依赖硅基流动账号可用**；账号欠费时语音输入会失败。
+- 文本解析：`/ai/voice/parse-text` 走服务端规则解析 `parse_outdoor_text`，不依赖 LLM；`REPORT_AI_ENABLED=false` 时报告解读用模板生成，同样不依赖 LLM。
 
-使用前必须在微信公众平台「设置 → 第三方设置 → 插件管理」添加“微信同声传译”，否则 `requirePlugin` 失败、自动走旧链路。服务端 `TTS_PROVIDER` 必须保持 `edge_tts`（免费、无需密钥）；只有硅基流动账号恢复正常后，`openai_compatible` 的 ASR/LLM 才会重新可用。
+### 为什么不用“微信同声传译”插件
+
+微信同声传译插件（AppID `wx069ba97219f66d99`）能提供免费的客户端录音识别与语音合成，但**仅对“企业主体”小程序开放**；本小程序为“个人升级版小程序”，在「插件管理 → 添加插件」中搜不到该插件（个人主体搜任何关键词都为空）。因此 `app.json` 不能声明该插件，否则微信开发者工具会以“插件未授权”拒绝上传。语音输入要恢复免费客户端识别，只有两条路：把主体升级为企业后添加该插件，或让服务端 ASR 账号恢复可用。
+
+### 让语音输入免费恢复的最省事做法
+
+注册一个**全新的硅基流动账号**（新账号对免费模型有额度、余额为 0 也能调用免费模型），把服务设置里的 `AI_API_KEY` 换成新密钥即可，`ASR_MODEL=FunAudioLLM/SenseVoiceSmall`、`AI_BASE_URL=https://api.siliconflow.cn/v1` 保持不变。旧账号欠费属于账号层面的外部问题，代码侧无法绕过。
+
 
 云托管默认公网域名仍可用于浏览器、Postman 等开发排障，但它不是小程序体验版的依赖。只有需要网页/H5 或第三方直接调用 API 时，才需要再绑定已备案的自定义 HTTPS 域名。

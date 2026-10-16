@@ -2,7 +2,6 @@ import { downloadReportAudio, getOutdoorLogs, getPeriodReport, getProfiles } fro
 import type { OutdoorLog, PeriodReport, Profile, ReportPeriod } from '../../types/models'
 import { localDate } from '../../utils/date'
 import { openProfileSwitcher } from '../../utils/profile-navigation'
-import { synthesizeSpeechWithPlugin } from '../../utils/speech-plugin'
 
 type ReportTab = ReportPeriod
 
@@ -373,16 +372,6 @@ Page({
     } catch (error) {
       const message = (error as Error).message || '语音服务暂时不可用'
       console.error('audio_download_failed', { profileId: profile.id, tab, error: message })
-      const interpretation = this.data.activeReport?.interpretation
-      if (interpretation) {
-        try {
-          const filePath = await synthesizeSpeechWithPlugin(interpretation)
-          this.attachAndPlay(filePath)
-          return
-        } catch (pluginError) {
-          console.error('plugin_tts_failed', (pluginError as Error).message)
-        }
-      }
       this.setData({ audioState: 'unavailable' })
       wx.showToast({ title: message, icon: 'none', duration: 3000 })
     }
