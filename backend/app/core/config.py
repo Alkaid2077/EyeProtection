@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     llm_provider: str = "fake"
     report_ai_enabled: bool = False
     tts_provider: str = "edge_tts"
+    # Tencent Cloud ASR (一句话识别, 个人实名每月免费 5000 次).
+    # 密钥只通过环境变量注入, 严禁写入代码库或提交到 Git。
+    tencent_secret_id: str = ""
+    tencent_secret_key: SecretStr | None = None
+    tencent_asr_region: str = "ap-shanghai"
     ai_base_url: str = "https://api.openai.com/v1"
     ai_api_key: SecretStr | None = None
     asr_model: str = ""
@@ -30,7 +35,9 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = 500
     voice_daily_limit: int = 5
     voice_max_audio_bytes: int = 5 * 1024 * 1024
-    voice_max_duration_seconds: int = 120
+    # 腾讯云一句话识别单次最长 60 秒; 录音文件识别(每月 10h 免费)为异步接口,
+    # 需要时再单独接入, 当前统一按 60 秒控制录音长度。
+    voice_max_duration_seconds: int = 60
     voice_max_text_length: int = 1000
     voice_rate_limit_seconds: int = 3
     weather_provider: str = "fake"
