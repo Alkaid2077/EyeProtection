@@ -1,0 +1,49 @@
+<view class="page" wx:if="{{error && !profile}}">
+  <view class="heading">暂时无法读取护眼建议</view>
+  <view class="muted">{{error}}</view>
+  <button class="secondary retry" bindtap="load">重新连接</button>
+</view>
+<view class="page sunshine" wx:else>
+  <view class="topline">
+    <view>
+      <view class="heading">今日护眼</view>
+      <view class="muted">{{profile.nickname || '加载中…'}} · 今天</view>
+    </view>
+    <button class="switch" bindtap="switchProfile" aria-label="切换儿童档案">切换档案</button>
+  </view>
+
+  <view class="progress-section">
+    <view class="progress-label">今日户外</view>
+    <view class="progress-number"><text>{{bootstrapping ? '--' : (recommendation.outdoor_minutes || 0)}}</text><text class="progress-target"> / {{recommendation.daily_goal_minutes || 60}} 分钟</text></view>
+    <view class="progress-track" aria-label="今日户外进度 {{progressPercent}}%"><view class="progress-fill" style="width: {{progressPercent}}%;"></view></view>
+    <view class="progress-foot" wx:if="{{recommendation && recommendation.remaining_minutes > 0}}">今天还差 {{recommendation.remaining_minutes}} 分钟</view>
+    <view class="progress-foot complete" wx:elif="{{recommendation}}">今日目标已完成</view>
+    <view class="checkin checkin-earned" wx:if="{{recommendation && recommendation.checkin_earned}}">☀️ 今日户眼侠章已获得<text class="checkin-detail">累计 30 分钟有效打卡</text></view>
+    <view class="muted checkin" wx:elif="{{!bootstrapping}}">累计 30 分钟可获得今日有效打卡</view>
+  </view>
+
+  <view class="recommendation-section" wx:if="{{recommendation}}">
+    <view class="section-title">推荐户外时段</view>
+    <view class="recommendation-message">{{recommendation.message}}</view>
+    <view class="weather-summary" wx:if="{{recommendation.current_weather}}"><text wx:if="{{recommendation.location_label}}">{{recommendation.location_label}} · </text>{{recommendation.current_weather.condition}} · {{recommendation.current_weather.temperature_c}}℃</view>
+    <view class="slot-list" wx:if="{{displaySlots.length}}">
+      <view class="slot" wx:for="{{displaySlots}}" wx:key="start">
+        <view><text class="slot-time">{{item.startLabel}}–{{item.endLabel}}</text><text class="slot-weather">{{item.weather.condition}} · {{item.weather.temperature_c}}℃</text></view>
+        <text class="slot-duration">{{item.duration_minutes}} 分钟</text>
+      </view>
+    </view>
+    <view class="muted weather-note" wx:if="{{!recommendation.weather_available}}">天气建议暂时不可用，户外记录仍可正常使用。</view>
+    <view class="muted weather-note" wx:elif="{{!recommendation.location_available}}">未开启定位，建议仅供通用参考。</view>
+  </view>
+
+  <view class="vision-section">
+    <view>
+      <view class="section-title">视力档案</view>
+      <view class="muted">单独记录检查结果，仅供家庭查看</view>
+    </view>
+    <button class="secondary vision-button" bindtap="openVision" aria-label="打开独立视力记录板块">查看记录</button>
+  </view>
+
+  <button class="leaderboard-link" bindtap="openLeaderboard">查看本月打卡榜与徽章</button>
+  <button class="record-link" bindtap="openRecord">去记录户外时间</button>
+</view>

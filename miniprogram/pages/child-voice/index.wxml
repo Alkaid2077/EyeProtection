@@ -1,0 +1,41 @@
+<view class="page" wx:if="{{error && !profile}}">
+  <view class="heading">暂时无法进入儿童语音模式</view>
+  <view class="muted">{{error}}</view>
+  <button class="secondary parent-button" bindtap="load">重新连接</button>
+</view>
+<view class="page muted" wx:elif="{{loading}}">正在准备…</view>
+<view class="page child" wx:else>
+  <view wx:if="{{stage === 'child'}}" class="child-stage">
+    <view class="question">{{childMessage}}</view>
+    <button class="voice {{recording ? 'recording' : ''}}" disabled="{{processing}}" bindtouchstart="startVoice" bindtouchend="stopVoice" bindtouchcancel="stopVoice" aria-label="按住告诉我今天的户外活动">
+      <view class="sun-mark">{{recording ? '松开' : '按住说'}}</view>
+    </button>
+    <view class="hint">{{processing ? '请稍等一下' : (recorderStarting ? '正在准备录音，请稍等…' : (recording ? '请说清分钟数，例如：60 分钟' : '说一句就好，例如：60 分钟'))}}</view>
+    <view class="error" wx:if="{{error}}" role="alert">{{error}}</view>
+  </view>
+
+  <view wx:elif="{{stage === 'handoff'}}" class="handoff">
+    <view class="question">{{childMessage}}</view>
+    <view class="handoff-note">接下来需要家长操作</view>
+    <button class="primary parent-button" bindtap="handToParent">交给家长确认</button>
+  </view>
+
+  <view wx:elif="{{stage === 'parent'}}" class="parent-stage">
+    <view class="heading">家长确认</view>
+    <view class="muted parent-note">{{parentMessage}}</view>
+    <block wx:if="{{canConfirm && draft}}">
+      <view class="summary-row"><text>日期</text><text>{{draft.date}}</text></view>
+      <view class="summary-row"><text>户外时长</text><text>{{draft.duration_minutes}} 分钟</text></view>
+      <button class="primary parent-action" loading="{{saving}}" disabled="{{saving}}" bindtap="save">确认保存</button>
+    </block>
+    <button class="secondary parent-action" wx:if="{{!canConfirm}}" bindtap="openParentRecord">去家长记录页补充</button>
+    <button class="text-action" wx:if="{{canConfirm}}" bindtap="cancel">取消，不保存</button>
+    <button class="text-action" wx:else bindtap="tryAgain">让孩子再说一次</button>
+    <view class="error" wx:if="{{error}}" role="alert">{{error}}</view>
+  </view>
+
+  <view wx:else class="done-stage">
+    <view class="question">{{childMessage}}</view>
+    <button class="secondary parent-button" bindtap="cancel">完成</button>
+  </view>
+</view>

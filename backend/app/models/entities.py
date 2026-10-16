@@ -1,0 +1,98 @@
+from datetime import date, datetime, time
+
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text, Time, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+
+
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dev_subject: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
+    wechat_openid: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
+    nickname: Mapped[str] = mapped_column(String(50), default="")
+    avatar_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    profiles: Mapped[list["Profile"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+
+
+class Profile(TimestampMixin, Base):
+    __tablename__ = "profiles"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    profile_type: Mapped[str] = mapped_column(String(20), default="child")
+    nickname: Mapped[str] = mapped_column(String(30))
+    birth_year: Mapped[int] = mapped_column(Integer)
+    birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    daily_outdoor_goal_minutes: Mapped[int] = mapped_column(Integer, default=120)
+    # Nationwide ranking is an explicit opt-in. Keep the default private.
+    leaderboard_enabled: Mapped[bool] = mapped_column(default=False, nullable=False)
+    leaderboard_display_nickname: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    user: Mapped[User] = relationship(back_populates="profiles")
+    outdoor_logs: Mapped[list["OutdoorLog"]] = relationship(cascade="all, delete-orphan")
+    vision_records: Mapped[list["VisionRecord"]] = relationship(cascade="all, delete-orphan")
+    exercise_plans: Mapped[list["ExercisePlan"]] = relationship(cascade="all, delete-orphan")
+    exercise_logs: Mapped[list["ExerciseLog"]] = relationship(cascade="all, delete-orphan")
+
+
+class OutdoorLog(TimestampMixin, Base):
+    __tablename__ = "outdoor_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    start_time: Mapped[time | None] = mapped_column(Time, nullable=True)
+    end_time: Mapped[time | None] = mapped_column(Time, nullable=True)
+    duration_minutes: Mapped[int] = mapped_column(Integer)
+    location_text: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    activity_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    source: Mapped[str] = mapped_column(String(20), default="manual")
+
+class VisionRecord(TimestampMixin, Base):
+    __tablename__ = "vision_records"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    exam_date: Mapped[date] = mapped_column(Date, index=True)
+    left_visual_acuity: Mapped[float] = mapped_column(Float)
+    right_visual_acuity: Mapped[float] = mapped_column(Float)
+    left_sphere: Mapped[float | None] = mapped_column(Float, nullable=True)
+    right_sphere: Mapped[float | None] = mapped_column(Float, nullable=True)
+    left_cylinder: Mapped[float | None] = mapped_column(Float, nullable=True)
+    right_cylinder: Mapped[float | None] = mapped_column(Float, nullable=True)
+    left_axis: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    right_axis: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    left_axial_length: Mapped[float | None] = mapped_column(Float, nullable=True)
+    right_axial_length: Mapped[float | None] = mapped_column(Float, nullable=True)
+    notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class AIUsage(TimestampMixin, Base):
+    __tablename__ = "ai_usage"
+    __table_args__ = (UniqueConstraint("user_id", "date", name="uq_ai_usage_user_date"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    voice_parse_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ExercisePlan(TimestampMixin, Base):
+    __tablename__ = "exercise_plans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    weekday: Mapped[int] = mapped_column(Integer)
+    planned_time: Mapped[time] = mapped_column(Time)
+    enabled: Mapped[bool] = mapped_column(default=True)
+
+
+class ExerciseLog(TimestampMixin, Base):
+    __tablename__ = "exercise_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    planned_time: Mapped[time | None] = mapped_column(Time, nullable=True)
+    completed_at: Mapped[datetime] = mapped_column(DateTime)
+    content_version: Mapped[str] = mapped_column(String(50), default="review-required-v1")

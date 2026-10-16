@@ -1,0 +1,63 @@
+<view class="page home">
+  <view class="load-error-banner" wx:if="{{error}}">
+    <text class="load-error-text">连接超时，部分数据未加载</text>
+    <text class="load-error-retry" bindtap="load">点击重试</text>
+  </view>
+  <view class="profile-selector">
+    <view class="profile-name-module"><text>{{profile.nickname || '加载中…'}}</text></view>
+    <button class="profile-switch-module" bindtap="openProfiles" aria-label="切换儿童档案">
+      <text>切换档案</text>
+      <view class="chevron"></view>
+    </button>
+  </view>
+  <view class="goal-summary {{goalCompleted ? 'goal-complete' : ''}}">
+    <view class="goal-label">{{bootstrapping ? '正在加载今日记录…' : goalLabel}}</view>
+    <view class="goal-value"><text>{{bootstrapping ? '--' : goalMinutes}}</text><text class="goal-unit">分钟</text></view>
+  </view>
+  <view class="weather-strip" aria-label="{{weatherLoading ? '天气加载中' : (weatherLocationLabel + '，' + weatherTrend + '，' + weatherTemperature)}}">
+    <view class="weather-icon weather-icon-{{weatherIcon}}" wx:if="{{weatherIcon && !weatherLoading}}" aria-hidden="true">
+      <view class="icon-sun"></view><view class="icon-cloud"></view>
+      <view class="icon-rain"><view></view><view></view><view></view></view>
+      <view class="icon-bolt">ϟ</view><view class="icon-snow">＊</view><view class="icon-fog">≋</view>
+    </view>
+    <view class="weather-copy">
+      <text class="weather-label" wx:if="{{!weatherLoading && weatherLocationLabel}}">{{weatherLocationLabel}}</text>
+      <text class="weather-condition">{{weatherLoading ? '天气加载中…' : weatherTrend}}</text>
+    </view>
+    <text class="weather-temperature">{{weatherLoading ? '' : weatherTemperature}}</text>
+  </view>
+  <button class="voice {{recording ? 'is-recording' : ''}}" disabled="{{processing}}" bindtouchstart="startVoice" bindtouchend="stopVoice" bindtouchcancel="stopVoice" aria-label="按住说话记录户外时间">
+    <view class="sun-mark"><text class="voice-symbol">{{recording ? '松开结束' : (processing ? '正在解析…' : '按住说话')}}</text></view>
+  </button>
+  <view class="voice-hint">{{recorderStarting ? '正在准备录音，请稍等…' : (recording ? '请说清分钟数，例如：60 分钟' : '例如：60 分钟')}}</view>
+  <view class="quota" wx:if="{{quota}}">今日 AI 语音 {{quota.used}} / {{quota.limit}}</view>
+  <view class="voice-error" wx:if="{{voiceError}}">{{voiceError}}</view>
+  <view class="voice-card" wx:if="{{voiceResult}}">
+    <view class="voice-card-title" wx:if="{{voiceResult.status === 'parsed'}}">请确认这段户外记录</view>
+    <view class="voice-card-title" wx:elif="{{voiceResult.status === 'clarification'}}">还需要确认一件事</view>
+    <view class="voice-card-title" wx:else>这次没有识别成户外记录</view>
+    <view class="muted transcript" wx:if="{{voiceResult.transcript}}">“{{voiceResult.transcript}}”</view>
+    <block wx:if="{{voiceResult.status === 'clarification'}}">
+      <view class="clarification">{{voiceResult.result.clarification_question}}</view>
+      <input class="voice-input" placeholder="例如：大约 1 小时" value="{{clarificationInput}}" bindinput="clarificationInput" maxlength="30" />
+      <button class="primary voice-action" loading="{{processing}}" bindtap="submitClarification">提交补充</button>
+    </block>
+    <block wx:elif="{{voiceResult.status === 'parsed'}}">
+      <view class="field"><text class="label">日期</text><picker mode="date" value="{{draft.date}}" bindchange="voiceDateChange"><view class="voice-input">{{draft.date}}</view></picker></view>
+      <block wx:if="{{useVoiceTimes}}">
+        <view class="field"><text class="label">开始时间（可选）</text><picker mode="time" value="{{draft.start_time}}" data-field="start_time" bindchange="voiceTimeChange"><view class="voice-input">{{draft.start_time}}</view></picker></view>
+        <view class="field"><text class="label">结束时间（可选）</text><picker mode="time" value="{{draft.end_time}}" data-field="end_time" bindchange="voiceTimeChange"><view class="voice-input">{{draft.end_time}}</view></picker></view>
+        <button class="time-toggle" bindtap="omitVoiceTimes">省略具体起止时间</button>
+      </block>
+      <view class="field"><text class="label">户外时长（分钟）</text><input class="voice-input" type="number" value="{{draft.duration_minutes}}" bindinput="voiceDurationChange" /></view>
+      <button class="primary voice-action" loading="{{savingVoice}}" disabled="{{savingVoice}}" bindtap="saveVoice">确认保存</button>
+    </block>
+    <button class="secondary voice-cancel" bindtap="cancelVoice">取消</button>
+  </view>
+  <view class="quick-actions">
+    <button class="quick-action secondary" bindtap="openManual">手动记录</button>
+    <button class="quick-action secondary" bindtap="openTimer">{{timerState ? (timerState.phase === 'running' ? '继续计时' : '确认计时') : '开始计时'}}</button>
+  </view>
+  <view class="ai-notice">AI 语音识别响应较慢，请耐心等待或错峰使用</view>
+  <view class="illustration-space"><image class="home-illustration" src="/assets/home-outdoor.png" mode="widthFix" aria-hidden="true" /></view>
+</view>

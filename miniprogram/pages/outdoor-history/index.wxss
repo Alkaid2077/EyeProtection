@@ -1,0 +1,31 @@
+.page { padding: 24rpx; }
+.loading { text-align: center; padding: 80rpx 0; color: #6f6f68; font-size: 28rpx; }
+.empty { text-align: center; padding: 120rpx 0; }
+.empty-text { color: #252522; font-size: 32rpx; font-weight: 600; margin-bottom: 16rpx; }
+.empty-hint { color: #6f6f68; font-size: 26rpx; }
+.log-list { display: flex; flex-direction: column; gap: 20rpx; }
+.log-card { padding: 24rpx; background: #faf9f5; border-radius: 16rpx; }
+.log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx; }
+.log-date { color: #252522; font-size: 30rpx; font-weight: 600; }
+.log-duration { color: #8fbf9f; font-size: 28rpx; font-weight: 600; }
+.log-time { color: #6f6f68; font-size: 24rpx; margin-bottom: 8rpx; }
+.log-location { color: #45453f; font-size: 26rpx; margin-bottom: 8rpx; }
+.log-activity { color: #8a6b32; font-size: 24rpx; }
+.log-actions { display: flex; justify-content: flex-end; gap: 12rpx; margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid #ece9e0; }
+.text-action { min-width: 72rpx; min-height: 56rpx; margin: 0; padding: 6rpx 8rpx; background: transparent; color: #6f6f68; font-size: 23rpx; }
+.text-action::after { border: 0; }
+.text-action.danger { color: #8f5148; }
+
+.modal-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); z-index: 100; display: flex; align-items: flex-end; }
+.modal-sheet { width: 100%; background: #fffdf8; border-radius: 24rpx 24rpx 0 0; padding: 32rpx 24rpx; max-height: 85vh; overflow-y: auto; }
+.modal-title { color: #252522; font-size: 32rpx; font-weight: 600; margin-bottom: 24rpx; text-align: center; }
+.field { margin-bottom: 24rpx; }
+.label { display: block; margin-bottom: 12rpx; color: #45453f; font-size: 26rpx; }
+.input { width: 100%; min-height: 76rpx; box-sizing: border-box; padding: 18rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 16rpx; background: #faf9f5; color: #252522; font-size: 28rpx; }
+.picker-value { min-height: 76rpx; padding: 18rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 16rpx; background: #faf9f5; color: #252522; font-size: 28rpx; line-height: 40rpx; }
+.modal-actions { display: flex; gap: 20rpx; margin-top: 32rpx; }
+.modal-btn { flex: 1; margin: 0; min-height: 80rpx; font-size: 28rpx; }
+.modal-btn.cancel { background: transparent; color: #6f6f68; border: 2rpx solid #ece9e0; }
+.modal-btn.save { background: #9a6a12; color: #fff; }
+.modal-btn.save[disabled] { background: #d4c4a8; }
+.error { margin-top: 18rpx; color: #9d3f35; font-size: 26rpx; line-height: 1.5; text-align: center; }

@@ -1,0 +1,14 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.pyc
+*.db
+miniprogram/miniprogram_npm/
+node_modules/
+.pnpm-store/
+.timer-test-build/
+project.private.config.json
+backend/.env

@@ -1,0 +1,56 @@
+<view class="page">
+  <view class="user-card" bindtap="editUser">
+    <view class="user-avatar-wrap">
+      <image wx:if="{{me.avatar_url}}" class="user-avatar" src="{{me.avatar_url}}" mode="aspectFill"></image>
+      <view wx:else class="user-avatar user-avatar-placeholder">
+        <text class="user-avatar-text">{{me.nickname && me.nickname !== '开发家长' ? me.nickname[0] : '+'}}</text>
+      </view>
+    </view>
+    <view class="user-info">
+      <view class="user-name">{{displayName}}</view>
+      <view class="user-sub">{{me.avatar_url || (me.nickname && me.nickname !== '开发家长') ? '点这里修改资料' : '设置头像昵称'}}</view>
+    </view>
+    <view class="user-chevron">›</view>
+  </view>
+
+  <view class="section-title">儿童档案</view>
+  <view class="section-sub">选择首页正在记录的孩子</view>
+
+  <view wx:for="{{profiles}}" wx:key="id" class="profile-row {{selectedId === item.id ? 'selected' : ''}}">
+    <button class="profile-main" data-id="{{item.id}}" bindtap="select" aria-label="选择{{item.nickname}}档案">
+      <view class="profile-name">{{item.nickname}}<text class="current" wx:if="{{selectedId === item.id}}">当前</text></view>
+      <view class="profile-meta">{{item.ageLabel}} · 每日目标 {{item.daily_outdoor_goal_minutes}} 分钟</view>
+    </button>
+    <view class="profile-actions">
+      <button class="text-action" data-id="{{item.id}}" catchtap="edit">编辑</button>
+      <button class="text-action danger" data-id="{{item.id}}" catchtap="remove">删除</button>
+    </view>
+  </view>
+  <button class="primary add" bindtap="create">创建儿童档案</button>
+  <button class="privacy-link" bindtap="openOutdoorHistory">户外记录 · 查看与修改</button>
+  <button class="privacy-link" bindtap="openPrivacy">隐私与数据说明</button>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+</view>
+
+<view class="modal-mask" wx:if="{{editingUser}}">
+  <view class="modal-sheet">
+    <view class="modal-title">设置头像昵称</view>
+    <view class="modal-desc">点圆形头像选微信头像；点昵称框，键盘上方点"使用微信昵称"</view>
+
+    <view class="avatar-row">
+      <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+        <image wx:if="{{tempAvatar}}" class="avatar-img" src="{{tempAvatar}}" mode="aspectFill"></image>
+        <text wx:else class="avatar-plus">+</text>
+      </button>
+      <view class="avatar-hint">{{tempAvatar ? '点头像可重选' : '点这里选微信头像'}}</view>
+    </view>
+
+    <view class="nickname-label">昵称</view>
+    <input class="nickname-input" type="nickname" value="{{tempNickname}}" bindinput="onNicknameInput" placeholder="点这里，用微信昵称" maxlength="20" focus="{{focusNickname}}" />
+
+    <view class="modal-actions">
+      <button class="modal-btn cancel" bindtap="cancelEdit">跳过</button>
+      <button class="modal-btn save" bindtap="saveUser" disabled="{{saving}}">{{saving ? '保存中' : '保存'}}</button>
+    </view>
+  </view>
+</view>

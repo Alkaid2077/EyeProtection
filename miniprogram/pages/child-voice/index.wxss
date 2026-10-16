@@ -1,0 +1,17 @@
+.child { display: flex; align-items: center; justify-content: center; text-align: center; }
+.child-stage, .handoff, .done-stage { width: 100%; padding-bottom: 100rpx; }
+.question { color: #252522; font-size: 48rpx; font-weight: 600; line-height: 1.45; }
+.voice { margin: 80rpx auto 0; padding: 0; border: 0; background: transparent; }
+.voice::after { border: 0; }
+.sun-mark { display: flex; align-items: center; justify-content: center; width: 260rpx; height: 260rpx; border-radius: 50%; background: #f4b942; color: #fffdf8; font-size: 34rpx; font-weight: 600; }
+.voice.recording .sun-mark { background: #dfa431; transform: scale(1.03); }
+.hint { max-width: 560rpx; margin: 34rpx auto 0; color: #6f6f68; font-size: 27rpx; line-height: 1.6; }
+.handoff-note { margin-top: 30rpx; color: #6f6f68; font-size: 27rpx; }
+.parent-button { min-height: 84rpx; width: 72%; margin: 52rpx auto 0; font-size: 29rpx; }
+.parent-stage { width: 100%; text-align: left; }
+.parent-note { margin: 12rpx 0 30rpx; font-size: 26rpx; line-height: 1.6; }
+.summary-row { display: flex; justify-content: space-between; gap: 24rpx; padding: 24rpx 0; border-bottom: 1rpx solid #ece9e0; color: #45453f; font-size: 29rpx; }
+.parent-action { min-height: 82rpx; width: 100%; margin: 40rpx 0 0; }
+.text-action { min-height: 72rpx; margin: 20rpx auto 0; background: transparent; color: #6f6f68; font-size: 26rpx; }
+.text-action::after { border: 0; }
+.error { max-width: 580rpx; margin: 24rpx auto 0; color: #9d3f35; font-size: 26rpx; line-height: 1.5; }

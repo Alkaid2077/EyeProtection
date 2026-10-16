@@ -1,0 +1,49 @@
+{
+  "pages": [
+    "pages/record/index",
+    "pages/sunshine/index",
+    "pages/reports/index",
+    "pages/vision/index",
+    "pages/vision-trend/index",
+    "pages/leaderboard/index",
+    "pages/privacy/index",
+    "pages/share-card/index",
+    "pages/profile/index",
+    "pages/profile/create",
+    "pages/manual-log/index",
+    "pages/timer/index",
+    "pages/child-voice/index",
+    "pages/outdoor-history/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "户眼侠",
+    "navigationBarBackgroundColor": "#FFFDF8",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#FFFDF8"
+  },
+  "networkTimeout": {
+    "request": 100000
+  },
+  "tabBar": {
+    "color": "#6F6F68",
+    "selectedColor": "#9A6A12",
+    "backgroundColor": "#FFFDF8",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/record/index", "text": "记录" },
+      { "pagePath": "pages/sunshine/index", "text": "护眼" },
+      { "pagePath": "pages/vision/index", "text": "视力" },
+      { "pagePath": "pages/reports/index", "text": "报告" },
+      { "pagePath": "pages/profile/index", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "lazyCodeLoading": "requiredComponents",
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于按粗略位置提供当日天气与户外时段参考，不保存定位坐标"
+    }
+  },
+  "requiredPrivateInfos": ["getLocation"],
+  "sitemapLocation": "sitemap.json"
+}

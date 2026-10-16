@@ -1,0 +1,60 @@
+<view class="page" wx:if="{{error && !profile}}">
+  <view class="heading">暂时无法读取视力记录</view>
+  <view class="muted">{{error}}</view>
+  <button class="secondary retry" bindtap="load">重新连接</button>
+</view>
+<view class="page muted" wx:elif="{{loading}}">正在读取视力记录…</view>
+<view class="page vision" wx:else>
+  <view class="topline">
+    <view>
+      <view class="heading">视力记录</view>
+      <view class="muted">{{profile.nickname}} · 仅供家庭自己查看</view>
+    </view>
+    <button class="switch" bindtap="switchProfile" aria-label="切换儿童档案">切换档案</button>
+  </view>
+
+  <view class="form-section {{editingId ? 'editing' : ''}}" id="vision-form">
+    <view class="section-title">{{editingId ? '编辑检查记录' : '添加检查记录'}}</view>
+    <view class="field">
+      <text class="label">检查日期</text>
+      <picker mode="date" value="{{form.exam_date}}" bindchange="dateChange"><view class="input picker-value">{{form.exam_date}}</view></picker>
+    </view>
+    <view class="eye-row">
+      <view class="field eye-field"><text class="label">左眼裸眼视力</text><input class="input" type="digit" value="{{form.left_visual_acuity}}" data-field="left_visual_acuity" bindinput="input" placeholder="如 5.0" /></view>
+      <view class="field eye-field"><text class="label">右眼裸眼视力</text><input class="input" type="digit" value="{{form.right_visual_acuity}}" data-field="right_visual_acuity" bindinput="input" placeholder="如 5.0" /></view>
+    </view>
+    <button class="advanced-toggle" bindtap="toggleAdvanced" aria-expanded="{{showAdvanced}}">{{showAdvanced ? '收起更多检查指标' : '添加更多检查指标'}}</button>
+    <view wx:if="{{showAdvanced}}" class="advanced-fields">
+      <view class="eye-row"><view class="field eye-field"><text class="label">左眼球镜 S</text><input class="input" type="text" value="{{form.left_sphere}}" data-field="left_sphere" bindinput="input" placeholder="可留空" /></view><view class="field eye-field"><text class="label">右眼球镜 S</text><input class="input" type="text" value="{{form.right_sphere}}" data-field="right_sphere" bindinput="input" placeholder="可留空" /></view></view>
+      <view class="eye-row"><view class="field eye-field"><text class="label">左眼柱镜 C</text><input class="input" type="text" value="{{form.left_cylinder}}" data-field="left_cylinder" bindinput="input" placeholder="可留空" /></view><view class="field eye-field"><text class="label">右眼柱镜 C</text><input class="input" type="text" value="{{form.right_cylinder}}" data-field="right_cylinder" bindinput="input" placeholder="可留空" /></view></view>
+      <view class="eye-row"><view class="field eye-field"><text class="label">左眼轴位 A</text><input class="input" type="digit" value="{{form.left_axis}}" data-field="left_axis" bindinput="input" placeholder="0–180" /></view><view class="field eye-field"><text class="label">右眼轴位 A</text><input class="input" type="digit" value="{{form.right_axis}}" data-field="right_axis" bindinput="input" placeholder="0–180" /></view></view>
+      <view class="eye-row"><view class="field eye-field"><text class="label">左眼眼轴（mm）</text><input class="input" type="digit" value="{{form.left_axial_length}}" data-field="left_axial_length" bindinput="input" placeholder="可留空" /></view><view class="field eye-field"><text class="label">右眼眼轴（mm）</text><input class="input" type="digit" value="{{form.right_axial_length}}" data-field="right_axial_length" bindinput="input" placeholder="可留空" /></view></view>
+    </view>
+    <view class="field"><text class="label">备注（可选）</text><textarea class="input notes" value="{{form.notes}}" data-field="notes" bindinput="input" maxlength="500" placeholder="记录复查安排或医生建议"></textarea></view>
+    <view class="error" wx:if="{{error}}">{{error}}</view>
+    <view class="form-actions"><button class="primary save" loading="{{saving}}" disabled="{{saving}}" bindtap="save">{{editingId ? '保存修改' : '保存记录'}}</button><button class="secondary reset" wx:if="{{editingId}}" bindtap="startNew">取消编辑</button></view>
+  </view>
+
+  <view class="trend-entry" bindtap="goTrend">
+    <view>
+      <view class="section-title">视力趋势</view>
+      <view class="muted">查看裸眼视力变化曲线</view>
+    </view>
+    <view class="arrow">›</view>
+  </view>
+
+  <view class="history-section">
+    <view class="section-title">历史记录</view>
+    <view wx:if="{{!records.length}}" class="empty-note">还没有视力记录，先保存一次检查结果吧。</view>
+    <view wx:for="{{records}}" wx:key="id" class="record-card">
+      <view class="record-summary" data-id="{{item.id}}" bindtap="toggleDetails">
+        <view class="record-main"><view class="record-date">{{item.exam_date}}</view><view class="acuity">左 {{item.leftAcuity}}　右 {{item.rightAcuity}}</view><view class="record-extra" wx:if="{{item.detailRows.length > 3}}">已填写 {{item.detailRows.length - 3}} 项附加信息</view></view>
+        <text class="detail-toggle">{{item.expanded ? '收起详情' : '查看详情'}}</text>
+      </view>
+      <view wx:if="{{item.expanded}}" class="record-detail">
+        <view class="detail-table"><view wx:for="{{item.detailRows}}" wx:key="label" class="detail-row"><text class="detail-label">{{item.label}}</text><text class="detail-value">{{item.value}}</text></view></view>
+      </view>
+      <view class="record-actions"><button class="text-action" data-id="{{item.id}}" catchtap="edit">编辑</button><button class="text-action danger" data-id="{{item.id}}" catchtap="remove">删除</button></view>
+    </view>
+  </view>
+</view>

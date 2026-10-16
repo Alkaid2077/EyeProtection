@@ -1,0 +1,75 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="loading">加载中...</view>
+
+  <view wx:elif="{{logs.length === 0}}" class="empty">
+    <view class="empty-text">还没有户外记录</view>
+    <view class="empty-hint">在记录页添加第一条户外记录吧</view>
+  </view>
+
+  <view wx:else class="log-list">
+    <view wx:for="{{logs}}" wx:key="id" class="log-card">
+      <view class="log-header">
+        <view class="log-date">{{item.date}}</view>
+        <view class="log-duration">{{item.duration_minutes}} 分钟</view>
+      </view>
+      <view wx:if="{{item.start_time && item.end_time}}" class="log-time">
+        {{item.start_time}} - {{item.end_time}}
+      </view>
+      <view wx:if="{{item.location_text}}" class="log-location">{{item.location_text}}</view>
+      <view wx:if="{{item.activity_type}}" class="log-activity">{{item.activity_type}}</view>
+      <view class="log-actions">
+        <button class="text-action" data-id="{{item.id}}" bindtap="edit">编辑</button>
+        <button class="text-action danger" data-id="{{item.id}}" bindtap="remove">删除</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal-mask" wx:if="{{showEditor}}">
+    <view class="modal-sheet">
+      <view class="modal-title">{{editingId ? '编辑记录' : '新建记录'}}</view>
+
+      <view class="field">
+        <view class="label">日期</view>
+        <picker mode="date" value="{{form.date}}" bindchange="dateChange">
+          <view class="picker-value">{{form.date}}</view>
+        </picker>
+      </view>
+
+      <view class="field">
+        <view class="label">时长（分钟）</view>
+        <input class="input" type="number" value="{{form.duration_minutes}}" bindinput="input" data-field="duration_minutes" placeholder="例如：60" />
+      </view>
+
+      <view class="field">
+        <view class="label">开始时间（可选）</view>
+        <picker mode="time" value="{{form.start_time}}" bindchange="startTimeChange">
+          <view class="picker-value">{{form.start_time || '未设置'}}</view>
+        </picker>
+      </view>
+
+      <view class="field">
+        <view class="label">结束时间（可选）</view>
+        <picker mode="time" value="{{form.end_time}}" bindchange="endTimeChange">
+          <view class="picker-value">{{form.end_time || '未设置'}}</view>
+        </picker>
+      </view>
+
+      <view class="field">
+        <view class="label">地点（可选）</view>
+        <input class="input" value="{{form.location_text}}" bindinput="input" data-field="location_text" placeholder="例如：小区公园" maxlength="100" />
+      </view>
+
+      <view class="field">
+        <view class="label">活动类型（可选）</view>
+        <input class="input" value="{{form.activity_type}}" bindinput="input" data-field="activity_type" placeholder="例如：散步、跑步" maxlength="50" />
+      </view>
+
+      <view class="modal-actions">
+        <button class="modal-btn cancel" bindtap="cancelEdit">取消</button>
+        <button class="modal-btn save" bindtap="save" disabled="{{saving}}">{{saving ? '保存中' : '保存'}}</button>
+      </view>
+
+      <view class="error" wx:if="{{error}}">{{error}}</view>
+    </view>
+  </view>
+</view>

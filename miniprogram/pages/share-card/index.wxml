@@ -1,0 +1,21 @@
+<view class="page" wx:if="{{error && !active}}">
+  <view class="heading">暂时无法生成分享卡片</view>
+  <view class="muted">{{error}}</view>
+  <button class="secondary retry" bindtap="load">重新连接</button>
+</view>
+<view class="page muted" wx:elif="{{loading}}">正在整理可分享的数据…</view>
+<view class="page share-page" wx:else>
+  <view class="heading">分享户外进步</view>
+  <view class="privacy-note">卡片不包含儿童昵称、地点或视力信息。</view>
+  <view class="tabs" role="tablist" aria-label="分享卡片类型">
+    <button class="tab {{kind === 'weekly' ? 'active' : ''}}" data-kind="weekly" bindtap="selectKind" role="tab" aria-selected="{{kind === 'weekly'}}">本周回顾</button>
+    <button class="tab {{kind === 'monthly' ? 'active' : ''}}" data-kind="monthly" bindtap="selectKind" role="tab" aria-selected="{{kind === 'monthly'}}">本月打卡</button>
+  </view>
+  <canvas class="share-canvas" canvas-id="shareCanvas" aria-label="{{active.headline}}，{{active.detail}}，{{active.badge}}" role="img"></canvas>
+  <view class="error" role="alert" wx:if="{{error}}">{{error}}</view>
+  <button class="primary share-button" bindtap="exportImage" loading="{{exporting}}" disabled="{{!canvasReady}}">{{canvasReady ? '生成图片并分享' : '正在绘制卡片…'}}</button>
+  <button class="secondary image-preview-button" wx:if="{{imagePath}}" bindtap="previewImage">预览并保存图片</button>
+  <button class="secondary page-share-button" open-type="share">分享此页</button>
+  <view class="muted hint">分享前会先生成本地临时图片，由家长决定是否发送。</view>
+  <view class="muted hint">图片菜单不可用时，可先预览并保存图片，再从微信发送。</view>
+</view>

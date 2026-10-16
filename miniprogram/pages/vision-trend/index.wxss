@@ -1,0 +1,17 @@
+.page { padding: 24rpx; background: #FFFDF8; min-height: 100vh; }
+.header { text-align: center; padding: 20rpx 0 30rpx; }
+.profile-name { font-size: 36rpx; font-weight: 600; color: #2b2b28; }
+.muted { font-size: 26rpx; color: #999; margin-top: 8rpx; }
+.chart-card { background: #fff; border-radius: 20rpx; padding: 30rpx 20rpx; box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.04); }
+.legend { display: flex; justify-content: center; gap: 40rpx; margin-bottom: 20rpx; }
+.legend-item { display: flex; align-items: center; gap: 8rpx; font-size: 24rpx; color: #666; }
+.dot { width: 16rpx; height: 16rpx; border-radius: 50%; }
+.left-dot { background: #8FBF9F; }
+.right-dot { background: #A9CBE8; }
+.trend-canvas { width: 100%; height: 320rpx; }
+.empty { text-align: center; padding: 120rpx 40rpx; }
+.empty-icon { font-size: 80rpx; margin-bottom: 20rpx; }
+.empty-text { font-size: 28rpx; color: #999; line-height: 1.6; }
+.tip-card { background: #fff; border-radius: 20rpx; padding: 30rpx; margin-top: 30rpx; }
+.tip-title { font-size: 28rpx; font-weight: 600; color: #333; margin-bottom: 16rpx; }
+.tip-text { font-size: 26rpx; color: #888; line-height: 1.8; }

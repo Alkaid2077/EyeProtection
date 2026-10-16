@@ -1,0 +1,110 @@
+<view class="page" wx:if="{{error}}">
+  <view class="heading">暂时无法读取报告</view>
+  <view class="muted">{{error}}</view>
+  <button class="secondary retry" bindtap="load">重新连接</button>
+</view>
+<view class="page muted" wx:elif="{{loading}}">正在整理报告…</view>
+<view class="page reports" wx:else>
+  <view class="topline">
+    <view>
+      <view class="heading">报告</view>
+      <view class="muted">{{profile.nickname}}</view>
+    </view>
+    <button class="switch" bindtap="switchProfile" aria-label="切换儿童档案">切换档案</button>
+  </view>
+
+  <view class="tabs" role="tablist" aria-label="报告周期">
+    <button class="tab {{activeTab === 'day' ? 'active' : ''}}" data-tab="day" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'day'}}" aria-label="查看日报"><text>今天</text></button>
+    <button class="tab {{activeTab === 'week' ? 'active' : ''}}" data-tab="week" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'week'}}" aria-label="查看周报"><text>本周</text></button>
+    <button class="tab {{activeTab === 'month' ? 'active' : ''}}" data-tab="month" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'month'}}" aria-label="查看月报"><text>本月</text></button>
+  </view>
+
+  <!-- 日报 -->
+  <block wx:if="{{activeTab === 'day' && daily}}">
+    <view class="period-label">{{daily.date}} · 日报</view>
+    <view class="lead-metric"><text>{{daily.outdoor_minutes}}</text><text class="unit"> / {{daily.daily_goal_minutes}} 分钟</text></view>
+    <view class="metric-caption">今日户外</view>
+    <view class="status-line {{daily.goal_met ? 'positive' : ''}}">{{daily.goal_met ? '今日目标已完成' : '还可以再安排一段户外时间'}}</view>
+    <view class="empty-note" wx:if="{{daily.outdoor_minutes === 0}}">记录一次户外活动后，这里的数字会更新。</view>
+  </block>
+
+  <!-- 周报/月报 -->
+  <block wx:if="{{activeTab !== 'day' && activeReport}}">
+    <!-- 统计卡片：大数字 -->
+    <view class="stats-cards">
+      <view class="stat-card">
+        <view class="stat-value">{{activeReport.outdoor_total_minutes}}</view>
+        <view class="stat-label">总时长（分钟）</view>
+      </view>
+      <view class="stat-card">
+        <view class="stat-value">{{activeReport.daily_average_minutes}}</view>
+        <view class="stat-label">日均（分钟）</view>
+      </view>
+      <view class="stat-card">
+        <view class="stat-value">{{activeReport.goal_days}}</view>
+        <view class="stat-label">达标天数</view>
+      </view>
+    </view>
+
+    <view class="metric-list">
+      <view class="detail-row"><text>有效打卡</text><text>{{activeReport.checkin_days}} 天</text></view>
+      <view class="detail-row"><text>最长连续打卡</text><text>{{activeReport.longest_streak}} 天</text></view>
+      <view class="detail-row" wx:if="{{activeTab === 'week'}}"><text>工作日 / 周末日均</text><text>{{activeReport.weekday_average_minutes}} / {{activeReport.weekend_average_minutes}} 分钟</text></view>
+    </view>
+
+    <!-- 周趋势折线图 -->
+    <view class="chart-card" wx:if="{{activeTab === 'week' && weeklyTrendPoints.length >= 2}}">
+      <view class="card-title">近七天趋势</view>
+      <canvas class="trend-canvas" canvas-id="weekly-trend"></canvas>
+    </view>
+    <view class="empty-note" wx:if="{{activeTab === 'week' && weeklyTrendPoints.length === 0}}">本周还没有户外记录</view>
+
+    <!-- 月度热力图 -->
+    <view class="heatmap-card" wx:if="{{activeTab === 'month' && heatmapDays.length}}">
+      <view class="card-title">{{heatmapYear}}年{{heatmapMonth}}月 · 户外热力图</view>
+      <view class="heatmap-grid">
+        <view class="heatmap-weekday" wx:for="{{['日','一','二','三','四','五','六']}}" wx:key="*this">{{item}}</view>
+        <view class="heatmap-cell empty" wx:for="{{heatmapBlanks}}" wx:key="blank-{{index}}"></view>
+        <view class="heatmap-cell {{item.level}}" wx:for="{{heatmapDays}}" wx:key="date">
+          <view class="cell-minutes">{{item.hours}}</view>
+          <view class="cell-day">{{item.day}}</view>
+        </view>
+      </view>
+      <view class="heatmap-legend">
+        <text>少</text>
+        <view class="legend-cell lv0"></view>
+        <view class="legend-cell lv1"></view>
+        <view class="legend-cell lv2"></view>
+        <view class="legend-cell lv3"></view>
+        <text>多</text>
+      </view>
+    </view>
+
+    <!-- 趋势折线图 -->
+    <view class="chart-card" wx:if="{{activeTab === 'month' && trendPoints.length > 1}}">
+      <view class="card-title">每日户外时长趋势</view>
+      <canvas class="trend-canvas" canvas-id="monthly-trend"></canvas>
+    </view>
+
+    <!-- 时段分布柱状图 -->
+    <view class="chart-card" wx:if="{{activeTab === 'month' && timeDistribution.length > 0}}">
+      <view class="card-title">户外时段分布</view>
+      <view class="time-dist-chart">
+        <view class="time-dist-bar-wrap" wx:for="{{timeDistribution}}" wx:key="hour">
+          <view class="time-dist-bar" style="height: {{item.height}}rpx;"></view>
+          <view class="time-dist-label">{{item.hour}}时</view>
+          <view class="time-dist-value">{{item.minutes}}分</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="comparison">{{comparisonText}}</view>
+    <button class="report-audio" bindtap="toggleReportAudio" disabled="{{audioState === 'loading'}}" aria-label="播放或暂停当前报告语音"><text>{{audioState === 'loading' ? '正在准备语音…' : audioState === 'playing' ? '暂停报告语音' : audioState === 'paused' ? '继续播放报告语音' : audioState === 'unavailable' ? '重试报告语音' : '听报告'}}</text></button>
+  </block>
+
+  <button class="share-entry" bindtap="openShareCard" aria-label="生成不含儿童敏感信息的分享卡片">
+    <view class="share-icon">↗</view>
+    <view class="share-copy"><text class="share-title">分享户外进步</text><text class="share-subtitle">生成不含儿童敏感信息的分享卡片</text></view>
+    <text class="share-arrow">›</text>
+  </button>
+</view>

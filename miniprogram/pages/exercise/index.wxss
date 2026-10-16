@@ -1,0 +1,44 @@
+.exercise { padding-top: 40rpx; }
+.topline { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.topline .heading { margin-bottom: 8rpx; }
+.switch { min-height: 72rpx; margin: 0; padding: 8rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 999rpx; background: #fffdf8; color: #6f6f68; font-size: 24rpx; line-height: 1.5; white-space: nowrap; }
+.switch::after { border: 0; }
+.mode-tabs { display: flex; gap: 12rpx; margin-top: 48rpx; border-bottom: 1rpx solid #ece9e0; }
+.mode-tab { min-height: 76rpx; flex: 1; margin: 0; padding: 10rpx 4rpx; background: transparent; color: #77776f; font-size: 28rpx; }
+.mode-tab::after { border: 0; }
+.mode-tab.active { color: #6b501d; border-bottom: 4rpx solid #f4b942; font-weight: 600; }
+.section-count { margin-top: 34rpx; color: #77776f; font-size: 24rpx; text-align: center; }
+.illustration { display: block; width: 100%; height: 210rpx; margin-top: 18rpx; border: 1rpx dashed #ded9ca; border-radius: 20rpx; color: #9b978b; background: #faf9f5; font-size: 27rpx; }
+.section-title { margin-top: 28rpx; color: #252522; font-size: 32rpx; font-weight: 600; }
+.instruction { margin-top: 16rpx; color: #45453f; font-size: 29rpx; line-height: 1.7; }
+.safety { margin-top: 18rpx; color: #8f5148; font-size: 24rpx; line-height: 1.55; }
+.audio-line { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; margin-top: 30rpx; padding: 20rpx 0; border-top: 1rpx solid #ece9e0; border-bottom: 1rpx solid #ece9e0; color: #6f6f68; font-size: 25rpx; }
+.audio-line.compact { margin-top: 28rpx; border-bottom: 0; }
+.audio-button { min-width: 120rpx; min-height: 64rpx; margin: 0; padding: 8rpx 16rpx; background: transparent; border: 2rpx solid #e8d7ae; border-radius: 999rpx; color: #6b501d; font-size: 24rpx; }
+.audio-button::after { border: 0; }
+.learn-actions { display: flex; gap: 18rpx; margin-top: 30rpx; }
+.action { flex: 1; min-height: 76rpx; margin: 0; }
+.practice-screen { padding-top: 70rpx; text-align: center; }
+.practice-state { color: #6b501d; font-size: 38rpx; font-weight: 600; }
+.practice-section { margin-top: 26rpx; color: #45453f; font-size: 29rpx; }
+.timer { margin-top: 28rpx; color: #252522; font-size: 78rpx; font-weight: 600; letter-spacing: 4rpx; }
+.practice-screen .safety { max-width: 580rpx; margin: 32rpx auto 0; text-align: left; }
+.pause-button { min-height: 80rpx; width: 74%; margin: 40rpx auto 0; }
+.plan-section { margin-top: 64rpx; padding-top: 40rpx; border-top: 1rpx solid #ece9e0; }
+.plan-hint { margin-top: 10rpx; font-size: 24rpx; }
+.plan-form { display: flex; align-items: center; gap: 12rpx; margin-top: 24rpx; }
+.picker { flex: 1; min-height: 72rpx; box-sizing: border-box; padding: 18rpx 12rpx; border: 2rpx solid #ece9e0; border-radius: 16rpx; background: #faf9f5; color: #45453f; font-size: 26rpx; text-align: center; }
+.add-plan { min-width: 120rpx; min-height: 72rpx; margin: 0; padding: 8rpx 16rpx; font-size: 25rpx; }
+.plan-row { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; padding: 22rpx 0; border-bottom: 1rpx solid #ece9e0; }
+.plan-name { color: #45453f; font-size: 28rpx; }
+.plan-status { display: block; margin-top: 6rpx; font-size: 23rpx; }
+.plan-actions { display: flex; align-items: center; gap: 8rpx; }
+.text-action { min-width: 80rpx; min-height: 64rpx; margin: 0; padding: 8rpx; background: transparent; color: #6f6f68; font-size: 24rpx; }
+.text-action::after { border: 0; }
+.text-action.danger { color: #8f5148; }
+.empty-note { margin-top: 18rpx; color: #77776f; font-size: 26rpx; line-height: 1.6; }
+.retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }
+
+.content-unavailable { display: flex; align-items: center; justify-content: center; min-height: 210rpx; margin-top: 18rpx; padding: 28rpx; box-sizing: border-box; border: 1rpx solid #eadfca; border-radius: 20rpx; background: #faf9f5; color: #8f5148; font-size: 27rpx; line-height: 1.6; text-align: center; }
+
+.error-banner { margin-top: 24rpx; padding: 18rpx 22rpx; border-radius: 16rpx; background: #fff4e7; color: #8f5148; font-size: 25rpx; line-height: 1.55; }

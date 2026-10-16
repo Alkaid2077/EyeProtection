@@ -1,0 +1,51 @@
+.vision { padding-top: 40rpx; }
+.topline { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.topline .heading { margin-bottom: 8rpx; }
+.switch { min-height: 72rpx; margin: 0; padding: 8rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 999rpx; background: #fffdf8; color: #6f6f68; font-size: 24rpx; line-height: 1.5; white-space: nowrap; }
+.switch::after { border: 0; }
+.form-section { margin-top: 48rpx; padding: 32rpx 28rpx; background: #ffffff; border: 2rpx solid #ece9e0; border-radius: 20rpx; box-sizing: border-box; transition: border-color 200ms ease, box-shadow 200ms ease; }
+.form-section.editing { border-color: #f4b942; box-shadow: 0 0 0 4rpx rgba(244,185,66,0.15); }
+.trend-section, .history-section { margin-top: 48rpx; }
+.trend-entry { display: flex; align-items: center; justify-content: space-between; margin-top: 48rpx; padding: 32rpx 28rpx; background: #fff; border: 2rpx solid #ece9e0; border-radius: 20rpx; }
+.trend-entry .muted { margin-top: 8rpx; font-size: 24rpx; color: #999; }
+.trend-entry .arrow { font-size: 48rpx; color: #ccc; }
+.section-title { color: #252522; font-size: 32rpx; font-weight: 600; justify-content: flex-start; text-align: left; }
+.field { margin: 28rpx 0 0; }
+.label { display: block; margin-bottom: 12rpx; color: #45453f; font-size: 26rpx; }
+.input { width: 100%; min-height: 76rpx; box-sizing: border-box; padding: 18rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 16rpx; background: #faf9f5; color: #252522; font-size: 28rpx; }
+.picker-value { line-height: 40rpx; }
+.eye-row { display: flex; gap: 20rpx; }
+.eye-field { flex: 1; min-width: 0; }
+.eye-field .input { width: 100%; }
+.notes { min-height: 120rpx; }
+.advanced-toggle { display: flex; align-items: center; justify-content: center; margin: 30rpx 0 4rpx; padding: 14rpx 0; background: transparent; color: #8a6b32; font-size: 27rpx; text-align: center; }
+.advanced-toggle::after { border: 0; }
+.advanced-fields { padding-bottom: 6rpx; border-bottom: 1rpx solid #ece9e0; }
+.form-actions { display: flex; gap: 20rpx; margin-top: 32rpx; padding-top: 28rpx; border-top: 1rpx solid #ece9e0; }
+.save { flex: 1; min-width: 0; margin: 0; white-space: nowrap; }
+.reset { flex: 1; min-width: 0; margin: 0; white-space: nowrap; }
+.error { margin-top: 18rpx; color: #9d3f35; font-size: 26rpx; line-height: 1.5; }
+.legend { display: flex; gap: 28rpx; margin-top: 18rpx; color: #6f6f68; font-size: 24rpx; }
+.legend-item { display: flex; align-items: center; }
+.dot { width: 16rpx; height: 16rpx; margin-right: 8rpx; border-radius: 50%; }
+.left-dot { background: #8FBF9F; }
+.right-dot { background: #A9CBE8; }
+.trend-canvas { width: 100%; height: 240rpx; margin-top: 14rpx; }
+.empty-note { margin-top: 18rpx; color: #77776f; font-size: 26rpx; line-height: 1.6; }
+.record-card { padding: 24rpx 0 12rpx; border-bottom: 1rpx solid #ece9e0; }
+.record-summary { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.record-main { flex: 1; min-width: 0; }
+.record-date { color: #252522; font-size: 28rpx; font-weight: 600; }
+.acuity { margin-top: 8rpx; color: #45453f; font-size: 28rpx; }
+.record-extra { margin-top: 8rpx; color: #77776f; font-size: 24rpx; }
+.detail-toggle { flex-shrink: 0; color: #8a6b32; font-size: 24rpx; }
+.record-detail { margin-top: 20rpx; padding: 4rpx 20rpx; border-radius: 12rpx; background: #faf9f5; }
+.detail-table { border-top: 1rpx solid #ece9e0; }
+.detail-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 24rpx; min-height: 64rpx; padding: 14rpx 0; box-sizing: border-box; border-bottom: 1rpx solid #ece9e0; color: #6f6f68; font-size: 25rpx; line-height: 1.45; }
+.detail-label { flex-shrink: 0; }
+.detail-value { flex: 1; color: #252522; text-align: right; word-break: break-all; }
+.record-actions { display: flex; justify-content: flex-end; gap: 12rpx; margin-top: 6rpx; }
+.text-action { min-width: 72rpx; min-height: 56rpx; margin: 0; padding: 6rpx 8rpx; background: transparent; color: #6f6f68; font-size: 23rpx; }
+.text-action::after { border: 0; }
+.text-action.danger { color: #8f5148; }
+.retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }
