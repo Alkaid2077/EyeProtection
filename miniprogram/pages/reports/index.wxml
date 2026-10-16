@@ -14,22 +14,12 @@
   </view>
 
   <view class="tabs" role="tablist" aria-label="报告周期">
-    <button class="tab {{activeTab === 'day' ? 'active' : ''}}" data-tab="day" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'day'}}" aria-label="查看日报"><text>今天</text></button>
     <button class="tab {{activeTab === 'week' ? 'active' : ''}}" data-tab="week" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'week'}}" aria-label="查看周报"><text>本周</text></button>
     <button class="tab {{activeTab === 'month' ? 'active' : ''}}" data-tab="month" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'month'}}" aria-label="查看月报"><text>本月</text></button>
   </view>
 
-  <!-- 日报 -->
-  <block wx:if="{{activeTab === 'day' && daily}}">
-    <view class="period-label">{{daily.date}} · 日报</view>
-    <view class="lead-metric"><text>{{daily.outdoor_minutes}}</text><text class="unit"> / {{daily.daily_goal_minutes}} 分钟</text></view>
-    <view class="metric-caption">今日户外</view>
-    <view class="status-line {{daily.goal_met ? 'positive' : ''}}">{{daily.goal_met ? '今日目标已完成' : '还可以再安排一段户外时间'}}</view>
-    <view class="empty-note" wx:if="{{daily.outdoor_minutes === 0}}">记录一次户外活动后，这里的数字会更新。</view>
-  </block>
-
   <!-- 周报/月报 -->
-  <block wx:if="{{activeTab !== 'day' && activeReport}}">
+  <block wx:if="{{activeReport}}">
     <!-- 统计卡片：大数字 -->
     <view class="stats-cards">
       <view class="stat-card">
@@ -55,7 +45,7 @@
     <!-- 周趋势折线图 -->
     <view class="chart-card" wx:if="{{activeTab === 'week' && weeklyTrendPoints.length >= 2}}">
       <view class="card-title">近七天趋势</view>
-      <canvas class="trend-canvas" canvas-id="weekly-trend"></canvas>
+      <canvas id="weekly-trend" class="trend-canvas" canvas-id="weekly-trend"></canvas>
     </view>
     <view class="empty-note" wx:if="{{activeTab === 'week' && weeklyTrendPoints.length === 0}}">本周还没有户外记录</view>
 
@@ -83,7 +73,7 @@
     <!-- 趋势折线图 -->
     <view class="chart-card" wx:if="{{activeTab === 'month' && trendPoints.length > 1}}">
       <view class="card-title">每日户外时长趋势</view>
-      <canvas class="trend-canvas" canvas-id="monthly-trend"></canvas>
+      <canvas id="monthly-trend" class="trend-canvas" canvas-id="monthly-trend"></canvas>
     </view>
 
     <!-- 时段分布柱状图 -->

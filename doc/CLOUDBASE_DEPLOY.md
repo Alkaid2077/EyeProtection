@@ -30,7 +30,7 @@ AI_BASE_URL=https://api.siliconflow.cn/v1
 AI_API_KEY=填写硅基流动密钥
 ASR_MODEL=FunAudioLLM/SenseVoiceSmall
 ASR_TIMEOUT_SECONDS=50
-LLM_MODEL=Qwen/Qwen3.5-4B
+LLM_MODEL=Qwen/Qwen3-8B
 TTS_MODEL=
 TTS_VOICE=zh-CN-XiaoxiaoNeural
 
@@ -84,5 +84,14 @@ CloudBase MySQL 是独立于云托管容器的持久化资源：重新发布、�
 体验版和正式版登录优先使用 `callContainer` 由云托管网关注入的 `X-WX-OPENID`、`X-WX-APPID` 和 `X-WX-ENV`。确认体验版登录正常后，应在服务设置关闭“公网访问”，防止公网请求伪造身份头；关闭它不会影响 `callContainer`。用于访问微信、高德、硅基流动和 TTS 的“公网出口”必须保持开启，这两个开关不是一回事。
 
 语音上传在私有链路中使用 JSON/base64 端点 `/ai/voice/parse-base64`，报告音频使用 `/reports/{period}/audio-base64`，前端解码后写入小程序本地文件供播放器使用。原有 multipart 和二进制端点继续保留，供本地开发及兼容测试使用。
+
+## 语音链路的免费兜底（2026-10 修订）
+
+硅基流动账号一旦欠费（余额为负），连免费模型也会返回 HTTP 402，服务端 ASR/LLM/TTS 会同时失效。小程序端已接入微信同声传译插件（AppID `wx069ba97219f66d99`，app.json `plugins.WechatSI`）作为免费兜底：
+
+- 语音输入：插件录音识别得到文本后走 `/ai/voice/parse-text`（服务端规则解析，不依赖 LLM）；插件不可用时回退录音上传。
+- 听报告：服务端 TTS 失败时用插件 `textToSpeech` 在客户端合成报告解读文本（`interpretation` 字段）。
+
+使用前必须在微信公众平台「设置 → 第三方设置 → 插件管理」添加“微信同声传译”，否则 `requirePlugin` 失败、自动走旧链路。服务端 `TTS_PROVIDER` 必须保持 `edge_tts`（免费、无需密钥）；只有硅基流动账号恢复正常后，`openai_compatible` 的 ASR/LLM 才会重新可用。
 
 云托管默认公网域名仍可用于浏览器、Postman 等开发排障，但它不是小程序体验版的依赖。只有需要网页/H5 或第三方直接调用 API 时，才需要再绑定已备案的自定义 HTTPS 域名。

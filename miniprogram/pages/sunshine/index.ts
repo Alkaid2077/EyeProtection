@@ -1,4 +1,4 @@
-import { getDailyMetrics, getProfiles, getWeatherRecommendation } from '../../services/api'
+import { getDailyMetrics, getOutdoorLogs, getProfiles, getWeatherRecommendation } from '../../services/api'
 import type { Profile, RecommendationSlot, WeatherRecommendation } from '../../types/models'
 import { openProfileSwitcher } from '../../utils/profile-navigation'
 import { localDate } from '../../utils/date'
@@ -7,6 +7,17 @@ import { getWeatherLocation } from '../../utils/location'
 interface DisplaySlot extends RecommendationSlot {
   startLabel: string
   endLabel: string
+}
+
+interface TodayLog {
+  id: number
+  duration_minutes: number
+  timeText: string
+  metaText: string
+}
+
+function shortTime(value: string): string {
+  return value && value.length >= 5 ? value.slice(0, 5) : value
 }
 
 Page({
@@ -18,6 +29,7 @@ Page({
     recommendation: null as WeatherRecommendation | null,
     progressPercent: 0,
     displaySlots: [] as DisplaySlot[],
+    todayLogs: [] as TodayLog[],
   },
   onShow() { void this.load() },
   async load() {
@@ -32,6 +44,7 @@ Page({
       const profile = profiles.find((item) => item.id === selectedId) || profiles[0]
       wx.setStorageSync('profileId', profile.id)
       this.setData({ profile, bootstrapping: false })
+      void this.loadTodayLogs(profile.id)
       const location = await getWeatherLocation().catch(() => null)
       let recommendation: WeatherRecommendation
       try {
@@ -60,10 +73,32 @@ Page({
       this.setData({ error: (error as Error).message, bootstrapping: false })
     }
   },
+  async loadTodayLogs(profileId: number) {
+    try {
+      const logs = await getOutdoorLogs(profileId)
+      const today = localDate()
+      const todayLogs: TodayLog[] = logs
+        .filter((log) => log.date === today)
+        .map((log) => ({
+          id: log.id,
+          duration_minutes: log.duration_minutes || 0,
+          timeText: log.start_time && log.end_time ? `${shortTime(log.start_time)}–${shortTime(log.end_time)}` : '未填时间段',
+          metaText: [log.activity_type, log.location_text].filter(Boolean).join(' · '),
+        }))
+      this.setData({ todayLogs })
+    } catch (e) {
+      console.error('today_logs_load_failed', e)
+    }
+  },
   switchProfile() { openProfileSwitcher('/pages/sunshine/index') },
   openRecord() { wx.switchTab({ url: '/pages/record/index' }) },
   openLeaderboard() { wx.navigateTo({ url: '/pages/leaderboard/index' }) },
-  openVision() { wx.switchTab({ url: '/pages/vision/index' }) },
+  openHistory() { wx.navigateTo({ url: '/pages/outdoor-history/index' }) },
+  openShareCard() { wx.navigateTo({ url: '/pages/share-card/index' }) },
+  editTodayLog(e: any) {
+    const id = Number(e.currentTarget.dataset.id)
+    if (id) wx.navigateTo({ url: `/pages/outdoor-history/index?edit=${id}` })
+  },
   formatTime(e: any) {
     const value = String(e || '')
     return value.length >= 16 ? value.slice(11, 16) : value

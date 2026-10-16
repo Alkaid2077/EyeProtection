@@ -268,10 +268,17 @@ class OpenAICompatibleTTSProvider(TTSProvider):
                     },
                 )
                 response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            try:
+                detail = exc.response.json().get("message") or exc.response.text[:120]
+            except Exception:
+                detail = exc.response.text[:120]
+            raise ProviderError(f"报告语音服务请求失败(HTTP {status}: {detail})") from exc
         except httpx.HTTPError as exc:
-            raise ProviderError("报告语音服务暂不可用") from exc
+            raise ProviderError(f"报告语音服务暂不可用({type(exc).__name__})") from exc
         if not response.content:
-            raise ProviderError("报告语音服务暂不可用")
+            raise ProviderError("报告语音服务返回空音频")
         media_type = response.headers.get("content-type", "audio/mpeg").split(";", 1)[0]
         return response.content, media_type if media_type.startswith("audio/") else "audio/mpeg"
 
@@ -382,16 +389,16 @@ def get_tts_provider(name: str) -> TTSProvider:
 
 
 async def synthesize_with_fallback(text: str) -> tuple[bytes, str]:
-    """Try the configured TTS provider, then fall back to alternatives.
+    """Try every usable TTS provider: configured primary first, then fallbacks.
 
-    This ensures that if the primary provider (e.g. edge_tts) fails due to
-    network issues in the cloud environment, the system can still produce
-    audio if an alternative provider is configured.
+    A single misconfigured or unreachable provider must not disable report
+    audio, so all installable/configurable providers are attempted in order.
     """
     settings = get_settings()
-    primary = settings.tts_provider
-    candidates = [primary]
-    if primary != "openai_compatible" and settings.ai_api_key and settings.tts_model:
+    candidates = [settings.tts_provider]
+    if "edge_tts" not in candidates and edge_tts is not None:
+        candidates.append("edge_tts")
+    if "openai_compatible" not in candidates and settings.ai_api_key and settings.tts_model:
         candidates.append("openai_compatible")
 
     errors: list[str] = []
@@ -399,7 +406,7 @@ async def synthesize_with_fallback(text: str) -> tuple[bytes, str]:
         try:
             provider = get_tts_provider(name)
             audio, media_type = await provider.synthesize(text)
-            if name != primary:
+            if name != settings.tts_provider:
                 logger.info("tts_fallback_succeeded", extra={"event": "tts_fallback_succeeded", "provider": name})
             return audio, media_type
         except ProviderError as exc:

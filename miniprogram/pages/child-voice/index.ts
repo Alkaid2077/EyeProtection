@@ -1,6 +1,7 @@
-import { createOutdoorLog, getProfiles, parseVoiceAudio } from '../../services/api'
+import { createOutdoorLog, getProfiles, parseVoiceAudio, parseVoiceText } from '../../services/api'
 import type { Profile, VoiceParseResult } from '../../types/models'
 import { childVoiceOutcome } from '../../utils/child-voice'
+import { createSpeechRecorder } from '../../utils/speech-plugin'
 
 type Stage = 'child' | 'handoff' | 'parent' | 'done'
 
@@ -27,7 +28,7 @@ Page({
   recorderState: 'idle' as 'idle' | 'starting' | 'recording' | 'stopping' | 'discarding',
 
   onLoad() {
-    this.recorder = wx.getRecorderManager()
+    this.recorder = createSpeechRecorder()
     this.recorder.onStart(() => {
       if (this.recorderState !== 'starting') return
       this.recordingStartedAt = Date.now()
@@ -112,7 +113,7 @@ Page({
     this.recorderState = 'idle'
     if (!this.pageVisible) return
     const profileId = this.data.profile?.id
-    if (!profileId || !result?.tempFilePath) { this.setData({ recording: false, childMessage: '今天出去玩了吗？', error: '没有获得录音文件，请再试一次。' }); return }
+    if (!profileId || (!result?.tempFilePath && !result?.transcript)) { this.setData({ recording: false, childMessage: '今天出去玩了吗？', error: '没有获得录音内容，请再试一次。' }); return }
     const duration = Number(result.duration) > 0 ? Number(result.duration) / 1000 : (Date.now() - this.recordingStartedAt) / 1000
     if (duration < 0.6) {
       this.setData({ recorderStarting: false, recording: false, childMessage: '今天出去玩了吗？', error: '刚才说得太短啦，请按住说完“60分钟”再松开。' })
@@ -120,7 +121,10 @@ Page({
     }
     this.setData({ recording: false, processing: true, childMessage: '正在整理你说的话', error: '' })
     try {
-      const outcome = childVoiceOutcome(await parseVoiceAudio(result.tempFilePath, profileId, duration))
+      const response = result.transcript
+        ? await parseVoiceText(profileId, result.transcript)
+        : await parseVoiceAudio(result.tempFilePath, profileId, duration)
+      const outcome = childVoiceOutcome(response)
       if (!this.pageVisible) return
       this.setData({ stage: 'handoff', ...outcome })
     } catch (error) {

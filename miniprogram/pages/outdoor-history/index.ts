@@ -36,6 +36,11 @@ Page({
     saving: false,
     error: '',
   },
+  pendingEditId: 0,
+
+  onLoad(options: any) {
+    this.pendingEditId = Number(options && options.edit) || 0
+  },
 
   onShow() { void this.load() },
 
@@ -49,6 +54,12 @@ Page({
       }
       const logs = await getOutdoorLogs(profileId)
       this.setData({ logs })
+      const pendingId = this.pendingEditId
+      if (pendingId) {
+        this.pendingEditId = 0
+        const log = logs.find((item) => item.id === pendingId)
+        if (log) this.setData({ form: formFromLog(log), editingId: log.id, showEditor: true })
+      }
     } catch (error) {
       this.setData({ error: (error as Error).message })
     } finally {

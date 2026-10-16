@@ -1,9 +1,10 @@
-import { downloadReportAudio, getDailyReport, getOutdoorLogs, getPeriodReport, getProfiles } from '../../services/api'
-import type { DailyReport, OutdoorLog, PeriodReport, Profile, ReportPeriod } from '../../types/models'
+import { downloadReportAudio, getOutdoorLogs, getPeriodReport, getProfiles } from '../../services/api'
+import type { OutdoorLog, PeriodReport, Profile, ReportPeriod } from '../../types/models'
 import { localDate } from '../../utils/date'
 import { openProfileSwitcher } from '../../utils/profile-navigation'
+import { synthesizeSpeechWithPlugin } from '../../utils/speech-plugin'
 
-type ReportTab = 'day' | ReportPeriod
+type ReportTab = ReportPeriod
 
 function comparisonText(report: PeriodReport, tab: ReportPeriod): string {
   const change = tab === 'week' ? report.change_vs_last_week : report.change_vs_last_month
@@ -51,10 +52,9 @@ Page({
     error: '',
     profile: null as Profile | null,
     activeTab: 'week' as ReportTab,
-    daily: null as DailyReport | null,
     weekly: null as PeriodReport | null,
     monthly: null as PeriodReport | null,
-    activeReport: null as DailyReport | PeriodReport | null,
+    activeReport: null as PeriodReport | null,
     comparisonText: '',
     audioState: 'idle' as 'idle' | 'loading' | 'playing' | 'paused' | 'unavailable',
     heatmapDays: [] as HeatmapDay[],
@@ -82,7 +82,7 @@ Page({
       const selectedId = Number(wx.getStorageSync('profileId'))
       const profile = profiles.find((item) => item.id === selectedId) || profiles[0]
       wx.setStorageSync('profileId', profile.id)
-      this.setData({ profile, daily: null, weekly: null, monthly: null, activeReport: null, comparisonText: '' })
+      this.setData({ profile, weekly: null, monthly: null, activeReport: null, comparisonText: '' })
       await this.fetchReport(this.data.activeTab, profile.id, localDate())
     } catch (error) {
       this.setData({ error: (error as Error).message })
@@ -94,12 +94,12 @@ Page({
   async selectTab(event: any) {
     const tab = event.currentTarget.dataset.tab as ReportTab
     this.destroyAudio()
-    const cached = this.data[tab === 'day' ? 'daily' : tab === 'week' ? 'weekly' : 'monthly']
+    const cached = this.data[tab === 'week' ? 'weekly' : 'monthly']
     if (cached) {
       this.setData({
         activeTab: tab,
         activeReport: cached,
-        comparisonText: tab === 'day' ? '' : comparisonText(cached as PeriodReport, tab),
+        comparisonText: comparisonText(cached, tab),
       })
       return
     }
@@ -116,11 +116,6 @@ Page({
   },
 
   async fetchReport(tab: ReportTab, profileId: number, targetDate: string) {
-    if (tab === 'day') {
-      const report = await getDailyReport(profileId, targetDate)
-      this.setData({ daily: report, activeReport: report, comparisonText: '' })
-      return
-    }
     const report = await getPeriodReport(profileId, tab, targetDate)
     const key = tab === 'week' ? 'weekly' : 'monthly'
     this.setData({ [key]: report, activeReport: report, comparisonText: comparisonText(report, tab) })
@@ -223,11 +218,22 @@ Page({
     this.setData({ timeDistribution: distribution })
   },
 
-  drawWeeklyTrend() {
+  queryCanvasSize(canvasId: string): Promise<{ width: number; height: number }> {
+    return new Promise((resolve) => {
+      wx.createSelectorQuery().in(this).select(`#${canvasId}`).boundingClientRect((rect: any) => {
+        const width = rect && rect.width > 0 ? rect.width : 320
+        const height = rect && rect.height > 0 ? rect.height : 180
+        resolve({ width, height })
+      }).exec()
+    })
+  },
+
+  async drawWeeklyTrend() {
     const points = this.data.weeklyTrendPoints
     if (points.length < 2) return
+    const { width: W, height: H } = await this.queryCanvasSize('weekly-trend')
     const ctx = wx.createCanvasContext('weekly-trend', this)
-    const W = 320, H = 180, padL = 30, padR = 10, padT = 20, padB = 30
+    const padL = 30, padR = 10, padT = 20, padB = 26
     ctx.clearRect(0, 0, W, H)
     const maxMin = Math.max(...points.map((p) => p.minutes), 120)
     const x = (i: number) => padL + (i * (W - padL - padR)) / (points.length - 1)
@@ -237,6 +243,7 @@ Page({
     ctx.setLineWidth(1)
     ctx.setFontSize(9)
     ctx.setFillStyle('#aaa')
+    ctx.setTextAlign('left')
     for (let i = 0; i <= 3; i++) {
       const v = (maxMin / 3) * i
       const py = y(v)
@@ -261,6 +268,7 @@ Page({
     points.forEach((p, i) => { i === 0 ? ctx.moveTo(x(i), y(p.minutes)) : ctx.lineTo(x(i), y(p.minutes)) })
     ctx.stroke()
 
+    ctx.setTextAlign('center')
     points.forEach((p, i) => {
       if (p.minutes > 0) {
         ctx.beginPath()
@@ -268,28 +276,29 @@ Page({
         ctx.arc(x(i), y(p.minutes), 2.5, 0, Math.PI * 2)
         ctx.fill()
       }
-      ctx.setFontSize(8)
+      ctx.setFontSize(9)
       ctx.setFillStyle('#666')
-      ctx.fillText(p.date.slice(5), x(i) - 10, H - 10)
+      ctx.fillText(p.date, x(i), H - 8)
     })
     ctx.draw()
   },
 
-  drawTrend() {
+  async drawTrend() {
     const points = this.data.trendPoints
     if (points.length < 2) return
+    const { width: W, height: H } = await this.queryCanvasSize('monthly-trend')
     const ctx = wx.createCanvasContext('monthly-trend', this)
-    const W = 320, H = 180, padL = 30, padR = 10, padT = 20, padB = 30
+    const padL = 30, padR = 10, padT = 20, padB = 26
     ctx.clearRect(0, 0, W, H)
     const maxMin = Math.max(...points.map((p) => p.minutes), 120)
     const x = (i: number) => padL + (i * (W - padL - padR)) / (points.length - 1)
     const y = (v: number) => padT + (H - padT - padB) - (v / maxMin) * (H - padT - padB)
 
-    // grid
     ctx.setStrokeStyle('#f0ede5')
     ctx.setLineWidth(1)
     ctx.setFontSize(9)
     ctx.setFillStyle('#aaa')
+    ctx.setTextAlign('left')
     for (let i = 0; i <= 3; i++) {
       const v = (maxMin / 3) * i
       const py = y(v)
@@ -300,7 +309,6 @@ Page({
       ctx.stroke()
     }
 
-    // area fill
     ctx.beginPath()
     points.forEach((p, i) => { i === 0 ? ctx.moveTo(x(i), y(p.minutes)) : ctx.lineTo(x(i), y(p.minutes)) })
     ctx.lineTo(x(points.length - 1), y(0))
@@ -309,20 +317,25 @@ Page({
     ctx.setFillStyle('rgba(143,191,159,0.15)')
     ctx.fill()
 
-    // line
     ctx.beginPath()
     ctx.setStrokeStyle('#8FBF9F')
     ctx.setLineWidth(2)
     points.forEach((p, i) => { i === 0 ? ctx.moveTo(x(i), y(p.minutes)) : ctx.lineTo(x(i), y(p.minutes)) })
     ctx.stroke()
 
-    // dots
+    ctx.setTextAlign('center')
     points.forEach((p, i) => {
       if (p.minutes > 0) {
         ctx.beginPath()
         ctx.setFillStyle('#8FBF9F')
         ctx.arc(x(i), y(p.minutes), 2.5, 0, Math.PI * 2)
         ctx.fill()
+      }
+      // 每隔 3 天标一个日期（1、4、7、10…），保证月末也可见且不拥挤
+      if (i % 3 === 0 || i === points.length - 1) {
+        ctx.setFontSize(9)
+        ctx.setFillStyle('#666')
+        ctx.fillText(p.date.slice(3), x(i), H - 8)
       }
     })
     ctx.draw()
@@ -333,30 +346,43 @@ Page({
     if (this.audio) { this.audio.destroy(); this.audio = null }
     this.setData({ audioState: 'idle' })
   },
+  attachAndPlay(filePath: string) {
+    this.destroyAudio()
+    this.audio = wx.createInnerAudioContext()
+    this.audio.onPlay(() => this.setData({ audioState: 'playing' }))
+    this.audio.onPause(() => this.setData({ audioState: 'paused' }))
+    this.audio.onEnded(() => this.setData({ audioState: 'idle' }))
+    this.audio.onError((err: any) => {
+      console.error('audio_playback_error', err)
+      this.setData({ audioState: 'unavailable' })
+      wx.showToast({ title: '语音播放失败，请检查手机音量', icon: 'none' })
+    })
+    this.audio.src = filePath
+    this.audio.play()
+  },
   async toggleReportAudio() {
     const profile = this.data.profile
     const tab = this.data.activeTab
-    if (!profile || tab === 'day' || this.data.audioState === 'loading') return
+    if (!profile || this.data.audioState === 'loading') return
     if (this.audio && this.data.audioState === 'playing') { this.audio.pause(); this.setData({ audioState: 'paused' }); return }
     if (this.audio && this.data.audioState === 'paused') { this.audio.play(); this.setData({ audioState: 'playing' }); return }
     this.setData({ audioState: 'loading' })
     try {
       const filePath = await downloadReportAudio(profile.id, tab, localDate())
-      this.destroyAudio()
-      this.audio = wx.createInnerAudioContext()
-      this.audio.onPlay(() => this.setData({ audioState: 'playing' }))
-      this.audio.onPause(() => this.setData({ audioState: 'paused' }))
-      this.audio.onEnded(() => this.setData({ audioState: 'idle' }))
-      this.audio.onError((err: any) => {
-        console.error('audio_playback_error', err)
-        this.setData({ audioState: 'unavailable' })
-        wx.showToast({ title: '语音播放失败，请检查手机音量', icon: 'none' })
-      })
-      this.audio.src = filePath
-      this.audio.play()
+      this.attachAndPlay(filePath)
     } catch (error) {
       const message = (error as Error).message || '语音服务暂时不可用'
       console.error('audio_download_failed', { profileId: profile.id, tab, error: message })
+      const interpretation = this.data.activeReport?.interpretation
+      if (interpretation) {
+        try {
+          const filePath = await synthesizeSpeechWithPlugin(interpretation)
+          this.attachAndPlay(filePath)
+          return
+        } catch (pluginError) {
+          console.error('plugin_tts_failed', (pluginError as Error).message)
+        }
+      }
       this.setData({ audioState: 'unavailable' })
       wx.showToast({ title: message, icon: 'none', duration: 3000 })
     }

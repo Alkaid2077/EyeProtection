@@ -31,13 +31,19 @@
     "borderStyle": "white",
     "list": [
       { "pagePath": "pages/record/index", "text": "记录" },
-      { "pagePath": "pages/sunshine/index", "text": "护眼" },
+      { "pagePath": "pages/sunshine/index", "text": "今日" },
       { "pagePath": "pages/vision/index", "text": "视力" },
       { "pagePath": "pages/reports/index", "text": "报告" },
       { "pagePath": "pages/profile/index", "text": "我的" }
     ]
   },
   "style": "v2",
+  "plugins": {
+    "WechatSI": {
+      "version": "0.3.5",
+      "provider": "wx069ba97219f66d99"
+    }
+  },
   "lazyCodeLoading": "requiredComponents",
   "permission": {
     "scope.userLocation": {

@@ -227,7 +227,6 @@ Page({
 
   create() { wx.navigateTo({ url: '/pages/profile/create' }) },
   openPrivacy() { wx.navigateTo({ url: '/pages/privacy/index' }) },
-  openOutdoorHistory() { wx.navigateTo({ url: '/pages/outdoor-history/index' }) },
 
   onShareAppMessage() {
     return { title: '户眼侠 - 儿童户外护眼打卡小程序', path: '/pages/record/index' }

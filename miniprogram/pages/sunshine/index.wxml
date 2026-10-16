@@ -1,12 +1,12 @@
 <view class="page" wx:if="{{error && !profile}}">
-  <view class="heading">暂时无法读取护眼建议</view>
+  <view class="heading">暂时无法读取今日概览</view>
   <view class="muted">{{error}}</view>
   <button class="secondary retry" bindtap="load">重新连接</button>
 </view>
 <view class="page sunshine" wx:else>
   <view class="topline">
     <view>
-      <view class="heading">今日护眼</view>
+      <view class="heading">今日概览</view>
       <view class="muted">{{profile.nickname || '加载中…'}} · 今天</view>
     </view>
     <button class="switch" bindtap="switchProfile" aria-label="切换儿童档案">切换档案</button>
@@ -36,14 +36,25 @@
     <view class="muted weather-note" wx:elif="{{!recommendation.location_available}}">未开启定位，建议仅供通用参考。</view>
   </view>
 
-  <view class="vision-section">
-    <view>
-      <view class="section-title">视力档案</view>
-      <view class="muted">单独记录检查结果，仅供家庭查看</view>
+  <view class="today-records-section">
+    <view class="today-records-head">
+      <view class="section-title">今日户外记录</view>
+      <button class="history-link" bindtap="openHistory" aria-label="查看往期户外记录">查看往期记录 ›</button>
     </view>
-    <button class="secondary vision-button" bindtap="openVision" aria-label="打开独立视力记录板块">查看记录</button>
+    <view class="today-record" wx:for="{{todayLogs}}" wx:key="id" data-id="{{item.id}}" bindtap="editTodayLog" aria-label="点击修改这条户外记录">
+      <view class="today-record-main">
+        <text class="today-record-time">{{item.timeText}}</text>
+        <text class="today-record-meta" wx:if="{{item.metaText}}">{{item.metaText}}</text>
+      </view>
+      <view class="today-record-right">
+        <text class="today-record-duration">{{item.duration_minutes}} 分钟</text>
+        <text class="today-record-edit">修改</text>
+      </view>
+    </view>
+    <view class="muted today-records-empty" wx:if="{{!bootstrapping && !todayLogs.length}}">今天还没有户外记录，带娃出门活动一下吧。</view>
   </view>
 
+  <button class="share-link" bindtap="openShareCard" aria-label="生成不含儿童敏感信息的分享卡片">分享户外进步 ↗</button>
   <button class="leaderboard-link" bindtap="openLeaderboard">查看本月打卡榜与徽章</button>
   <button class="record-link" bindtap="openRecord">去记录户外时间</button>
 </view>

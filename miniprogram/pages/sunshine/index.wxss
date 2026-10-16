@@ -24,11 +24,20 @@
 .slot-weather { display: block; margin-top: 6rpx; color: #77776f; font-size: 24rpx; }
 .slot-duration { color: #6b501d; font-size: 26rpx; white-space: nowrap; }
 .weather-note { margin-top: 20rpx; font-size: 24rpx; line-height: 1.5; }
-.vision-section { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding: 38rpx 0; border-bottom: 1rpx solid #ece9e0; text-align: left; }
-.vision-section > view { flex: 1; text-align: center; }
-.vision-section .muted { margin-top: 10rpx; font-size: 24rpx; line-height: 1.5; }
-.vision-button { display: flex; align-items: center; justify-content: center; min-width: 156rpx; min-height: 72rpx; margin: 0; font-size: 24rpx; line-height: 1.4; }
-.vision-button::after { border: 0; }
+.today-records-section { padding: 42rpx 0; border-bottom: 1rpx solid #ece9e0; }
+.today-records-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.history-link { min-height: 56rpx; margin: 0; padding: 4rpx 16rpx; background: transparent; color: #6b501d; font-size: 24rpx; line-height: 1.6; }
+.history-link::after { border: 0; }
+.today-record { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; margin-top: 20rpx; padding: 22rpx 24rpx; background: #faf9f5; border-radius: 20rpx; }
+.today-record-main { flex: 1; min-width: 0; }
+.today-record-time { display: block; color: #252522; font-size: 28rpx; font-weight: 600; }
+.today-record-meta { display: block; margin-top: 6rpx; color: #77776f; font-size: 24rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-record-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6rpx; }
+.today-record-duration { color: #52745c; font-size: 26rpx; font-weight: 600; white-space: nowrap; }
+.today-record-edit { color: #9a958a; font-size: 22rpx; }
+.today-records-empty { margin-top: 20rpx; font-size: 25rpx; line-height: 1.6; }
+.share-link { min-height: 72rpx; margin: 32rpx auto 0; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
+.share-link::after { border: 0; }
 .record-link { min-height: 72rpx; margin: 0 auto; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
 .leaderboard-link { min-height: 72rpx; margin: 0 auto; padding: 8rpx 0; background: transparent; color: #52745c; font-size: 26rpx; line-height: 1.5; }
 .leaderboard-link::after { border: 0; }

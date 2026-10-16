@@ -4,6 +4,7 @@ import { localDate } from '../../utils/date'
 import { readTimerState } from '../../utils/timer'
 import { openProfileSwitcher } from '../../utils/profile-navigation'
 import { getWeatherLocation } from '../../utils/location'
+import { createSpeechRecorder } from '../../utils/speech-plugin'
 
 type WeatherIcon = '' | 'sunny' | 'cloudy' | 'rainy' | 'snowy' | 'stormy' | 'foggy'
 
@@ -29,7 +30,7 @@ Page({
   recordingStartedAt: 0,
   onLoad() {
     this.pageVisible = true
-    this.recorder = wx.getRecorderManager()
+    this.recorder = createSpeechRecorder()
     this.recorder.onStart(() => {
       if (this.recorderState !== 'starting') return
       this.recordingStartedAt = Date.now()
@@ -165,12 +166,14 @@ Page({
     this.recorderState = 'idle'
     if (!this.pageVisible) return
     const profileId = this.data.profile?.id
-    if (!profileId || !result?.tempFilePath) { this.setData({ recording: false, recorderStarting: false, processing: false, voiceError: '没有获得录音文件，请再试一次。' }); return }
+    if (!profileId || (!result?.tempFilePath && !result?.transcript)) { this.setData({ recording: false, recorderStarting: false, processing: false, voiceError: '没有获得录音内容，请再试一次。' }); return }
     const duration = Number(result.duration) > 0 ? Number(result.duration) / 1000 : (Date.now() - this.recordingStartedAt) / 1000
     if (duration < 0.6) { this.setData({ recording: false, recorderStarting: false, processing: false, voiceError: '录音太短了，请按住说完“60分钟”后再松开。' }); return }
     this.setData({ recording: false, processing: true, voiceError: '' })
     try {
-      const response = await parseVoiceAudio(result.tempFilePath, profileId, duration)
+      const response = result.transcript
+        ? await parseVoiceText(profileId, result.transcript)
+        : await parseVoiceAudio(result.tempFilePath, profileId, duration)
       this.applyVoiceResult(response)
     } catch (error) { this.setData({ voiceError: (error as Error).message }) }
     finally { this.setData({ processing: false }) }
