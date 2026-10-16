@@ -773,7 +773,7 @@ async def _parse_voice_audio_bytes(
     except ValueError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
     if duration_seconds > settings.voice_max_duration_seconds:
-        raise HTTPException(status_code=413, detail="录音最长 120 秒，请重新录制")
+        raise HTTPException(status_code=413, detail=f"录音最长 {settings.voice_max_duration_seconds} 秒，请重新录制")
     if content_type and not content_type.startswith("audio/"):
         raise HTTPException(status_code=415, detail="请上传音频文件")
     if len(data) > settings.voice_max_audio_bytes:
