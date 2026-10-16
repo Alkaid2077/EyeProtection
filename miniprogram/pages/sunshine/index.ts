@@ -63,7 +63,7 @@ Page({
   switchProfile() { openProfileSwitcher('/pages/sunshine/index') },
   openRecord() { wx.switchTab({ url: '/pages/record/index' }) },
   openLeaderboard() { wx.navigateTo({ url: '/pages/leaderboard/index' }) },
-  openVision() { wx.navigateTo({ url: '/pages/vision/index' }) },
+  openVision() { wx.switchTab({ url: '/pages/vision/index' }) },
   formatTime(e: any) {
     const value = String(e || '')
     return value.length >= 16 ? value.slice(11, 16) : value

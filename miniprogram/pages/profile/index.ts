@@ -111,6 +111,10 @@ Page({
     this.setData({ tempNickname: e.detail.value })
   },
 
+  onAvatarError() {
+    wx.showToast({ title: '头像选择不可用：请在微信公众平台"用户隐私保护指引"中声明微信头像后重试', icon: 'none', duration: 4000 })
+  },
+
   async saveUser() {
     const nickname = (this.data.tempNickname || '').trim()
     if (!nickname && !this.data.tempAvatar) {

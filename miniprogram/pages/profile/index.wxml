@@ -38,7 +38,7 @@
     <view class="modal-desc">点圆形头像选微信头像；点昵称框，键盘上方点"使用微信昵称"</view>
 
     <view class="avatar-row">
-      <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+      <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" binderror="onAvatarError">
         <image wx:if="{{tempAvatar}}" class="avatar-img" src="{{tempAvatar}}" mode="aspectFill"></image>
         <text wx:else class="avatar-plus">+</text>
       </button>
