@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
+import hmac
 import importlib
 import json
 import logging
 import mimetypes
 import os
+import time
 import uuid
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -165,6 +169,199 @@ class OpenAICompatibleASRProvider(ASRProvider):
             logger.warning("asr_empty_transcript", extra={"event": "asr_empty_transcript", "trace_id": trace_id, "error_code": "empty_text"})
             raise ProviderError("没有听清，请再说一次", trace_id=trace_id, error_code="empty_text")
         logger.info("asr_request_completed", extra={"event": "asr_request_completed", "trace_id": trace_id, "upstream_status": response.status_code if response is not None else None, "transcript_length": len(text)})
+        return text
+
+
+class TencentCloudASRProvider(ASRProvider):
+    """Tencent Cloud sentence recognition (个人实名每月免费 5000 次).
+
+    Implements the TC3-HMAC-SHA256 signature over raw HTTPS so no extra SDK
+    dependency is needed. WeChat recorder produces 16 kHz mono MP3 which the
+    API accepts directly (VoiceFormat=mp3).
+    """
+
+    ENDPOINT = "asr.tencentcloudapi.com"
+    SERVICE = "asr"
+    VERSION = "2019-06-14"
+    ACTION = "SentenceRecognition"
+
+    # 微信录音常见后缀 -> 腾讯云 VoiceFormat
+    _VOICE_FORMATS = {
+        ".mp3": "mp3",
+        ".wav": "wav",
+        ".aac": "aac",
+        ".m4a": "m4a",
+        ".amr": "amr",
+        ".flac": "flac",
+        ".opus": "opus",
+        ".silk": "silk",
+    }
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
+    def _credentials(self) -> tuple[str, str]:
+        secret_id = (self.settings.tencent_secret_id or "").strip()
+        secret_key = (
+            self.settings.tencent_secret_key.get_secret_value().strip()
+            if self.settings.tencent_secret_key
+            else ""
+        )
+        if not secret_id or not secret_key:
+            raise ProviderError("腾讯云语音识别尚未配置(缺少 SecretId/SecretKey)")
+        return secret_id, secret_key
+
+    @staticmethod
+    def _hmac_sha256(key: bytes, message: str) -> bytes:
+        return hmac.new(key, message.encode("utf-8"), hashlib.sha256).digest()
+
+    def _headers(self, payload: bytes, secret_id: str, secret_key: str) -> dict[str, str]:
+        timestamp = int(time.time())
+        date = time.strftime("%Y-%m-%d", time.gmtime(timestamp))
+        service = self.SERVICE
+        host = self.ENDPOINT
+        action_lower = self.ACTION.lower()
+
+        canonical_headers = (
+            f"content-type:application/json; charset=utf-8\n"
+            f"host:{host}\n"
+            f"x-tc-action:{action_lower}\n"
+        )
+        signed_headers = "content-type;host;x-tc-action"
+        hashed_payload = hashlib.sha256(payload).hexdigest()
+        canonical_request = "\n".join(
+            ["POST", "/", "", canonical_headers, signed_headers, hashed_payload]
+        )
+        credential_scope = f"{date}/{service}/tc3_request"
+        string_to_sign = "\n".join(
+            [
+                "TC3-HMAC-SHA256",
+                str(timestamp),
+                credential_scope,
+                hashlib.sha256(canonical_request.encode("utf-8")).hexdigest(),
+            ]
+        )
+        secret_date = self._hmac_sha256(("TC3" + secret_key).encode("utf-8"), date)
+        secret_service = self._hmac_sha256(secret_date, service)
+        secret_signing = self._hmac_sha256(secret_service, "tc3_request")
+        signature = hmac.new(
+            secret_signing, string_to_sign.encode("utf-8"), hashlib.sha256
+        ).hexdigest()
+
+        return {
+            "Authorization": (
+                f"TC3-HMAC-SHA256 Credential={secret_id}/{credential_scope}, "
+                f"SignedHeaders={signed_headers}, Signature={signature}"
+            ),
+            "Content-Type": "application/json; charset=utf-8",
+            "Host": host,
+            "X-TC-Action": self.ACTION,
+            "X-TC-Timestamp": str(timestamp),
+            "X-TC-Version": self.VERSION,
+            "X-TC-Region": self.settings.tencent_asr_region,
+        }
+
+    async def transcribe(self, audio_path: str) -> str:
+        secret_id, secret_key = self._credentials()
+        path = Path(audio_path)
+        trace_id = uuid.uuid4().hex[:16]
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            raise ProviderError("语音识别无法读取录音文件") from exc
+        if not data:
+            raise ProviderError("没有听清，请再说一次")
+
+        voice_format = self._VOICE_FORMATS.get(path.suffix[:10].lower(), "mp3")
+        payload = json.dumps(
+            {
+                "ProjectId": 0,
+                "SubServiceType": 2,
+                "EngSerViceType": "16k_zh",
+                "SourceType": 1,
+                "VoiceFormat": voice_format,
+                "Data": base64.b64encode(data).decode("ascii"),
+                "DataLen": len(data),
+                "VoiceId": uuid.uuid4().hex,
+            },
+            separators=(",", ":"),
+        ).encode("utf-8")
+        headers = self._headers(payload, secret_id, secret_key)
+
+        logger.info(
+            "asr_request_started",
+            extra={
+                "event": "asr_request_started",
+                "trace_id": trace_id,
+                "bytes": len(data),
+                "suffix": path.suffix[:10],
+                "voice_format": voice_format,
+            },
+        )
+        response = None
+        try:
+            async with httpx.AsyncClient(
+                timeout=self.settings.asr_timeout_seconds,
+                verify=outbound_ssl_context(),
+            ) as client:
+                response = await client.post(
+                    f"https://{self.ENDPOINT}/",
+                    content=payload,
+                    headers=headers,
+                )
+                response.raise_for_status()
+                body = response.json()
+                error = (body.get("Response") or {}).get("Error")
+                if error:
+                    code = error.get("Code", "TencentError")
+                    message = error.get("Message", "语音识别失败")
+                    logger.warning(
+                        "asr_request_failed",
+                        extra={
+                            "event": "asr_request_failed",
+                            "trace_id": trace_id,
+                            "error_code": code,
+                            "upstream_status": response.status_code,
+                        },
+                    )
+                    raise ProviderError(
+                        f"语音识别失败({code})",
+                        upstream_status=response.status_code,
+                        trace_id=trace_id,
+                        error_code=code,
+                    )
+                text = (body.get("Response") or {}).get("Result", "").strip()
+        except ProviderError:
+            raise
+        except (OSError, httpx.HTTPError, ValueError, AttributeError) as exc:
+            error_code = f"http_{response.status_code}" if response is not None and response.status_code >= 400 else type(exc).__name__
+            logger.warning(
+                "asr_request_failed",
+                extra={
+                    "event": "asr_request_failed",
+                    "trace_id": trace_id,
+                    "error_code": error_code,
+                    "upstream_status": response.status_code if response is not None else None,
+                },
+            )
+            raise ProviderError(
+                "语音识别服务暂不可用，请稍后再试",
+                upstream_status=response.status_code if response is not None else None,
+                trace_id=trace_id,
+                error_code=error_code,
+            ) from exc
+        if not text:
+            logger.warning("asr_empty_transcript", extra={"event": "asr_empty_transcript", "trace_id": trace_id, "error_code": "empty_text"})
+            raise ProviderError("没有听清，请再说一次", trace_id=trace_id, error_code="empty_text")
+        logger.info(
+            "asr_request_completed",
+            extra={
+                "event": "asr_request_completed",
+                "trace_id": trace_id,
+                "upstream_status": response.status_code if response is not None else None,
+                "transcript_length": len(text),
+            },
+        )
         return text
 
 
@@ -367,6 +564,8 @@ def get_asr_provider(name: str) -> ASRProvider:
         return FakeASRProvider()
     if name == "openai_compatible":
         return OpenAICompatibleASRProvider(get_settings())
+    if name == "tencent":
+        return TencentCloudASRProvider(get_settings())
     raise ProviderError(f"未配置 ASR provider: {name}")
 
 
