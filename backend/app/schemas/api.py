@@ -1,4 +1,5 @@
 from datetime import date, datetime, time
+import datetime as dt
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -146,19 +147,12 @@ class OutdoorLogRead(BaseModel):
 
 
 class OutdoorLogUpdate(BaseModel):
-    date: Optional[date] = None
+    date: Optional[dt.date] = None
     start_time: Optional[time] = None
     end_time: Optional[time] = None
     duration_minutes: Optional[int] = Field(default=None, gt=0, le=1440)
     location_text: Optional[str] = Field(default=None, max_length=100)
     activity_type: Optional[str] = Field(default=None, max_length=50)
-
-    @model_validator(mode="before")
-    @classmethod
-    def reject_explicit_null(cls, data):
-        if isinstance(data, dict) and any(value is None for value in data.values()):
-            raise ValueError("更新字段不能为 null")
-        return data
 
     @model_validator(mode="after")
     def validate_times(self):
