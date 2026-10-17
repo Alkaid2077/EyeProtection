@@ -63,8 +63,8 @@
 .trend-canvas { width: 100%; height: 360rpx; }
 
 /* 时段分布柱状图 */
-.time-dist-chart { display: flex; align-items: flex-end; justify-content: space-around; height: 280rpx; padding: 20rpx 0; gap: 4rpx; overflow-x: auto; }
+.time-dist-chart { display: flex; align-items: flex-end; justify-content: space-around; height: 300rpx; padding: 20rpx 0; gap: 4rpx; overflow-x: auto; }
 .time-dist-bar-wrap { flex: 0 0 40rpx; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.time-dist-value { font-size: 16rpx; color: #52745c; font-weight: 600; margin-bottom: 4rpx; white-space: nowrap; }
 .time-dist-bar { width: 24rpx; background: linear-gradient(to top, #8fbf9f, #a8d0a0); border-radius: 4rpx 4rpx 0 0; min-height: 4rpx; }
-.time-dist-label { font-size: 16rpx; color: #999; margin-top: 6rpx; white-space: nowrap; }
-.time-dist-value { font-size: 14rpx; color: #666; margin-top: 2rpx; white-space: nowrap; }
+.time-dist-label { font-size: 16rpx; color: #999; margin-top: 8rpx; white-space: nowrap; }
