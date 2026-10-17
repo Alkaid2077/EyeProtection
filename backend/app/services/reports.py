@@ -33,8 +33,9 @@ def build_daily_report(db: Session, profile: Profile, target_date: date) -> Dail
 
 
 def _template_interpretation(metrics: PeriodMetrics) -> str:
+    period_label = "本周" if metrics.period_type == "week" else "本月"
     if metrics.outdoor_total_minutes == 0:
-        return "这段时间还没有户外记录，可以从一次轻松的户外活动开始。"
+        return f"{period_label}还没有户外记录，可以从一次轻松的户外活动开始。"
     change_text = ""
     if metrics.period_over_period_change is not None:
         percentage = round(metrics.period_over_period_change * 100)
@@ -51,7 +52,7 @@ def _template_interpretation(metrics: PeriodMetrics) -> str:
         previous_label = "上周" if metrics.period_type == "week" else "上月"
         change_text = f"，这是第一{'周' if metrics.period_type == 'week' else '个月'}，暂时没有{previous_label}记录可对比"
     return (
-        f"这段时间共记录 {metrics.outdoor_total_minutes} 分钟户外活动，"
+        f"{period_label}共记录 {metrics.outdoor_total_minutes} 分钟户外活动，"
         f"有 {metrics.goal_days} 天达到每日目标、{metrics.checkin_days} 天获得有效打卡，"
         f"最长连续 {metrics.longest_streak} 天{change_text}。"
     )
