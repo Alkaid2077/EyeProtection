@@ -11,6 +11,13 @@ type OutdoorForm = {
   activity_type: string
 }
 
+type LogGroup = {
+  date: string
+  totalMinutes: number
+  expanded: boolean
+  logs: OutdoorLog[]
+}
+
 function emptyForm(): OutdoorForm {
   return { date: localDate(), duration_minutes: '', start_time: '', end_time: '', location_text: '', activity_type: '' }
 }
@@ -26,15 +33,35 @@ function formFromLog(log: OutdoorLog): OutdoorForm {
   }
 }
 
+function groupLogs(logs: OutdoorLog[], expandedDate: string): LogGroup[] {
+  const byDate: Record<string, OutdoorLog[]> = {}
+  logs.forEach((log) => {
+    const key = String(log.date || '')
+    if (!byDate[key]) byDate[key] = []
+    byDate[key].push(log)
+  })
+  return Object.keys(byDate)
+    .sort((a, b) => (a < b ? 1 : -1))
+    .map((date) => ({
+      date,
+      totalMinutes: byDate[date].reduce((sum, log) => sum + (log.duration_minutes || 0), 0),
+      expanded: date === expandedDate,
+      logs: byDate[date],
+    }))
+}
+
 Page({
   data: {
     loading: true,
-    logs: [] as OutdoorLog[],
+    groups: [] as LogGroup[],
     showEditor: false,
     editingId: 0,
     form: emptyForm(),
     saving: false,
     error: '',
+    filterStart: '',
+    filterEnd: '',
+    filterActive: false,
   },
   pendingEditId: 0,
 
@@ -52,19 +79,55 @@ Page({
         wx.redirectTo({ url: '/pages/profile/index' })
         return
       }
-      const logs = await getOutdoorLogs(profileId)
-      this.setData({ logs })
+      const allLogs = await getOutdoorLogs(profileId)
+      // 按筛选条件过滤
+      const filterStart = this.data.filterStart
+      const filterEnd = this.data.filterEnd
+      const filtered = filterStart || filterEnd
+        ? allLogs.filter((log) => {
+            const d = String(log.date || '')
+            return (!filterStart || d >= filterStart) && (!filterEnd || d <= filterEnd)
+          })
+        : allLogs
+      // 处理待展开的编辑目标
+      let expandedDate = ''
       const pendingId = this.pendingEditId
       if (pendingId) {
         this.pendingEditId = 0
-        const log = logs.find((item) => item.id === pendingId)
-        if (log) this.setData({ form: formFromLog(log), editingId: log.id, showEditor: true })
+        const pendingLog = filtered.find((item) => item.id === pendingId)
+        if (pendingLog) {
+          expandedDate = String(pendingLog.date || '')
+          this.setData({ form: formFromLog(pendingLog), editingId: pendingId, showEditor: true })
+        }
       }
+      this.setData({ groups: groupLogs(filtered, expandedDate) })
     } catch (error) {
       this.setData({ error: (error as Error).message })
     } finally {
       this.setData({ loading: false })
     }
+  },
+
+  toggleGroup(e: any) {
+    const date = e.currentTarget.dataset.date as string
+    const groups = this.data.groups.map((group: LogGroup) =>
+      group.date === date ? { ...group, expanded: !group.expanded } : group,
+    )
+    this.setData({ groups })
+  },
+
+  startDateChange(e: any) {
+    const filterStart = e.detail.value as string
+    this.setData({ filterStart, filterActive: !!(filterStart || this.data.filterEnd) }, () => void this.load())
+  },
+
+  endDateChange(e: any) {
+    const filterEnd = e.detail.value as string
+    this.setData({ filterEnd, filterActive: !!(this.data.filterStart || filterEnd) }, () => void this.load())
+  },
+
+  clearFilter() {
+    this.setData({ filterStart: '', filterEnd: '', filterActive: false }, () => void this.load())
   },
 
   input(e: any) {
@@ -85,7 +148,7 @@ Page({
 
   edit(e: any) {
     const id = Number(e.currentTarget.dataset.id)
-    const log = this.data.logs.find((item) => item.id === id)
+    const log = this.data.groups.flatMap((group: LogGroup) => group.logs).find((item: OutdoorLog) => item.id === id)
     if (log) {
       this.setData({ form: formFromLog(log), editingId: id, showEditor: true, error: '' })
     }
@@ -121,6 +184,10 @@ Page({
     const duration = Number(form.duration_minutes)
     if (!duration || duration <= 0) {
       this.setData({ error: '请填写有效时长' })
+      return
+    }
+    if (!form.date) {
+      this.setData({ error: '请选择日期' })
       return
     }
     if (form.start_time && form.end_time) {
