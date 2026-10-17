@@ -30,7 +30,7 @@
     <view class="sun-mark"><text class="voice-symbol">{{recording ? '松开结束' : (processing ? '正在解析…' : '按住说话')}}</text></view>
   </button>
   <view class="voice-hint">{{recorderStarting ? '正在准备录音，请稍等…' : (recording ? '请说清分钟数，例如：60 分钟' : '例如：60 分钟')}}</view>
-  <view class="quota" wx:if="{{quota}}">今日 AI 语音 {{quota.used}} / {{quota.limit}}</view>
+  <view class="quota" wx:if="{{quota}}">今日语音 {{quota.used}} / {{quota.limit}}</view>
   <view class="voice-error" wx:if="{{voiceError}}">{{voiceError}}</view>
   <view class="voice-card" wx:if="{{voiceResult}}">
     <view class="voice-card-title" wx:if="{{voiceResult.status === 'parsed'}}">请确认这段户外记录</view>
@@ -58,6 +58,6 @@
     <button class="quick-action secondary" bindtap="openManual">手动记录</button>
     <button class="quick-action secondary" bindtap="openTimer">{{timerState ? (timerState.phase === 'running' ? '继续计时' : '确认计时') : '开始计时'}}</button>
   </view>
-  <view class="ai-notice">AI 语音识别响应较慢，请耐心等待或错峰使用</view>
+  <view class="ai-notice">若语音识别响应较慢，请错峰使用或手动记录</view>
   <view class="illustration-space"><image class="home-illustration" src="/assets/home-outdoor.png" mode="widthFix" aria-hidden="true" /></view>
 </view>
