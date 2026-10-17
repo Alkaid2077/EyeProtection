@@ -97,7 +97,7 @@ Page({
         this.setData({ metrics, goalLabel: metrics.goal_met ? '今日户外目标已完成' : '今天还需户外', goalMinutes: metrics.goal_met ? metrics.outdoor_minutes : metrics.remaining_minutes, goalCompleted: !!metrics.goal_met, quota })
       }
 
-      const weather = await getWeatherRecommendation(profile.id, location).catch(() => null)
+      const weather = await getWeatherRecommendation(profile.id, location || undefined).catch(() => null)
       const currentWeather = weather?.current_weather || null
       const nextWeather = weather?.recommended_slots?.[0]?.weather || null
       const weatherTrend = currentWeather
@@ -119,14 +119,14 @@ Page({
   startVoice() {
     if (this.recorderState !== 'idle' || this.data.processing) return
     if (this.data.voiceResult) { this.setData({ voiceError: '请先确认或取消当前语音记录。' }); return }
-    if (this.data.quota && this.data.quota.remaining <= 0) { this.setData({ voiceError: '今天的 AI 语音次数用完啦。你仍可使用手动记录和户外计时。' }); return }
+    if (this.data.quota && this.data.quota.remaining <= 0) { this.setData({ voiceError: '今天的语音次数用完啦。你仍可使用手动记录和户外计时。' }); return }
     this.touchHeld = true
     this.setData({ voiceError: '', recorderStarting: true })
     this.recorderState = 'starting'
     try {
       // Start on touch-down: a pre-roll timeout can consume a large part of a
       // short utterance such as “60分钟” before the microphone is active.
-      this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 48000 })
+      this.recorder.start({ duration: 60000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 48000 })
     } catch (_) {
       this.recorderState = 'idle'
       this.setData({ recorderStarting: false, recording: false, voiceError: '录音启动失败，请检查录音权限后再试。' })
