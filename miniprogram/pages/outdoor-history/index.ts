@@ -2,6 +2,16 @@ import { createOutdoorLog, deleteOutdoorLog, getOutdoorLogs, updateOutdoorLog } 
 import type { OutdoorLog } from '../../types/models'
 import { localDate } from '../../utils/date'
 
+function toMinutes(value: string): number {
+  const [hours, minutes] = value.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+function toTime(minutes: number): string | null {
+  if (minutes < 0 || minutes >= 24 * 60) return null
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+}
+
 type OutdoorForm = {
   date: string
   duration_minutes: string
@@ -131,7 +141,38 @@ Page({
   },
 
   input(e: any) {
-    this.setData({ [`form.${e.currentTarget.dataset.field}`]: e.detail.value })
+    const field = e.currentTarget.dataset.field as string
+    const value = e.detail.value as string
+    if (field !== 'duration_minutes') {
+      this.setData({ [`form.${field}`]: value })
+      return
+    }
+    // 时长输入：与 manual-log 一致的即时联动
+    const update: any = { 'form.duration_minutes': value, error: '' }
+    const duration = Number(value)
+    if (!value || !Number.isInteger(duration) || duration <= 0) {
+      this.setData(update)
+      return
+    }
+    const form = this.data.form
+    if (form.start_time) {
+      const endTime = toTime(toMinutes(form.start_time) + duration)
+      if (!endTime) {
+        update.error = '按当前开始时间计算，结束时间会超过当天'
+        this.setData(update)
+        return
+      }
+      update['form.end_time'] = endTime
+    } else if (form.end_time) {
+      const startTime = toTime(toMinutes(form.end_time) - duration)
+      if (!startTime) {
+        update.error = '按当前结束时间计算，开始时间会早于当天'
+        this.setData(update)
+        return
+      }
+      update['form.start_time'] = startTime
+    }
+    this.setData(update)
   },
 
   dateChange(e: any) {
@@ -139,11 +180,33 @@ Page({
   },
 
   startTimeChange(e: any) {
-    this.setData({ 'form.start_time': e.detail.value })
+    const form = { ...this.data.form, start_time: e.detail.value as string }
+    if (form.start_time && form.end_time) {
+      const start = toMinutes(form.start_time)
+      const end = toMinutes(form.end_time)
+      if (end <= start) {
+        this.setData({ form: { ...form, duration_minutes: '' }, error: '结束时间必须晚于开始时间' })
+        return
+      }
+      this.setData({ form: { ...form, duration_minutes: String(end - start) }, error: '' })
+      return
+    }
+    this.setData({ form })
   },
 
   endTimeChange(e: any) {
-    this.setData({ 'form.end_time': e.detail.value })
+    const form = { ...this.data.form, end_time: e.detail.value as string }
+    if (form.start_time && form.end_time) {
+      const start = toMinutes(form.start_time)
+      const end = toMinutes(form.end_time)
+      if (end <= start) {
+        this.setData({ form: { ...form, duration_minutes: '' }, error: '结束时间必须晚于开始时间' })
+        return
+      }
+      this.setData({ form: { ...form, duration_minutes: String(end - start) }, error: '' })
+      return
+    }
+    this.setData({ form })
   },
 
   edit(e: any) {
@@ -182,7 +245,7 @@ Page({
     if (this.data.saving) return
     const form = this.data.form
     const duration = Number(form.duration_minutes)
-    if (!duration || duration <= 0) {
+    if (!form.duration_minutes || !Number.isInteger(duration) || duration <= 0) {
       this.setData({ error: '请填写有效时长' })
       return
     }
@@ -190,19 +253,15 @@ Page({
       this.setData({ error: '请选择日期' })
       return
     }
-    if (form.start_time && form.end_time) {
-      const [startH, startM] = form.start_time.split(':').map(Number)
-      const [endH, endM] = form.end_time.split(':').map(Number)
-      const startMinutes = startH * 60 + startM
-      const endMinutes = endH * 60 + endM
-      if (endMinutes <= startMinutes) {
-        this.setData({ error: '结束时间必须晚于开始时间' })
-        return
-      }
-      if (endMinutes - startMinutes !== duration) {
-        this.setData({ error: '时长必须与开始和结束时间一致' })
-        return
-      }
+    // 兜底校验：开始/结束时间需同时填写或同时留空；都填写时结束需晚于开始
+    // （时长与起止时间的一致性已由编辑时的即时联动保证，保存阶段不再硬校验差值）
+    if (!!form.start_time !== !!form.end_time) {
+      this.setData({ error: '开始和结束时间需同时填写或同时留空' })
+      return
+    }
+    if (form.start_time && form.end_time && toMinutes(form.end_time) <= toMinutes(form.start_time)) {
+      this.setData({ error: '结束时间必须晚于开始时间' })
+      return
     }
 
     this.setData({ saving: true, error: '' })
