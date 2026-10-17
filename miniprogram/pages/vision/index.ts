@@ -91,7 +91,7 @@ Page({
       wx.setStorageSync('profileId', profile.id)
       const [records, trend] = await Promise.all([getVisionRecords(profile.id), getVisionTrend(profile.id)])
       const recordViews: VisionRecordView[] = records.map((record) => ({ ...record, expanded: false, detailRows: detailRows(record), leftAcuity: formatAcuity(record.left_visual_acuity), rightAcuity: formatAcuity(record.right_visual_acuity) }))
-      const trendPoints = trend.points.slice(-12)
+      const trendPoints = trend.points.slice(-7)
       this.setData(
         { profile, records: recordViews, trendPoints, trendSummary: trendSummary(trendPoints), form: emptyForm(), editingId: 0, showAdvanced: false },
         () => this.drawTrend(trendPoints),
@@ -178,27 +178,44 @@ Page({
 
   drawTrend(points: VisionTrendPoint[]) {
     const context = wx.createCanvasContext('vision-trend', this)
-    context.clearRect(0, 0, 300, 120)
-    if (points.length < 2) { context.draw(); return }
+    const W = 300
+    const H = 150
+    context.clearRect(0, 0, W, H)
+    const n = points.length
+    if (!n) { context.draw(); return }
+    const left = 24
+    const right = 14
+    const plotW = W - left - right
+    const axisY = 108
+    const x = (index: number) => n === 1 ? left + plotW / 2 : left + (index * plotW) / (n - 1)
     const values = points.flatMap((point) => [point.left_visual_acuity, point.right_visual_acuity])
     const min = Math.min(...values) - 0.1
     const max = Math.max(...values) + 0.1
-    const x = (index: number) => 18 + (index * 264) / (points.length - 1)
-    const y = (value: number) => 105 - ((value - min) / Math.max(max - min, 0.1)) * 85
-    const drawSeries = (key: 'left_visual_acuity' | 'right_visual_acuity', color: string) => {
-      context.beginPath(); context.setStrokeStyle(color); context.setLineWidth(2)
-      points.forEach((point, index) => { const px = x(index); const py = y(point[key]); index === 0 ? context.moveTo(px, py) : context.lineTo(px, py) })
-      context.stroke()
-      points.forEach((point, index) => { context.beginPath(); context.setFillStyle(color); context.arc(x(index), y(point[key]), 3, 0, Math.PI * 2); context.fill() })
+    const plotTop = 14
+    const plotH = axisY - plotTop
+    const y = (value: number) => axisY - ((value - min) / Math.max(max - min, 0.1)) * plotH
+    context.setStrokeStyle('#ece9e0'); context.setLineWidth(1); context.beginPath()
+    context.moveTo(left - 8, axisY); context.lineTo(W - right + 8, axisY); context.stroke()
+    if (n >= 2) {
+      const drawSeries = (key: 'left_visual_acuity' | 'right_visual_acuity', color: string) => {
+        context.beginPath(); context.setStrokeStyle(color); context.setLineWidth(2)
+        points.forEach((point, index) => { const px = x(index); const py = y(point[key]); index === 0 ? context.moveTo(px, py) : context.lineTo(px, py) })
+        context.stroke()
+        points.forEach((point, index) => { context.beginPath(); context.setFillStyle(color); context.arc(x(index), y(point[key]), 3, 0, Math.PI * 2); context.fill() })
+      }
+      drawSeries('left_visual_acuity', '#8FBF9F')
+      drawSeries('right_visual_acuity', '#A9CBE8')
+    } else {
+      const point = points[0]
+      context.beginPath(); context.setFillStyle('#8FBF9F'); context.arc(x(0), y(point.left_visual_acuity), 3, 0, Math.PI * 2); context.fill()
+      context.beginPath(); context.setFillStyle('#A9CBE8'); context.arc(x(0), y(point.right_visual_acuity), 3, 0, Math.PI * 2); context.fill()
     }
-    context.setStrokeStyle('#ece9e0'); context.setLineWidth(1); context.beginPath(); context.moveTo(15, 105); context.lineTo(285, 105); context.stroke()
-    drawSeries('left_visual_acuity', '#8FBF9F')
-    drawSeries('right_visual_acuity', '#A9CBE8')
+    context.setFillStyle('#999999'); context.setFontSize(10); context.setTextAlign('center')
+    points.forEach((_point, index) => { context.fillText(`第${index + 1}次`, x(index), axisY + 18) })
     context.draw()
   },
 
   switchProfile() { openProfileSwitcher('/pages/vision/index') },
-  goTrend() { wx.navigateTo({ url: '/pages/vision-trend/index' }) },
   onShareAppMessage() {
     return { title: '户眼侠 - 记录孩子视力变化', path: '/pages/record/index' }
   },
