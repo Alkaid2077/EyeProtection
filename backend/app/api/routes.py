@@ -81,8 +81,6 @@ from app.services.weather import get_weather_provider
 
 router = APIRouter()
 _voice_last_request: dict[int, float] = {}
-_audio_cache: dict[str, tuple[bytes, str]] = {}
-_audio_cache_max_entries = 50
 logger = logging.getLogger(__name__)
 
 
@@ -114,11 +112,10 @@ async def _synthesize_report_audio(
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
     effective_date = target_date or date.today()
-    cache_key = f"{profile_id}:{period_type}:{effective_date.isoformat()}"
-    cached = _audio_cache.get(cache_key)
-    if cached is not None:
-        logger.info("tts_cache_hit", extra={"event": "tts_cache_hit", "cache_key": cache_key})
-        return cached
+    # Report audio is synthesized fresh on every request: the spoken text
+    # depends on the profile goal and the latest outdoor logs, so any cached
+    # MP3 would go stale the moment those change. Edge TTS is free and fast
+    # enough for this small household-scale app.
     report = await build_period_report(
         db,
         profile,
@@ -142,10 +139,6 @@ async def _synthesize_report_audio(
     except Exception as exc:
         logger.exception("tts_unexpected_failure")
         raise HTTPException(status_code=503, detail="报告语音服务暂不可用") from exc
-    if len(_audio_cache) >= _audio_cache_max_entries:
-        oldest_key = next(iter(_audio_cache))
-        _audio_cache.pop(oldest_key, None)
-    _audio_cache[cache_key] = (audio, media_type)
     return audio, media_type
 
 
