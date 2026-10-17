@@ -1,28 +1,53 @@
 <view class="page">
   <view wx:if="{{loading}}" class="loading">加载中...</view>
 
-  <view wx:elif="{{logs.length === 0}}" class="empty">
-    <view class="empty-text">还没有户外记录</view>
-    <view class="empty-hint">在记录页添加第一条户外记录吧</view>
-  </view>
+  <block wx:else>
+    <!-- 日期筛选栏：选单日 = 按天筛选；选起止 = 按范围筛选 -->
+    <view class="filter-bar">
+      <picker mode="date" value="{{filterStart}}" bindchange="startDateChange" aria-label="选择开始日期">
+        <view class="filter-picker {{filterStart ? 'active' : ''}}">{{filterStart || '开始日期'}}</view>
+      </picker>
+      <text class="filter-sep">至</text>
+      <picker mode="date" value="{{filterEnd}}" bindchange="endDateChange" aria-label="选择结束日期">
+        <view class="filter-picker {{filterEnd ? 'active' : ''}}">{{filterEnd || '结束日期'}}</view>
+      </picker>
+      <view class="filter-clear" wx:if="{{filterActive}}" bindtap="clearFilter" aria-label="清除日期筛选">清除</view>
+    </view>
 
-  <view wx:else class="log-list">
-    <view wx:for="{{logs}}" wx:key="id" class="log-card">
-      <view class="log-header">
-        <view class="log-date">{{item.date}}</view>
-        <view class="log-duration">{{item.duration_minutes}} 分钟</view>
-      </view>
-      <view wx:if="{{item.start_time && item.end_time}}" class="log-time">
-        {{item.start_time}} - {{item.end_time}}
-      </view>
-      <view wx:if="{{item.location_text}}" class="log-location">{{item.location_text}}</view>
-      <view wx:if="{{item.activity_type}}" class="log-activity">{{item.activity_type}}</view>
-      <view class="log-actions">
-        <button class="text-action" data-id="{{item.id}}" bindtap="edit">编辑</button>
-        <button class="text-action danger" data-id="{{item.id}}" bindtap="remove">删除</button>
+    <view wx:if="{{groups.length === 0}}" class="empty">
+      <view class="empty-text">{{filterActive ? '这段时间没有户外记录' : '还没有户外记录'}}</view>
+      <view class="empty-hint">{{filterActive ? '换个日期范围试试，或清除筛选' : '在记录页添加第一条户外记录吧'}}</view>
+    </view>
+
+    <view wx:else class="log-list">
+      <view class="log-group" wx:for="{{groups}}" wx:key="date">
+        <view class="group-head" bindtap="toggleGroup" data-date="{{item.date}}" aria-label="{{item.expanded ? '收起' : '展开'}} {{item.date}} 的户外记录">
+          <view class="group-head-left">
+            <view class="group-date">{{item.date}}</view>
+            <view class="group-count">{{item.logs.length}} 条记录</view>
+          </view>
+          <view class="group-head-right">
+            <view class="group-total">{{item.totalMinutes}} 分钟</view>
+            <view class="group-arrow {{item.expanded ? 'open' : ''}}">›</view>
+          </view>
+        </view>
+        <view wx:if="{{item.expanded}}" class="group-logs">
+          <view class="log-card" wx:for="{{item.logs}}" wx:for-item="log" wx:key="id">
+            <view class="log-header">
+              <view class="log-time">{{log.start_time || '--:--'}} - {{log.end_time || '--:--'}}</view>
+              <view class="log-duration">{{log.duration_minutes}} 分钟</view>
+            </view>
+            <view wx:if="{{log.location_text}}" class="log-location">📍 {{log.location_text}}</view>
+            <view wx:if="{{log.activity_type}}" class="log-activity">{{log.activity_type}}</view>
+            <view class="log-actions">
+              <button class="text-action" data-id="{{log.id}}" bindtap="edit" aria-label="编辑这条记录">编辑</button>
+              <button class="text-action danger" data-id="{{log.id}}" bindtap="remove" aria-label="删除这条记录">删除</button>
+            </view>
+          </view>
+        </view>
       </view>
     </view>
-  </view>
+  </block>
 
   <view class="modal-mask" wx:if="{{showEditor}}">
     <view class="modal-sheet">
