@@ -211,7 +211,7 @@ Page({
       context.beginPath(); context.setFillStyle('#A9CBE8'); context.arc(x(0), y(point.right_visual_acuity), 3, 0, Math.PI * 2); context.fill()
     }
     context.setFillStyle('#999999'); context.setFontSize(10); context.setTextAlign('center')
-    points.forEach((_point, index) => { context.fillText(`第${index + 1}次`, x(index), axisY + 18) })
+    points.forEach((_point, index) => { context.fillText(`${index + 1}`, x(index), axisY + 18) })
     context.draw()
   },
 
