@@ -35,12 +35,14 @@
     <view class="form-actions"><button class="primary save" loading="{{saving}}" disabled="{{saving}}" bindtap="save">{{editingId ? '保存修改' : '保存记录'}}</button><button class="secondary reset" wx:if="{{editingId}}" bindtap="startNew">取消编辑</button></view>
   </view>
 
-  <view class="trend-entry" bindtap="goTrend">
-    <view>
-      <view class="section-title">视力趋势</view>
-      <view class="muted">查看裸眼视力变化曲线</view>
+  <view class="trend-section">
+    <view class="section-title">视力趋势</view>
+    <view class="legend">
+      <view class="legend-item"><view class="dot left-dot"></view><text>左眼</text></view>
+      <view class="legend-item"><view class="dot right-dot"></view><text>右眼</text></view>
     </view>
-    <view class="arrow">›</view>
+    <canvas canvas-id="vision-trend" class="trend-canvas"></canvas>
+    <view wx:if="{{!trendPoints.length}}" class="empty-note">还没有趋势数据，保存一次检查记录后即可查看。</view>
   </view>
 
   <view class="history-section">
