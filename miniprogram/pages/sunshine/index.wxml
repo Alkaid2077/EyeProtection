@@ -39,7 +39,6 @@
   <view class="today-records-section">
     <view class="today-records-head">
       <view class="section-title">今日户外记录</view>
-      <button class="history-link" bindtap="openHistory" aria-label="查看往期户外记录">查看往期记录 ›</button>
     </view>
     <view class="today-record" wx:for="{{todayLogs}}" wx:key="id" data-id="{{item.id}}" bindtap="editTodayLog" aria-label="点击修改这条户外记录">
       <view class="today-record-main">
@@ -52,6 +51,7 @@
       </view>
     </view>
     <view class="muted today-records-empty" wx:if="{{!bootstrapping && !todayLogs.length}}">今天还没有户外记录，带娃出门活动一下吧。</view>
+    <button class="history-link" bindtap="openHistory" aria-label="查看往期户外记录">查看往期记录 ›</button>
   </view>
 
   <button class="share-link" bindtap="openShareCard" aria-label="生成不含儿童敏感信息的分享卡片">分享户外进步 ↗</button>
