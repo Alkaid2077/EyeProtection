@@ -1,244 +1,100 @@
-import { createOutdoorLog, deleteOutdoorLog, getOutdoorLogs, updateOutdoorLog } from '../../services/api'
-import type { OutdoorLog } from '../../types/models'
-import { localDate } from '../../utils/date'
+<view class="page">
+  <view wx:if="{{loading}}" class="loading">加载中...</view>
 
-type OutdoorForm = {
-  date: string
-  duration_minutes: string
-  start_time: string
-  end_time: string
-  location_text: string
-  activity_type: string
-}
+  <block wx:else>
+    <!-- 日期筛选栏：选单日 = 按天筛选；选起止 = 按范围筛选 -->
+    <view class="filter-bar">
+      <picker mode="date" value="{{filterStart}}" bindchange="startDateChange" aria-label="选择开始日期">
+        <view class="filter-picker {{filterStart ? 'active' : ''}}">{{filterStart || '开始日期'}}</view>
+      </picker>
+      <text class="filter-sep">至</text>
+      <picker mode="date" value="{{filterEnd}}" bindchange="endDateChange" aria-label="选择结束日期">
+        <view class="filter-picker {{filterEnd ? 'active' : ''}}">{{filterEnd || '结束日期'}}</view>
+      </picker>
+      <view class="filter-clear" wx:if="{{filterActive}}" bindtap="clearFilter" aria-label="清除日期筛选">清除</view>
+    </view>
 
-type LogGroup = {
-  date: string
-  totalMinutes: number
-  expanded: boolean
-  logs: OutdoorLog[]
-}
+    <view wx:if="{{groups.length === 0}}" class="empty">
+      <view class="empty-text">{{filterActive ? '这段时间没有户外记录' : '还没有户外记录'}}</view>
+      <view class="empty-hint">{{filterActive ? '换个日期范围试试，或清除筛选' : '在记录页添加第一条户外记录吧'}}</view>
+    </view>
 
-function emptyForm(): OutdoorForm {
-  return { date: localDate(), duration_minutes: '', start_time: '', end_time: '', location_text: '', activity_type: '' }
-}
+    <view wx:else class="log-list">
+      <view class="log-group" wx:for="{{groups}}" wx:key="date">
+        <view class="group-head" bindtap="toggleGroup" data-date="{{item.date}}" aria-label="{{item.expanded ? '收起' : '展开'}} {{item.date}} 的户外记录">
+          <view class="group-head-left">
+            <view class="group-date">{{item.date}}</view>
+            <view class="group-count">{{item.logs.length}} 条记录</view>
+          </view>
+          <view class="group-head-right">
+            <view class="group-total">{{item.totalMinutes}} 分钟</view>
+            <view class="group-arrow {{item.expanded ? 'open' : ''}}">›</view>
+          </view>
+        </view>
+        <view wx:if="{{item.expanded}}" class="group-logs">
+          <view class="log-card" wx:for="{{item.logs}}" wx:for-item="log" wx:key="id">
+            <view class="log-header">
+              <view class="log-time">{{log.start_time || '--:--'}} - {{log.end_time || '--:--'}}</view>
+              <view class="log-duration">{{log.duration_minutes}} 分钟</view>
+            </view>
+            <view wx:if="{{log.location_text}}" class="log-location">📍 {{log.location_text}}</view>
+            <view wx:if="{{log.activity_type}}" class="log-activity">{{log.activity_type}}</view>
+            <view class="log-actions">
+              <button class="text-action" data-id="{{log.id}}" bindtap="edit" aria-label="编辑这条记录">编辑</button>
+              <button class="text-action danger" data-id="{{log.id}}" bindtap="remove" aria-label="删除这条记录">删除</button>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
 
-function formFromLog(log: OutdoorLog): OutdoorForm {
-  return {
-    date: log.date,
-    duration_minutes: String(log.duration_minutes),
-    start_time: log.start_time || '',
-    end_time: log.end_time || '',
-    location_text: log.location_text || '',
-    activity_type: log.activity_type || '',
-  }
-}
+  <view class="modal-mask" wx:if="{{showEditor}}">
+    <view class="modal-sheet">
+      <view class="modal-title">{{editingId ? '编辑记录' : '新建记录'}}</view>
 
-function groupLogs(logs: OutdoorLog[], expandedDate: string): LogGroup[] {
-  const byDate: Record<string, OutdoorLog[]> = {}
-  logs.forEach((log) => {
-    const key = String(log.date || '')
-    if (!byDate[key]) byDate[key] = []
-    byDate[key].push(log)
-  })
-  return Object.keys(byDate)
-    .sort((a, b) => (a < b ? 1 : -1))
-    .map((date) => ({
-      date,
-      totalMinutes: byDate[date].reduce((sum, log) => sum + (log.duration_minutes || 0), 0),
-      expanded: date === expandedDate,
-      logs: byDate[date],
-    }))
-}
+      <view class="field">
+        <view class="label">日期</view>
+        <picker mode="date" value="{{form.date}}" bindchange="dateChange">
+          <view class="picker-value">{{form.date}}</view>
+        </picker>
+      </view>
 
-Page({
-  data: {
-    loading: true,
-    groups: [] as LogGroup[],
-    showEditor: false,
-    editingId: 0,
-    form: emptyForm(),
-    saving: false,
-    error: '',
-    filterStart: '',
-    filterEnd: '',
-    filterActive: false,
-  },
-  pendingEditId: 0,
+      <view class="field">
+        <view class="label">时长（分钟）</view>
+        <input class="input" type="number" value="{{form.duration_minutes}}" bindinput="input" data-field="duration_minutes" placeholder="例如：60" />
+      </view>
 
-  onLoad(options: any) {
-    this.pendingEditId = Number(options && options.edit) || 0
-  },
+      <view class="field">
+        <view class="label">开始时间（可选）</view>
+        <picker mode="time" value="{{form.start_time}}" bindchange="startTimeChange">
+          <view class="picker-value">{{form.start_time || '未设置'}}</view>
+        </picker>
+      </view>
 
-  onShow() { void this.load() },
+      <view class="field">
+        <view class="label">结束时间（可选）</view>
+        <picker mode="time" value="{{form.end_time}}" bindchange="endTimeChange">
+          <view class="picker-value">{{form.end_time || '未设置'}}</view>
+        </picker>
+      </view>
 
-  async load() {
-    this.setData({ loading: true, error: '' })
-    try {
-      const profileId = Number(wx.getStorageSync('profileId'))
-      if (!profileId) {
-        wx.redirectTo({ url: '/pages/profile/index' })
-        return
-      }
-      const allLogs = await getOutdoorLogs(profileId)
-      // 按筛选条件过滤
-      const filterStart = this.data.filterStart
-      const filterEnd = this.data.filterEnd
-      const filtered = filterStart || filterEnd
-        ? allLogs.filter((log) => {
-            const d = String(log.date || '')
-            return (!filterStart || d >= filterStart) && (!filterEnd || d <= filterEnd)
-          })
-        : allLogs
-      // 处理待展开的编辑目标
-      let expandedDate = ''
-      const pendingId = this.pendingEditId
-      if (pendingId) {
-        this.pendingEditId = 0
-        const pendingLog = filtered.find((item) => item.id === pendingId)
-        if (pendingLog) {
-          expandedDate = String(pendingLog.date || '')
-          this.setData({ form: formFromLog(pendingLog), editingId: pendingId, showEditor: true })
-        }
-      }
-      this.setData({ groups: groupLogs(filtered, expandedDate) })
-    } catch (error) {
-      this.setData({ error: (error as Error).message })
-    } finally {
-      this.setData({ loading: false })
-    }
-  },
+      <view class="field">
+        <view class="label">地点（可选）</view>
+        <input class="input" value="{{form.location_text}}" bindinput="input" data-field="location_text" placeholder="例如：小区公园" maxlength="100" />
+      </view>
 
-  toggleGroup(e: any) {
-    const date = e.currentTarget.dataset.date as string
-    const groups = this.data.groups.map((group: LogGroup) =>
-      group.date === date ? { ...group, expanded: !group.expanded } : group,
-    )
-    this.setData({ groups })
-  },
+      <view class="field">
+        <view class="label">活动类型（可选）</view>
+        <input class="input" value="{{form.activity_type}}" bindinput="input" data-field="activity_type" placeholder="例如：散步、跑步" maxlength="50" />
+      </view>
 
-  startDateChange(e: any) {
-    const filterStart = e.detail.value as string
-    this.setData({ filterStart, filterActive: !!(filterStart || this.data.filterEnd) }, () => void this.load())
-  },
+      <view class="modal-actions">
+        <button class="modal-btn cancel" bindtap="cancelEdit">取消</button>
+        <button class="modal-btn save" bindtap="save" disabled="{{saving}}">{{saving ? '保存中' : '保存'}}</button>
+      </view>
 
-  endDateChange(e: any) {
-    const filterEnd = e.detail.value as string
-    this.setData({ filterEnd, filterActive: !!(this.data.filterStart || filterEnd) }, () => void this.load())
-  },
-
-  clearFilter() {
-    this.setData({ filterStart: '', filterEnd: '', filterActive: false }, () => void this.load())
-  },
-
-  input(e: any) {
-    this.setData({ [`form.${e.currentTarget.dataset.field}`]: e.detail.value })
-  },
-
-  dateChange(e: any) {
-    this.setData({ 'form.date': e.detail.value })
-  },
-
-  startTimeChange(e: any) {
-    this.setData({ 'form.start_time': e.detail.value })
-  },
-
-  endTimeChange(e: any) {
-    this.setData({ 'form.end_time': e.detail.value })
-  },
-
-  edit(e: any) {
-    const id = Number(e.currentTarget.dataset.id)
-    const log = this.data.groups.flatMap((group: LogGroup) => group.logs).find((item: OutdoorLog) => item.id === id)
-    if (log) {
-      this.setData({ form: formFromLog(log), editingId: id, showEditor: true, error: '' })
-    }
-  },
-
-  remove(e: any) {
-    const id = Number(e.currentTarget.dataset.id)
-    wx.showModal({
-      title: '删除这条户外记录？',
-      content: '删除后无法恢复，请确认。',
-      confirmText: '删除',
-      confirmColor: '#9D3F35',
-      success: async (result: any) => {
-        if (!result.confirm) return
-        try {
-          await deleteOutdoorLog(id)
-          wx.showToast({ title: '已删除', icon: 'success' })
-          await this.load()
-        } catch (error) {
-          this.setData({ error: (error as Error).message })
-        }
-      },
-    })
-  },
-
-  cancelEdit() {
-    this.setData({ showEditor: false, editingId: 0, form: emptyForm(), error: '' })
-  },
-
-  async save() {
-    if (this.data.saving) return
-    const form = this.data.form
-    const duration = Number(form.duration_minutes)
-    if (!duration || duration <= 0) {
-      this.setData({ error: '请填写有效时长' })
-      return
-    }
-    if (!form.date) {
-      this.setData({ error: '请选择日期' })
-      return
-    }
-    if (form.start_time && form.end_time) {
-      const [startH, startM] = form.start_time.split(':').map(Number)
-      const [endH, endM] = form.end_time.split(':').map(Number)
-      const startMinutes = startH * 60 + startM
-      const endMinutes = endH * 60 + endM
-      if (endMinutes <= startMinutes) {
-        this.setData({ error: '结束时间必须晚于开始时间' })
-        return
-      }
-      if (endMinutes - startMinutes !== duration) {
-        this.setData({ error: '时长必须与开始和结束时间一致' })
-        return
-      }
-    }
-
-    this.setData({ saving: true, error: '' })
-    try {
-      const profileId = Number(wx.getStorageSync('profileId'))
-      const payload = {
-        profile_id: profileId,
-        date: form.date,
-        duration_minutes: duration,
-        start_time: form.start_time || null,
-        end_time: form.end_time || null,
-        location_text: form.location_text || null,
-        activity_type: form.activity_type || null,
-        source: 'manual' as const,
-      }
-
-      if (this.data.editingId) {
-        await updateOutdoorLog(this.data.editingId, {
-          date: form.date,
-          duration_minutes: duration,
-          start_time: form.start_time || null,
-          end_time: form.end_time || null,
-          location_text: form.location_text || null,
-          activity_type: form.activity_type || null,
-        })
-      } else {
-        await createOutdoorLog(payload)
-      }
-
-      wx.showToast({ title: this.data.editingId ? '已更新' : '已保存', icon: 'success' })
-      this.setData({ showEditor: false, editingId: 0, form: emptyForm() })
-      await this.load()
-    } catch (error) {
-      this.setData({ error: (error as Error).message })
-    } finally {
-      this.setData({ saving: false })
-    }
-  },
-})
+      <view class="error" wx:if="{{error}}">{{error}}</view>
+    </view>
+  </view>
+</view>
