@@ -44,7 +44,7 @@
 
     <!-- 周趋势折线图 -->
     <view class="chart-card" wx:if="{{activeTab === 'week' && weeklyTrendPoints.length >= 2}}">
-      <view class="card-title">近七天趋势</view>
+      <view class="card-title">本周趋势</view>
       <canvas id="weekly-trend" class="trend-canvas" canvas-id="weekly-trend"></canvas>
     </view>
     <view class="empty-note" wx:if="{{activeTab === 'week' && weeklyTrendPoints.length === 0}}">本周还没有户外记录</view>
@@ -53,7 +53,7 @@
     <view class="heatmap-card" wx:if="{{activeTab === 'month' && heatmapDays.length}}">
       <view class="card-title">{{heatmapYear}}年{{heatmapMonth}}月 · 户外热力图</view>
       <view class="heatmap-grid">
-        <view class="heatmap-weekday" wx:for="{{['日','一','二','三','四','五','六']}}" wx:key="*this">{{item}}</view>
+        <view class="heatmap-weekday" wx:for="{{['一','二','三','四','五','六','日']}}" wx:key="*this">{{item}}</view>
         <view class="heatmap-cell empty" wx:for="{{heatmapBlanks}}" wx:key="blank-{{index}}"></view>
         <view class="heatmap-cell {{item.level}}" wx:for="{{heatmapDays}}" wx:key="date">
           <view class="cell-minutes">{{item.hours}}</view>
@@ -81,9 +81,9 @@
       <view class="card-title">户外时段分布</view>
       <view class="time-dist-chart">
         <view class="time-dist-bar-wrap" wx:for="{{timeDistribution}}" wx:key="hour">
+          <view class="time-dist-value" wx:if="{{item.minutes > 0}}">{{item.minutes}}分</view>
           <view class="time-dist-bar" style="height: {{item.height}}rpx;"></view>
           <view class="time-dist-label">{{item.hour}}时</view>
-          <view class="time-dist-value">{{item.minutes}}分</view>
         </view>
       </view>
     </view>
