@@ -1,112 +1,244 @@
-import { getDailyMetrics, getOutdoorLogs, getProfiles, getWeatherRecommendation } from '../../services/api'
-import type { Profile, RecommendationSlot, WeatherRecommendation } from '../../types/models'
-import { openProfileSwitcher } from '../../utils/profile-navigation'
+import { createOutdoorLog, deleteOutdoorLog, getOutdoorLogs, updateOutdoorLog } from '../../services/api'
+import type { OutdoorLog } from '../../types/models'
 import { localDate } from '../../utils/date'
-import { getWeatherLocation } from '../../utils/location'
 
-interface DisplaySlot extends RecommendationSlot {
-  startLabel: string
-  endLabel: string
+type OutdoorForm = {
+  date: string
+  duration_minutes: string
+  start_time: string
+  end_time: string
+  location_text: string
+  activity_type: string
 }
 
-interface TodayLog {
-  id: number
-  duration_minutes: number
-  timeText: string
-  metaText: string
+type LogGroup = {
+  date: string
+  totalMinutes: number
+  expanded: boolean
+  logs: OutdoorLog[]
 }
 
-function shortTime(value: string): string {
-  return value && value.length >= 5 ? value.slice(0, 5) : value
+function emptyForm(): OutdoorForm {
+  return { date: localDate(), duration_minutes: '', start_time: '', end_time: '', location_text: '', activity_type: '' }
+}
+
+function formFromLog(log: OutdoorLog): OutdoorForm {
+  return {
+    date: log.date,
+    duration_minutes: String(log.duration_minutes),
+    start_time: log.start_time || '',
+    end_time: log.end_time || '',
+    location_text: log.location_text || '',
+    activity_type: log.activity_type || '',
+  }
+}
+
+function groupLogs(logs: OutdoorLog[], expandedDate: string): LogGroup[] {
+  const byDate: Record<string, OutdoorLog[]> = {}
+  logs.forEach((log) => {
+    const key = String(log.date || '')
+    if (!byDate[key]) byDate[key] = []
+    byDate[key].push(log)
+  })
+  return Object.keys(byDate)
+    .sort((a, b) => (a < b ? 1 : -1))
+    .map((date) => ({
+      date,
+      totalMinutes: byDate[date].reduce((sum, log) => sum + (log.duration_minutes || 0), 0),
+      expanded: date === expandedDate,
+      logs: byDate[date],
+    }))
 }
 
 Page({
   data: {
-    loading: false,
-    bootstrapping: true,
+    loading: true,
+    groups: [] as LogGroup[],
+    showEditor: false,
+    editingId: 0,
+    form: emptyForm(),
+    saving: false,
     error: '',
-    profile: null as Profile | null,
-    recommendation: null as WeatherRecommendation | null,
-    progressPercent: 0,
-    displaySlots: [] as DisplaySlot[],
-    todayLogs: [] as TodayLog[],
+    filterStart: '',
+    filterEnd: '',
+    filterActive: false,
   },
+  pendingEditId: 0,
+
+  onLoad(options: any) {
+    this.pendingEditId = Number(options && options.edit) || 0
+  },
+
   onShow() { void this.load() },
+
   async load() {
-    this.setData({ error: '' })
+    this.setData({ loading: true, error: '' })
     try {
-      const profiles = await getProfiles()
-      if (!profiles.length) {
-        wx.redirectTo({ url: '/pages/profile/create?first=1' })
+      const profileId = Number(wx.getStorageSync('profileId'))
+      if (!profileId) {
+        wx.redirectTo({ url: '/pages/profile/index' })
         return
       }
-      const selectedId = Number(wx.getStorageSync('profileId'))
-      const profile = profiles.find((item) => item.id === selectedId) || profiles[0]
-      wx.setStorageSync('profileId', profile.id)
-      this.setData({ profile, bootstrapping: false })
-      void this.loadTodayLogs(profile.id)
-      const location = await getWeatherLocation().catch(() => null)
-      let recommendation: WeatherRecommendation
-      try {
-        recommendation = await getWeatherRecommendation(profile.id, location || undefined)
-      } catch (_) {
-        const metrics = await getDailyMetrics(profile.id, localDate())
-        recommendation = {
-          profile_id: profile.id,
-          date: localDate(),
-          current_time: new Date().toISOString(),
-          outdoor_minutes: metrics.outdoor_minutes,
-          daily_goal_minutes: metrics.daily_goal_minutes,
-          remaining_minutes: metrics.remaining_minutes,
-          checkin_earned: metrics.outdoor_minutes >= 30,
-          location_available: !!location,
-          weather_available: false,
-          current_weather: null,
-          recommended_slots: [],
-          message: metrics.goal_met ? '今日户外目标已完成。天气建议暂时不可用，户外记录仍可正常使用。' : '天气建议暂时不可用，户外记录仍可正常使用。',
+      const allLogs = await getOutdoorLogs(profileId)
+      // 按筛选条件过滤
+      const filterStart = this.data.filterStart
+      const filterEnd = this.data.filterEnd
+      const filtered = filterStart || filterEnd
+        ? allLogs.filter((log) => {
+            const d = String(log.date || '')
+            return (!filterStart || d >= filterStart) && (!filterEnd || d <= filterEnd)
+          })
+        : allLogs
+      // 处理待展开的编辑目标
+      let expandedDate = ''
+      const pendingId = this.pendingEditId
+      if (pendingId) {
+        this.pendingEditId = 0
+        const pendingLog = filtered.find((item) => item.id === pendingId)
+        if (pendingLog) {
+          expandedDate = String(pendingLog.date || '')
+          this.setData({ form: formFromLog(pendingLog), editingId: pendingId, showEditor: true })
         }
       }
-      const progressPercent = recommendation.daily_goal_minutes > 0 ? Math.min(recommendation.outdoor_minutes / recommendation.daily_goal_minutes * 100, 100) : 0
-      const displaySlots: DisplaySlot[] = recommendation.recommended_slots.map((slot) => ({ ...slot, startLabel: this.formatTime(slot.start), endLabel: this.formatTime(slot.end) }))
-      this.setData({ recommendation, progressPercent, displaySlots })
+      this.setData({ groups: groupLogs(filtered, expandedDate) })
     } catch (error) {
-      this.setData({ error: (error as Error).message, bootstrapping: false })
+      this.setData({ error: (error as Error).message })
+    } finally {
+      this.setData({ loading: false })
     }
   },
-  async loadTodayLogs(profileId: number) {
-    try {
-      const logs = await getOutdoorLogs(profileId)
-      const today = localDate()
-      const todayLogs: TodayLog[] = logs
-        .filter((log) => log.date === today)
-        .map((log) => ({
-          id: log.id,
-          duration_minutes: log.duration_minutes || 0,
-          timeText: log.start_time && log.end_time ? `${shortTime(log.start_time)}–${shortTime(log.end_time)}` : '未填时间段',
-          metaText: [log.activity_type, log.location_text].filter(Boolean).join(' · '),
-        }))
-      this.setData({ todayLogs })
-    } catch (e) {
-      console.error('today_logs_load_failed', e)
-    }
+
+  toggleGroup(e: any) {
+    const date = e.currentTarget.dataset.date as string
+    const groups = this.data.groups.map((group: LogGroup) =>
+      group.date === date ? { ...group, expanded: !group.expanded } : group,
+    )
+    this.setData({ groups })
   },
-  switchProfile() { openProfileSwitcher('/pages/sunshine/index') },
-  openRecord() { wx.switchTab({ url: '/pages/record/index' }) },
-  openLeaderboard() { wx.navigateTo({ url: '/pages/leaderboard/index' }) },
-  openHistory() { wx.navigateTo({ url: '/pages/outdoor-history/index' }) },
-  openShareCard() { wx.navigateTo({ url: '/pages/share-card/index' }) },
-  editTodayLog(e: any) {
+
+  startDateChange(e: any) {
+    const filterStart = e.detail.value as string
+    this.setData({ filterStart, filterActive: !!(filterStart || this.data.filterEnd) }, () => void this.load())
+  },
+
+  endDateChange(e: any) {
+    const filterEnd = e.detail.value as string
+    this.setData({ filterEnd, filterActive: !!(this.data.filterStart || filterEnd) }, () => void this.load())
+  },
+
+  clearFilter() {
+    this.setData({ filterStart: '', filterEnd: '', filterActive: false }, () => void this.load())
+  },
+
+  input(e: any) {
+    this.setData({ [`form.${e.currentTarget.dataset.field}`]: e.detail.value })
+  },
+
+  dateChange(e: any) {
+    this.setData({ 'form.date': e.detail.value })
+  },
+
+  startTimeChange(e: any) {
+    this.setData({ 'form.start_time': e.detail.value })
+  },
+
+  endTimeChange(e: any) {
+    this.setData({ 'form.end_time': e.detail.value })
+  },
+
+  edit(e: any) {
     const id = Number(e.currentTarget.dataset.id)
-    if (id) wx.navigateTo({ url: `/pages/outdoor-history/index?edit=${id}` })
+    const log = this.data.groups.flatMap((group: LogGroup) => group.logs).find((item: OutdoorLog) => item.id === id)
+    if (log) {
+      this.setData({ form: formFromLog(log), editingId: id, showEditor: true, error: '' })
+    }
   },
-  formatTime(e: any) {
-    const value = String(e || '')
-    return value.length >= 16 ? value.slice(11, 16) : value
+
+  remove(e: any) {
+    const id = Number(e.currentTarget.dataset.id)
+    wx.showModal({
+      title: '删除这条户外记录？',
+      content: '删除后无法恢复，请确认。',
+      confirmText: '删除',
+      confirmColor: '#9D3F35',
+      success: async (result: any) => {
+        if (!result.confirm) return
+        try {
+          await deleteOutdoorLog(id)
+          wx.showToast({ title: '已删除', icon: 'success' })
+          await this.load()
+        } catch (error) {
+          this.setData({ error: (error as Error).message })
+        }
+      },
+    })
   },
-  onShareAppMessage() {
-    return { title: '户眼侠 - 遛娃必备！每天户外2小时，孩子眼睛更健康', path: '/pages/record/index' }
+
+  cancelEdit() {
+    this.setData({ showEditor: false, editingId: 0, form: emptyForm(), error: '' })
   },
-  onShareTimeline() {
-    return { title: '户眼侠 - 遛娃必备！每天户外2小时，孩子眼睛更健康', query: '' }
+
+  async save() {
+    if (this.data.saving) return
+    const form = this.data.form
+    const duration = Number(form.duration_minutes)
+    if (!duration || duration <= 0) {
+      this.setData({ error: '请填写有效时长' })
+      return
+    }
+    if (!form.date) {
+      this.setData({ error: '请选择日期' })
+      return
+    }
+    if (form.start_time && form.end_time) {
+      const [startH, startM] = form.start_time.split(':').map(Number)
+      const [endH, endM] = form.end_time.split(':').map(Number)
+      const startMinutes = startH * 60 + startM
+      const endMinutes = endH * 60 + endM
+      if (endMinutes <= startMinutes) {
+        this.setData({ error: '结束时间必须晚于开始时间' })
+        return
+      }
+      if (endMinutes - startMinutes !== duration) {
+        this.setData({ error: '时长必须与开始和结束时间一致' })
+        return
+      }
+    }
+
+    this.setData({ saving: true, error: '' })
+    try {
+      const profileId = Number(wx.getStorageSync('profileId'))
+      const payload = {
+        profile_id: profileId,
+        date: form.date,
+        duration_minutes: duration,
+        start_time: form.start_time || null,
+        end_time: form.end_time || null,
+        location_text: form.location_text || null,
+        activity_type: form.activity_type || null,
+        source: 'manual' as const,
+      }
+
+      if (this.data.editingId) {
+        await updateOutdoorLog(this.data.editingId, {
+          date: form.date,
+          duration_minutes: duration,
+          start_time: form.start_time || null,
+          end_time: form.end_time || null,
+          location_text: form.location_text || null,
+          activity_type: form.activity_type || null,
+        })
+      } else {
+        await createOutdoorLog(payload)
+      }
+
+      wx.showToast({ title: this.data.editingId ? '已更新' : '已保存', icon: 'success' })
+      this.setData({ showEditor: false, editingId: 0, form: emptyForm() })
+      await this.load()
+    } catch (error) {
+      this.setData({ error: (error as Error).message })
+    } finally {
+      this.setData({ saving: false })
+    }
   },
 })
