@@ -26,7 +26,7 @@
 .weather-note { margin-top: 20rpx; font-size: 24rpx; line-height: 1.5; }
 .today-records-section { padding: 42rpx 0; border-bottom: 1rpx solid #ece9e0; }
 .today-records-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
-.history-link { min-height: 56rpx; margin: 0; padding: 4rpx 16rpx; background: transparent; color: #6b501d; font-size: 24rpx; line-height: 1.6; }
+.history-link { min-height: 72rpx; margin: 24rpx auto 0; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; text-align: center; display: block; }
 .history-link::after { border: 0; }
 .today-record { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; margin-top: 20rpx; padding: 22rpx 24rpx; background: #faf9f5; border-radius: 20rpx; }
 .today-record-main { flex: 1; min-width: 0; }
