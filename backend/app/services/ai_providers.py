@@ -90,12 +90,13 @@ class FakeLLMProvider(LLMProvider):
         return parse_outdoor_text(text).model_dump(mode="json")
 
     async def generate_report(self, metrics: dict) -> str:
+        period_label = "本周" if metrics.get("period_type") == "week" else "本月"
         total = int(metrics.get("outdoor_total_minutes", 0))
         goals = int(metrics.get("goal_days", 0))
         checkins = int(metrics.get("checkin_days", 0))
         if total == 0:
-            return "这段时间还没有户外记录，可以从一次轻松的户外活动开始。"
-        return f"这段时间共记录 {total} 分钟户外活动，其中 {goals} 天达到每日目标，{checkins} 天获得有效打卡。"
+            return f"{period_label}还没有户外记录，可以从一次轻松的户外活动开始。"
+        return f"{period_label}共记录 {total} 分钟户外活动，其中 {goals} 天达到每日目标，{checkins} 天获得有效打卡。"
 
 
 class FakeTTSProvider(TTSProvider):
@@ -416,6 +417,8 @@ class OpenAICompatibleLLMProvider(LLMProvider):
         system_prompt = (
             "你只负责解释已经计算好的儿童户外行为统计。只根据输入数字写不超过两句的中性中文。"
             "不得重算、修改或补充数字，不得诊断近视，不得建立因果关系，不得生成医疗建议。"
+            "开头必须按输入数据中的 period_type 字段称呼周期：period_type 为 week 时说\"本周\"，"
+            "为 month 时说\"本月\"；不得把月度数据说成本周，也不要使用\"这段时间\"等模糊说法。"
         )
         payload = {
             "model": self.settings.llm_model,
