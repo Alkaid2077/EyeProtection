@@ -89,7 +89,7 @@
     </view>
 
     <view class="comparison">{{comparisonText}}</view>
-    <button class="report-audio" bindtap="toggleReportAudio" disabled="{{audioState === 'loading'}}" aria-label="播放或暂停当前报告语音"><text>{{audioState === 'loading' ? '正在准备语音…' : audioState === 'playing' ? '暂停报告语音' : audioState === 'paused' ? '继续播放报告语音' : audioState === 'unavailable' ? '重试报告语音' : '听报告'}}</text></button>
+    <button class="report-audio" bindtap="toggleReportAudio" disabled="{{audioState === 'loading'}}" aria-label="播放或暂停当前报告语音"><text>{{audioState === 'loading' ? '正在准备语音…' : audioState === 'playing' ? '暂停报告语音' : audioState === 'paused' ? '继续播放报告语音' : audioState === 'unavailable' ? '重试报告语音' : (activeTab === 'week' ? '听本周报告' : '听本月报告')}}</text></button>
   </block>
 
   <button class="share-entry" bindtap="openShareCard" aria-label="生成不含儿童敏感信息的分享卡片">
