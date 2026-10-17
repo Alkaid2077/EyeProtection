@@ -48,7 +48,7 @@ Page({
       const location = await getWeatherLocation().catch(() => null)
       let recommendation: WeatherRecommendation
       try {
-        recommendation = await getWeatherRecommendation(profile.id, location)
+        recommendation = await getWeatherRecommendation(profile.id, location || undefined)
       } catch (_) {
         const metrics = await getDailyMetrics(profile.id, localDate())
         recommendation = {
