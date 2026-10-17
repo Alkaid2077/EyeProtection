@@ -36,7 +36,7 @@
   </view>
 
   <view class="trend-section">
-    <view class="section-title">视力趋势</view>
+    <view class="section-title">视力趋势（近7次）</view>
     <view class="legend">
       <view class="legend-item"><view class="dot left-dot"></view><text>左眼</text></view>
       <view class="legend-item"><view class="dot right-dot"></view><text>右眼</text></view>
