@@ -38,7 +38,7 @@
               <view class="log-duration">{{log.duration_minutes}} 分钟</view>
             </view>
             <view wx:if="{{log.location_text}}" class="log-location">📍 {{log.location_text}}</view>
-            <view wx:if="{{log.activity_type}}" class="log-activity">{{log.activity_type}}</view>
+            <view wx:if="{{log.activity_type}}" class="log-activity">🏃 {{log.activity_type}}</view>
             <view class="log-actions">
               <button class="text-action" data-id="{{log.id}}" bindtap="edit" aria-label="编辑这条记录">编辑</button>
               <button class="text-action danger" data-id="{{log.id}}" bindtap="remove" aria-label="删除这条记录">删除</button>
