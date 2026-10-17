@@ -25,7 +25,8 @@ function buildHeatmap(logs: OutdoorLog[], year: number, month: number) {
   })
   const firstDay = new Date(year, month - 1, 1)
   const daysInMonth = new Date(year, month, 0).getDate()
-  const blanks = firstDay.getDay()
+  // 周一作为一周第一列：周日=0 → 0，周一=1 → 1，… 周六=6 → 6
+  const blanks = (firstDay.getDay() + 6) % 7
   const days: HeatmapDay[] = []
   for (let d = 1; d <= daysInMonth; d++) {
     const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
@@ -228,7 +229,7 @@ Page({
   },
 
   async drawWeeklyTrend() {
-    const points = this.data.weeklyTrendPoints
+    const points: { date: string; minutes: number }[] = this.data.weeklyTrendPoints
     if (points.length < 2) return
     const { width: W, height: H } = await this.queryCanvasSize('weekly-trend')
     const ctx = wx.createCanvasContext('weekly-trend', this)
@@ -283,7 +284,7 @@ Page({
   },
 
   async drawTrend() {
-    const points = this.data.trendPoints
+    const points: { date: string; minutes: number }[] = this.data.trendPoints
     if (points.length < 2) return
     const { width: W, height: H } = await this.queryCanvasSize('monthly-trend')
     const ctx = wx.createCanvasContext('monthly-trend', this)
