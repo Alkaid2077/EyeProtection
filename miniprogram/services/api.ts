@@ -168,30 +168,14 @@ export function ensureAuth(): Promise<void> {
     if (String(wx.getStorageSync('accessToken') || '').startsWith('dev:')) wx.removeStorageSync('accessToken')
     if (wx.getStorageSync('accessToken')) return Promise.resolve()
     if (!authInFlight) {
+      // wx.login 的 code 是一次性的: 若首次 /auth/wechat 实际到达了服务端但响应丢失,
+      // 用同一个 code 重试必被微信拒(40029)。因此把"重新 wx.login 取新 code + 换 code 请求"
+      // 整体作为重试单元, 每次重试都拿新 code; authInFlight 并发保护不变。
       authInFlight = withRetry(
-        () => new Promise<string>((resolve, reject) => {
-          wx.login({
-            success: (loginResult: any) => loginResult.code
-              ? resolve(loginResult.code)
-              : reject(new Error('微信登录未取得临时凭证，请重试')),
-            fail: () => {
-              const failed = new Error('微信登录失败，请检查网络后重试')
-              ;(failed as any).retryable = true
-              reject(failed)
-            },
-          })
-        }),
+        () => loginWechatOnce(),
         (error) => Boolean(error?.retryable),
         LOGIN_RETRY,
-      )
-        .then((code) => request<{ access_token: string }>({
-          url: '/auth/wechat',
-          method: 'POST',
-          data: { code },
-          header: { Authorization: '' },
-        }))
-        .then((result) => { wx.setStorageSync('accessToken', result.access_token) })
-        .finally(() => { authInFlight = null })
+      ).finally(() => { authInFlight = null })
     }
     return authInFlight
   }
@@ -202,6 +186,34 @@ export function ensureAuth(): Promise<void> {
       .finally(() => { authInFlight = null })
   }
   return authInFlight
+}
+
+/** 单次 wx.login 取临时 code; 网络层失败打 retryable 标记供外层重试 */
+function wxLoginCodeOnce(): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    wx.login({
+      success: (loginResult: any) => loginResult.code
+        ? resolve(loginResult.code)
+        : reject(new Error('微信登录未取得临时凭证，请重试')),
+      fail: () => {
+        const failed = new Error('微信登录失败，请检查网络后重试')
+        ;(failed as any).retryable = true
+        reject(failed)
+      },
+    })
+  })
+}
+
+/** 一次完整的微信登录: 取新 code -> 换 token -> 落库存储 */
+async function loginWechatOnce(): Promise<void> {
+  const code = await wxLoginCodeOnce()
+  const result = await request<{ access_token: string }>({
+    url: '/auth/wechat',
+    method: 'POST',
+    data: { code },
+    header: { Authorization: '' },
+  })
+  wx.setStorageSync('accessToken', result.access_token)
 }
 
 async function ready(): Promise<void> { await ensureAuth() }

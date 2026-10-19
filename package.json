@@ -8,6 +8,7 @@
     "test:exercise": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/types/models.ts miniprogram/types/global.d.ts miniprogram/utils/exercise.ts && node miniprogram/utils/exercise.test.cjs",
     "test:child-voice": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/types/models.ts miniprogram/types/global.d.ts miniprogram/utils/child-voice.ts && node miniprogram/utils/child-voice.test.cjs",
     "test:runtime": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/types/global.d.ts miniprogram/config/runtime.ts && node miniprogram/config/runtime.test.cjs",
+    "test:retry": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/utils/retry.ts && node miniprogram/utils/retry.test.cjs",
     "test:share-card": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/utils/share-card.ts && node miniprogram/utils/share-card.test.cjs",
     "test:wxml": "node scripts/check-wxml.cjs",
     "test:age": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/utils/age.ts && node miniprogram/utils/age.test.cjs",

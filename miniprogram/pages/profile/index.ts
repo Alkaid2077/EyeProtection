@@ -113,11 +113,23 @@ Page({
           try {
             let dataUrl: string
             try {
-              // 先走 canvas 压缩到 ≤144px; 个别低版本基础库不支持时退回原图 base64
-              // (后端 avatar_url 上限已放宽到 400KB 兜底, 不至于再直接 422)
+              // 先走 canvas 压缩到 ≤144px
               dataUrl = await compressAvatarDataUrl(path)
             } catch (_) {
-              dataUrl = await readFileAsDataUrl(path)
+              // canvas 不可用时: wx.compressImage 再兜一道(quality 40), 仍不行才回原图 base64
+              let fallbackPath = path
+              try {
+                const compressed: any = await new Promise((resolve, reject) => {
+                  wx.compressImage({ src: path, quality: 40, compressedWidth: 200, success: resolve, fail: reject })
+                })
+                if (compressed && compressed.tempFilePath) fallbackPath = compressed.tempFilePath
+              } catch (_) { /* 压缩失败用原图 */ }
+              dataUrl = await readFileAsDataUrl(fallbackPath)
+            }
+            // 三道压缩都失败时, 原图仍可能超后端 400KB 上限: 提前拦截给友好提示, 而不是裸 422
+            if (dataUrl.length > 400000) {
+              wx.showToast({ title: '这张图太大啦，请换一张试试', icon: 'none', duration: 2500 })
+              return
             }
             this.setData({ tempAvatar: dataUrl })
             wx.showToast({ title: '头像已选，点下方昵称框', icon: 'none', duration: 1500 })

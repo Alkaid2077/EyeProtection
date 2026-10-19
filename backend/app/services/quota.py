@@ -34,7 +34,7 @@ def quota(db: Session, user_id: int) -> tuple[int, int]:
 def ensure_available(db: Session, user_id: int) -> None:
     used, limit = quota(db, user_id)
     if used >= limit:
-        raise ValueError("今日 AI 语音次数已用完，仍可使用手动记录或户外计时。")
+        raise ValueError("今日智能语音次数已用完，仍可使用手动记录或户外计时。")
 
 
 def consume(db: Session, user_id: int) -> tuple[int, int]:
@@ -48,7 +48,7 @@ def consume(db: Session, user_id: int) -> tuple[int, int]:
     )
     if result.rowcount != 1:
         db.rollback()
-        raise ValueError("今日 AI 语音次数已用完，仍可使用手动记录或户外计时。")
+        raise ValueError("今日智能语音次数已用完，仍可使用手动记录或户外计时。")
     db.commit()
     used = db.scalar(select(AIUsage.voice_parse_count).where(AIUsage.id == usage.id))
     return int(used or 0), limit
