@@ -707,7 +707,7 @@ async def _voice_response_async(db, user_id: int, profile_id: int, text: str) ->
                     "error_type": type(exc).__name__,
                 },
             )
-            raise HTTPException(status_code=502, detail="AI 解析服务暂不可用，请稍后再试") from exc
+            raise HTTPException(status_code=502, detail="智能解析服务暂不可用，请稍后再试") from exc
     if result.intent == "outdoor_log" and not result.needs_clarification:
         try:
             used, limit = consume(db, user_id)

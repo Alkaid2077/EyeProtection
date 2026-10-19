@@ -375,7 +375,7 @@ class OpenAICompatibleLLMProvider(LLMProvider):
     async def parse_outdoor_log(self, text: str, context: dict) -> dict:
         api_key = self.settings.ai_api_key.get_secret_value() if self.settings.ai_api_key else ""
         if not api_key or not self.settings.llm_model:
-            raise ProviderError("AI 解析服务尚未配置")
+            raise ProviderError("智能解析服务尚未配置")
         schema = OutdoorParseResult.model_json_schema()
         system_prompt = (
             "你只从儿童户外活动语音中提取 duration_minutes（分钟），不进行通用聊天、医疗诊断或统计计算。"
@@ -408,7 +408,7 @@ class OpenAICompatibleLLMProvider(LLMProvider):
                 parsed = json.loads(content)
                 return OutdoorParseResult.model_validate(parsed).model_dump(mode="json")
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as exc:
-            raise ProviderError("AI 解析服务暂不可用，请稍后再试") from exc
+            raise ProviderError("智能解析服务暂不可用，请稍后再试") from exc
 
     async def generate_report(self, metrics: dict) -> str:
         api_key = self.settings.ai_api_key.get_secret_value() if self.settings.ai_api_key else ""

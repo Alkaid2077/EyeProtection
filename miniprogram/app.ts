@@ -6,8 +6,19 @@ App({
     const runtime = getRuntimeConfig()
     if (runtime.transport === 'cloud') {
       wx.cloud?.init?.({ env: runtime.cloudEnvId, traceUser: true })
+      void ensureAuth().catch(() => undefined)
+      // 令牌已缓存时 ensureAuth 不会发任何请求; 而云托管空闲缩容后容器是冷的,
+      // 用户首个真实请求(如 getMe)会撞上冷启动超时。这里用不查库的健康检查接口
+      // 静默唤醒容器, 失败/超时都忽略(真实请求另有 withRetry 兜底)。
+      void wx.cloud?.callContainer?.({
+        config: { env: runtime.cloudEnvId },
+        path: '/health/live',
+        method: 'GET',
+        header: { 'X-WX-SERVICE': runtime.cloudServiceName },
+      }).catch(() => undefined)
+    } else {
+      void ensureAuth().catch(() => undefined)
     }
-    void ensureAuth().catch(() => undefined)
     this.checkUpdate()
   },
   checkUpdate() {

@@ -1,7 +1,29 @@
 import type { AIQuota, DailyMetrics, DailyReport, ExerciseContent, ExerciseLog, ExercisePlan, KnowledgeCard, Me, MonthlyLeaderboard, OutdoorLog, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
 import { getRuntimeConfig, networkFailureMessage, requestTimeoutFor } from '../config/runtime'
+import { withRetry } from '../utils/retry'
 
 let authInFlight: Promise<void> | null = null
+
+// 普通业务请求的重试策略: 首次 + 1 次重试, 退避 800ms。
+// 云托管冷启动时第一个请求经常超时/5xx, 此时实例正在拉起, 短退避后重试即可命中已热实例。
+const DEFAULT_HTTP_RETRY = { maxAttempts: 2, baseDelayMs: 800, maxDelayMs: 2000 }
+// wx.login 偶发失败(弱网/微信侧抖动)时也值得快速重试一次。
+const LOGIN_RETRY = { maxAttempts: 2, baseDelayMs: 500, maxDelayMs: 1000 }
+
+/** 服务端瞬时错误: 网关/容器冷启动返回的 5xx 与频控 429, 重试有机会成功 */
+class RetryableHttpError extends Error {
+  statusCode: number
+  data: any
+  constructor(statusCode: number, data: any) {
+    super(`服务暂时不可用(${statusCode})`)
+    this.statusCode = statusCode
+    this.data = data
+  }
+}
+
+function isRetryableStatus(statusCode: number): boolean {
+  return statusCode === 429 || statusCode === 500 || statusCode === 502 || statusCode === 503 || statusCode === 504
+}
 
 function authHeader(extra?: Record<string, string>): Record<string, string> {
   return {
@@ -56,7 +78,8 @@ function cloudRequestOptions(options: any, runtime: ReturnType<typeof getRuntime
   return request
 }
 
-async function callCloudContainer(options: any, runtime: ReturnType<typeof getRuntimeConfig>, retryUnauthorized = true): Promise<any> {
+/** 单次 callContainer 尝试: 网络层失败抛带 retryable 标记的错误, 5xx/429 抛 RetryableHttpError */
+async function callContainerAttempt(options: any, runtime: ReturnType<typeof getRuntimeConfig>): Promise<any> {
   if (!wx.cloud?.callContainer) throw new Error('微信云托管未初始化，请重新打开小程序')
   let response: any
   try {
@@ -64,8 +87,20 @@ async function callCloudContainer(options: any, runtime: ReturnType<typeof getRu
   } catch (error) {
     const detail = error as { errMsg?: string; message?: string; code?: string | number }
     console.error('cloud.callContainer failed', { path: options.url, errMsg: detail?.errMsg, message: detail?.message, code: detail?.code })
-    throw new Error(networkFailureMessage(detail))
+    const wrapped = new Error(networkFailureMessage(detail))
+    ;(wrapped as any).retryable = true
+    throw wrapped
   }
+  if (isRetryableStatus(response.statusCode)) throw new RetryableHttpError(response.statusCode, response.data)
+  return response
+}
+
+async function callCloudContainer(options: any, runtime: ReturnType<typeof getRuntimeConfig>, retryUnauthorized = true): Promise<any> {
+  const response = await withRetry(
+    () => callContainerAttempt(options, runtime),
+    (error) => Boolean(error?.retryable) || error instanceof RetryableHttpError,
+    DEFAULT_HTTP_RETRY,
+  )
   if (response.statusCode === 401 && retryUnauthorized && !String(options.url || '').startsWith('/auth/')) {
     wx.removeStorageSync('accessToken')
     await ensureAuth()
@@ -77,27 +112,49 @@ async function callCloudContainer(options: any, runtime: ReturnType<typeof getRu
 function request<T>(options: any, retryUnauthorized = true): Promise<T> {
   const runtime = getRuntimeConfig()
   if (runtime.transport === 'cloud') {
-    return callCloudContainer(options, runtime, retryUnauthorized).then((response) => {
-      if (response.statusCode >= 200 && response.statusCode < 300) return responseData(response.data) as T
-      throw responseError(response.data, '请求失败')
-    })
+    return callCloudContainer(options, runtime, retryUnauthorized)
+      .then((response) => {
+        if (response.statusCode >= 200 && response.statusCode < 300) return responseData(response.data) as T
+        throw responseError(response.data, '请求失败')
+      })
+      .catch((error: any) => {
+        // 重试耗尽后的 5xx/429: 用后端返回体拼出可读错误, 而不是丢一个裸状态码
+        if (error instanceof RetryableHttpError) throw responseError(error.data, '请求失败')
+        throw error
+      })
   }
-  return new Promise((resolve, reject) => wx.request({
-    ...options,
-    url: `${runtime.apiBaseUrl}${options.url}`,
-    timeout: requestTimeoutFor(options.url, runtime),
-    header: authHeader(options.header),
-    success: (response: any) => {
-      if (response.statusCode >= 200 && response.statusCode < 300) { resolve(response.data as T); return }
+  // 本地开发传输: 与云托管分支保持同一套网络层重试语义
+  return withRetry(
+    () => new Promise<any>((resolve, reject) => wx.request({
+      ...options,
+      url: `${runtime.apiBaseUrl}${options.url}`,
+      timeout: requestTimeoutFor(options.url, runtime),
+      header: authHeader(options.header),
+      success: (response: any) => {
+        if (isRetryableStatus(response.statusCode)) { reject(new RetryableHttpError(response.statusCode, response.data)); return }
+        resolve(response)
+      },
+      fail: (error: any) => {
+        const wrapped = new Error(networkFailureMessage(error))
+        ;(wrapped as any).retryable = true
+        reject(wrapped)
+      },
+    })),
+    (error) => Boolean(error?.retryable) || error instanceof RetryableHttpError,
+    DEFAULT_HTTP_RETRY,
+  )
+    .then((response: any) => {
+      if (response.statusCode >= 200 && response.statusCode < 300) return response.data as T
       if (response.statusCode === 401 && retryUnauthorized && !String(options.url || '').startsWith('/auth/')) {
         wx.removeStorageSync('accessToken')
-        void ensureAuth().then(() => request<T>(options, false)).then(resolve, reject)
-        return
+        return ensureAuth().then(() => request<T>(options, false))
       }
-      reject(responseError(response.data, '请求失败'))
-    },
-    fail: (error: any) => reject(new Error(networkFailureMessage(error))),
-  }))
+      throw responseError(response.data, '请求失败')
+    })
+    .catch((error: any) => {
+      if (error instanceof RetryableHttpError) throw responseError(error.data, '请求失败')
+      throw error
+    })
 }
 
 export function ensureAuth(): Promise<void> {
@@ -111,14 +168,22 @@ export function ensureAuth(): Promise<void> {
     if (String(wx.getStorageSync('accessToken') || '').startsWith('dev:')) wx.removeStorageSync('accessToken')
     if (wx.getStorageSync('accessToken')) return Promise.resolve()
     if (!authInFlight) {
-      authInFlight = new Promise<string>((resolve, reject) => {
-        wx.login({
-          success: (loginResult: any) => loginResult.code
-            ? resolve(loginResult.code)
-            : reject(new Error('微信登录未取得临时凭证，请重试')),
-          fail: () => reject(new Error('微信登录失败，请检查网络后重试')),
-        })
-      })
+      authInFlight = withRetry(
+        () => new Promise<string>((resolve, reject) => {
+          wx.login({
+            success: (loginResult: any) => loginResult.code
+              ? resolve(loginResult.code)
+              : reject(new Error('微信登录未取得临时凭证，请重试')),
+            fail: () => {
+              const failed = new Error('微信登录失败，请检查网络后重试')
+              ;(failed as any).retryable = true
+              reject(failed)
+            },
+          })
+        }),
+        (error) => Boolean(error?.retryable),
+        LOGIN_RETRY,
+      )
         .then((code) => request<{ access_token: string }>({
           url: '/auth/wechat',
           method: 'POST',

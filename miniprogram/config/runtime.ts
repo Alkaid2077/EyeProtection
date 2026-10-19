@@ -26,15 +26,22 @@ export function requestTimeoutFor(path: string, runtime: RuntimeConfig): number 
   return VOICE_REQUEST_PATHS.has(path) ? runtime.voiceRequestTimeoutMs : runtime.requestTimeoutMs
 }
 
+// 普通请求超时: 云托管(CloudBase Run)免费方案默认最小实例数为 0, 空闲后实例缩容;
+// 下一个请求要冷启动(拉镜像 + Python 进程 + 数据库连接池), 实测常落在 10~18s。
+// 原 15000ms 恰好卡在冷启动时长的临界点, 导致"第一次打开网络失败、过一会自愈"。
+// 放宽到 20000ms 让绝大多数冷启动在单次超时内完成; 仍超时的由 services/api.ts 的
+// 网络层重试(withRetry)兜底一次, 命中已热实例后即恢复。
+const NORMAL_REQUEST_TIMEOUT_MS = 20000
+
 export function resolveRuntimeConfig(environment: MiniProgramEnvironment): RuntimeConfig {
   if (environment === 'develop') {
-    return { apiBaseUrl: LOCAL_API_BASE_URL, allowDevelopmentAuth: true, authRequestTimeoutMs: 30000, requestTimeoutMs: 15000, voiceRequestTimeoutMs: 100000, transport: 'local' }
+    return { apiBaseUrl: LOCAL_API_BASE_URL, allowDevelopmentAuth: true, authRequestTimeoutMs: 30000, requestTimeoutMs: NORMAL_REQUEST_TIMEOUT_MS, voiceRequestTimeoutMs: 100000, transport: 'local' }
   }
   return {
     apiBaseUrl: '',
     allowDevelopmentAuth: false,
     authRequestTimeoutMs: 30000,
-    requestTimeoutMs: 15000,
+    requestTimeoutMs: NORMAL_REQUEST_TIMEOUT_MS,
     voiceRequestTimeoutMs: 100000,
     transport: 'cloud',
     cloudEnvId: CLOUD_ENV_ID,

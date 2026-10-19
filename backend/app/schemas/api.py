@@ -29,7 +29,10 @@ class MeRead(BaseModel):
 
 class MeUpdate(BaseModel):
     nickname: str | None = Field(default=None, max_length=50)
-    avatar_url: str | None = Field(default=None, max_length=200000)
+    # 头像以 base64 dataURL 入库。前端相册选图已 canvas 压到 ≤144px/JPEG0.8(实测数 KB),
+    # 但个别低版本基础库压缩失败会回退原图(微信 compressed 常见 200~400KB), 故上限放宽到
+    # 400KB 留作兜底; 入库前缀校验仍在 routes.py 保持 data:image/ 不变。
+    avatar_url: str | None = Field(default=None, max_length=400000)
 
 
 class ProfileCreate(BaseModel):

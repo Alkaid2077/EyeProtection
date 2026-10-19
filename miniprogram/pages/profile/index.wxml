@@ -1,4 +1,6 @@
 <view class="page">
+  <!-- 离屏 canvas: 仅用于相册头像压缩到 144px, 不参与界面展示 -->
+  <canvas type="2d" id="avatar-compress-canvas" class="avatar-compress-canvas"></canvas>
   <view class="user-card" bindtap="editUser">
     <view class="user-avatar-wrap">
       <image wx:if="{{me.avatar_url}}" class="user-avatar" src="{{me.avatar_url}}" mode="aspectFill"></image>

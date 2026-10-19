@@ -23,6 +23,45 @@ function readFileAsDataUrl(filePath: string): Promise<string> {
   })
 }
 
+// 头像在库里就是 base64 dataURL, 原图(即便微信 compressed)常见 300KB+, 直接
+// 超过后端 avatar_url 长度上限导致 422 "传不了头像"。这里用 canvas 把头像缩到
+// 最大边 144px、JPEG 0.8, 实测 base64 仅数 KB, 远低于 80KB 目标余量。
+function compressAvatarDataUrl(filePath: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    wx.getImageInfo({
+      src: filePath,
+      success: (info: any) => {
+        const maxEdge = 144
+        const scale = Math.min(1, maxEdge / Math.max(info.width, info.height))
+        const width = Math.max(1, Math.round(info.width * scale))
+        const height = Math.max(1, Math.round(info.height * scale))
+        wx.createSelectorQuery()
+          .select('#avatar-compress-canvas')
+          .fields({ node: true, size: true })
+          .exec((res: any) => {
+            const canvas = res && res[0] && res[0].node
+            if (!canvas) { reject(new Error('图片压缩组件不可用')); return }
+            const ctx = canvas.getContext('2d')
+            canvas.width = width
+            canvas.height = height
+            const image = canvas.createImage()
+            image.onload = () => {
+              ctx.drawImage(image, 0, 0, width, height)
+              try {
+                resolve(canvas.toDataURL('image/jpeg', 0.8))
+              } catch (err) {
+                reject(err instanceof Error ? err : new Error('图片压缩失败'))
+              }
+            }
+            image.onerror = () => reject(new Error('图片压缩失败'))
+            image.src = filePath
+          })
+      },
+      fail: () => reject(new Error('图片读取失败')),
+    })
+  })
+}
+
 Page({
   data: {
     me: { id: 0, nickname: '', avatar_url: null, has_wechat: false } as Me,
@@ -72,7 +111,14 @@ Page({
           const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath
           if (!path) return
           try {
-            const dataUrl = await readFileAsDataUrl(path)
+            let dataUrl: string
+            try {
+              // 先走 canvas 压缩到 ≤144px; 个别低版本基础库不支持时退回原图 base64
+              // (后端 avatar_url 上限已放宽到 400KB 兜底, 不至于再直接 422)
+              dataUrl = await compressAvatarDataUrl(path)
+            } catch (_) {
+              dataUrl = await readFileAsDataUrl(path)
+            }
             this.setData({ tempAvatar: dataUrl })
             wx.showToast({ title: '头像已选，点下方昵称框', icon: 'none', duration: 1500 })
           } catch (err: any) {
