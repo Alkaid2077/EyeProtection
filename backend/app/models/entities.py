@@ -96,3 +96,20 @@ class ExerciseLog(TimestampMixin, Base):
     planned_time: Mapped[time | None] = mapped_column(Time, nullable=True)
     completed_at: Mapped[datetime] = mapped_column(DateTime)
     content_version: Mapped[str] = mapped_column(String(50), default="review-required-v1")
+
+
+class WeatherCache(Base):
+    """Persistent cache for Amap weather/regeo payloads and the daily quota counter.
+
+    Cloud-run multi-instance and restarts must not each pay a fresh upstream call,
+    so the previous process-memory cache is replaced by a shared table. Cache rows
+    key by ``forecast:{adcode}`` / ``loc:{grid_lat}:{grid_lng}``; the daily quota
+    counter reuses this table under ``count:{date}`` (payload holds the integer as
+    a string) and naturally rolls over every day via its date key.
+    """
+
+    __tablename__ = "weather_cache"
+    cache_key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    payload: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
