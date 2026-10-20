@@ -16,7 +16,14 @@
 - https://lbs.amap.com/api/webservice/guide/api/georegeo
 - https://lbs.amap.com/api/webservice/download
 
-客户端先把定位降至约 0.001 度精度（约百米级），并缓存 6 小时；坐标不写入业务数据库。代码使用共享的进程内缓存：同一 adcode 的天气默认 4 小时内复用，坐标到 adcode 的结果默认复用 30 天，默认每日最多发起 150 次高德 HTTP 请求（逆地理编码和天气查询均计数）。这是一层成本保护，不是月度配额计量；多实例生产部署应把缓存和计数迁移到 Redis。天气失败只显示降级提示，不阻断户外记录。
+客户端先把定位降至约 0.001 度精度（约百米级），并缓存 6 小时；坐标不写入业务数据库。服务端缓存与每日配额计数均落库（weather_cache 表，alembic 0009 建表），多实例与重启后共享同一份状态，无需 Redis：
+
+- 天气整包按 adcode 缓存（key=`forecast:{adcode}`，存高德 extensions=all 返回的当天+3 天 JSON），TTL 默认 12 小时、可由 `weather_cache_ttl_seconds` 配置；
+- 逆地理编码把 adcode 与城市显示名合并为一次 regeo 调用（`get_location_label` 与 `get_hourly_weather` 复用同一缓存条目，冷缓存一次请求只发一次 regeo），按坐标网格缓存（key=`loc:{网格lat}:{网格lng}`），网格大小 `weather_coord_grid_degrees` 默认 0.02 度（约 2.2km），坐标漂移落在同一网格即命中，结果默认复用 30 天；
+- 每日全局限流落库计数（key=`count:{date}`，按日期自然归零），所有高德 HTTP（regeo 与天气）只经 `_get_json` 一个计数点，默认每日最多 150 次，由 `weather_daily_request_limit` 配置；超限时抛"今日保护上限"并降级；这是成本保护，不是月度配额计量；
+- 前端 sunshine 页对推荐结果做 30 分钟本地缓存（key=`sunshineRec:{profileId}:{日期}`），在户外记录的新增/编辑/删除成功后清除，避免刚记录完仍看到过期进度。
+
+天气失败只显示降级提示（weather_available=False），不阻断户外记录。
 
 ## 微信登录
 
