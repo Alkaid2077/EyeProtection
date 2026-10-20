@@ -45,9 +45,15 @@ class Settings(BaseSettings):
     weather_api_key: SecretStr | None = None
     weather_api_base_url: str = "https://restapi.amap.com/v3/weather/weatherInfo"
     weather_geocode_base_url: str = "https://restapi.amap.com/v3/geocode/regeo"
-    weather_cache_ttl_seconds: int = 14400
+    # Whole Amap forecast JSON (today + 3 days) cached once; 12h keeps data
+    # fresh while letting a multi-instance / restarted container reuse it.
+    weather_cache_ttl_seconds: int = 43200
     weather_adcode_cache_ttl_seconds: int = 2592000
     weather_daily_request_limit: int = 150
+    # Coordinate grid size (degrees) for the reverse-geocode cache key. Frontend
+    # location drifts by tens of metres; a ~0.02deg (~2.2km) grid keeps that
+    # drift on a cache hit instead of forcing a fresh regeo on every open.
+    weather_coord_grid_degrees: float = 0.02
     wechat_app_id: str = ""
     wechat_app_secret: SecretStr | None = None
     wechat_api_base_url: str = "https://api.weixin.qq.com/sns/jscode2session"
