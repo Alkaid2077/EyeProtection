@@ -4,6 +4,7 @@ import { localDate } from '../../utils/date'
 import { readTimerState } from '../../utils/timer'
 import { openProfileSwitcher } from '../../utils/profile-navigation'
 import { getWeatherLocation } from '../../utils/location'
+import { clearWeatherRecommendationCache } from '../../utils/weather-recommendation-cache'
 import { createSpeechRecorder } from '../../utils/speech-plugin'
 
 type WeatherIcon = '' | 'sunny' | 'cloudy' | 'rainy' | 'snowy' | 'stormy' | 'foggy'
@@ -231,7 +232,7 @@ Page({
       if (!/^\d{2}:\d{2}$/.test(draft.start_time) || !/^\d{2}:\d{2}$/.test(draft.end_time) || this.clockMinutes(draft.end_time) <= this.clockMinutes(draft.start_time) || this.clockMinutes(draft.end_time) - this.clockMinutes(draft.start_time) !== Number(draft.duration_minutes)) { this.setData({ voiceError: '起止时间必须为同一天，且时长需与时间差一致。' }); return }
     }
     this.setData({ savingVoice: true, voiceError: '' })
-    try { await createOutdoorLog({ profile_id: this.data.profile.id, date: draft.date, start_time: draft.start_time, end_time: draft.end_time, duration_minutes: Number(draft.duration_minutes), location_text: null, activity_type: null, source: 'voice' }); wx.showToast({ title: '语音记录已保存', icon: 'success' }); this.setData({ voiceResult: null, draft: null }); void this.load() } catch (error) { this.setData({ voiceError: (error as Error).message }) } finally { this.setData({ savingVoice: false }) }
+    try { await createOutdoorLog({ profile_id: this.data.profile.id, date: draft.date, start_time: draft.start_time, end_time: draft.end_time, duration_minutes: Number(draft.duration_minutes), location_text: null, activity_type: null, source: 'voice' }); clearWeatherRecommendationCache(); wx.showToast({ title: '语音记录已保存', icon: 'success' }); this.setData({ voiceResult: null, draft: null }); void this.load() } catch (error) { this.setData({ voiceError: (error as Error).message }) } finally { this.setData({ savingVoice: false }) }
   },
   cancelVoice() { if (!this.data.savingVoice) this.setData({ voiceResult: null, draft: null, useVoiceTimes: false, voiceError: '' }) },
   onShareAppMessage() {
