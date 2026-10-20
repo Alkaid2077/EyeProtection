@@ -3,6 +3,7 @@ import type { Profile, RecommendationSlot, WeatherRecommendation } from '../../t
 import { openProfileSwitcher } from '../../utils/profile-navigation'
 import { localDate } from '../../utils/date'
 import { getWeatherLocation } from '../../utils/location'
+import { readWeatherRecommendationCache, writeWeatherRecommendationCache } from '../../utils/weather-recommendation-cache'
 
 interface DisplaySlot extends RecommendationSlot {
   startLabel: string
@@ -45,10 +46,16 @@ Page({
       wx.setStorageSync('profileId', profile.id)
       this.setData({ profile, bootstrapping: false })
       void this.loadTodayLogs(profile.id)
+      const cached = readWeatherRecommendationCache<WeatherRecommendation>(profile.id)
+      if (cached) {
+        this.applyRecommendation(cached)
+        return
+      }
       const location = await getWeatherLocation().catch(() => null)
       let recommendation: WeatherRecommendation
       try {
         recommendation = await getWeatherRecommendation(profile.id, location || undefined)
+        writeWeatherRecommendationCache(profile.id, recommendation)
       } catch (_) {
         const metrics = await getDailyMetrics(profile.id, localDate())
         recommendation = {
@@ -66,12 +73,15 @@ Page({
           message: metrics.goal_met ? '今日户外目标已完成。天气建议暂时不可用，户外记录仍可正常使用。' : '天气建议暂时不可用，户外记录仍可正常使用。',
         }
       }
-      const progressPercent = recommendation.daily_goal_minutes > 0 ? Math.min(recommendation.outdoor_minutes / recommendation.daily_goal_minutes * 100, 100) : 0
-      const displaySlots: DisplaySlot[] = recommendation.recommended_slots.map((slot) => ({ ...slot, startLabel: this.formatTime(slot.start), endLabel: this.formatTime(slot.end) }))
-      this.setData({ recommendation, progressPercent, displaySlots })
+      this.applyRecommendation(recommendation)
     } catch (error) {
       this.setData({ error: (error as Error).message, bootstrapping: false })
     }
+  },
+  applyRecommendation(recommendation: WeatherRecommendation) {
+    const progressPercent = recommendation.daily_goal_minutes > 0 ? Math.min(recommendation.outdoor_minutes / recommendation.daily_goal_minutes * 100, 100) : 0
+    const displaySlots: DisplaySlot[] = recommendation.recommended_slots.map((slot) => ({ ...slot, startLabel: this.formatTime(slot.start), endLabel: this.formatTime(slot.end) }))
+    this.setData({ recommendation, progressPercent, displaySlots })
   },
   async loadTodayLogs(profileId: number) {
     try {
