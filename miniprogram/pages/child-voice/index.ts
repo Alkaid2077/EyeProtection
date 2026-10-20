@@ -1,6 +1,7 @@
 import { createOutdoorLog, getProfiles, parseVoiceAudio, parseVoiceText } from '../../services/api'
 import type { Profile, VoiceParseResult } from '../../types/models'
 import { childVoiceOutcome } from '../../utils/child-voice'
+import { clearWeatherRecommendationCache } from '../../utils/weather-recommendation-cache'
 import { createSpeechRecorder } from '../../utils/speech-plugin'
 
 type Stage = 'child' | 'handoff' | 'parent' | 'done'
@@ -149,6 +150,7 @@ Page({
         activity_type: null,
         source: 'voice',
       })
+      clearWeatherRecommendationCache()
       this.setData({ stage: 'done', childMessage: '记录好啦，可以把手机放下了。' })
     } catch (error) { this.setData({ error: (error as Error).message }) }
     finally { this.setData({ saving: false }) }
