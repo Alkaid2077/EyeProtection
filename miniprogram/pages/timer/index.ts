@@ -1,5 +1,6 @@
 import { createOutdoorLog } from '../../services/api'
 import type { TimerState } from '../../types/models'
+import { clearWeatherRecommendationCache } from '../../utils/weather-recommendation-cache'
 import {
   TIMER_WARNING_MINUTES,
   buildTimerState,
@@ -264,6 +265,7 @@ Page({
         location_text: this.data.location.trim() || null,
         source: 'timer',
       })
+      clearWeatherRecommendationCache()
       clearTimerState()
       wx.showToast({ title: '户外时间已保存', icon: 'success' })
       setTimeout(() => wx.switchTab({ url: '/pages/record/index' }), 400)
