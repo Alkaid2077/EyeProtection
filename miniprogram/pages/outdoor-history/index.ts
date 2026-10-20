@@ -1,6 +1,7 @@
 import { createOutdoorLog, deleteOutdoorLog, getOutdoorLogs, updateOutdoorLog } from '../../services/api'
 import type { OutdoorLog } from '../../types/models'
 import { localDate } from '../../utils/date'
+import { clearWeatherRecommendationCache } from '../../utils/weather-recommendation-cache'
 
 function toMinutes(value: string): number {
   const [hours, minutes] = value.split(':').map(Number)
@@ -228,6 +229,7 @@ Page({
         if (!result.confirm) return
         try {
           await deleteOutdoorLog(id)
+          clearWeatherRecommendationCache()
           wx.showToast({ title: '已删除', icon: 'success' })
           await this.load()
         } catch (error) {
@@ -291,6 +293,7 @@ Page({
         await createOutdoorLog(payload)
       }
 
+      clearWeatherRecommendationCache()
       wx.showToast({ title: this.data.editingId ? '已更新' : '已保存', icon: 'success' })
       this.setData({ showEditor: false, editingId: 0, form: emptyForm() })
       await this.load()
