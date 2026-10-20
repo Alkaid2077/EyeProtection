@@ -1,13 +1,16 @@
 from __future__ import annotations
 
-import time
+import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 import httpx
+from sqlalchemy import Integer, String, cast, delete, insert, select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import Settings, get_settings
+from app.models.entities import WeatherCache
 from app.services.http_transport import outbound_ssl_context
 
 
@@ -72,48 +75,27 @@ class FakeWeatherProvider(WeatherProvider):
         return 20.0, 26.0
 
 
-@dataclass
-class _CacheEntry:
-    expires_at: float
-    value: dict
-
-
-class _AmapCache:
-    """Small process-local cache. Production multi-instance deployments should use Redis."""
-
-    weather: dict[str, _CacheEntry] = {}
-    adcodes: dict[str, tuple[float, str]] = {}
-    labels: dict[str, tuple[float, str | None]] = {}
-    request_count: dict[str, int] = {}
-
-    @classmethod
-    def today_key(cls) -> str:
-        return date.today().isoformat()
-
-    @classmethod
-    def can_request(cls, settings: Settings) -> bool:
-        key = cls.today_key()
-        return cls.request_count.get(key, 0) < settings.weather_daily_request_limit
-
-    @classmethod
-    def count_request(cls) -> None:
-        key = cls.today_key()
-        cls.request_count[key] = cls.request_count.get(key, 0) + 1
-        for old_key in list(cls.request_count):
-            if old_key != key:
-                del cls.request_count[old_key]
-
-
 class AmapWeatherProvider(WeatherProvider):
     """High德 Web 服务天气 provider.
 
     高德天气接口要求 adcode；只有经纬度时先调用逆地理编码。高德
     extensions=all 返回按日预报，因此这里扩展为小时槽供推荐引擎使用；
     高德接口不提供 UV 与降水概率，相关字段采用保守的天气现象映射。
+
+    缓存与每日配额计数均落库（weather_cache 表），云托管多实例/重启后
+    共享同一份状态，避免每个实例各自重复调用高德。每次缓存读写都开短
+    会话，绝不在 await 之间持有数据库会话。
     """
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, session_factory=None):
         self.settings = settings
+        if session_factory is None:
+            # Lazy import keeps the provider usable in unit tests that inject
+            # an in-memory session factory and avoids import cycles at startup.
+            from app.db.session import SessionLocal
+
+            session_factory = SessionLocal
+        self._session_factory = session_factory
 
     def _api_key(self) -> str:
         return self.settings.weather_api_key.get_secret_value() if self.settings.weather_api_key else ""
@@ -136,12 +118,82 @@ class AmapWeatherProvider(WeatherProvider):
         region = city_text or province_text
         return " ".join(part for part in (region, district_text) if part) or None
 
+    # -- persistent cache helpers (short sessions only) -------------------
+
+    def _read_cache(self, key: str):
+        with self._session_factory() as session:
+            row = session.execute(select(WeatherCache).where(WeatherCache.cache_key == key)).scalar_one_or_none()
+            if row is None or row.expires_at <= datetime.now():
+                return None
+            try:
+                return json.loads(row.payload)
+            except (ValueError, TypeError):
+                return None
+
+    def _write_cache(self, key: str, payload_obj, ttl_seconds: int) -> None:
+        serialized = json.dumps(payload_obj, ensure_ascii=False)
+        expires_at = datetime.now() + timedelta(seconds=ttl_seconds)
+        with self._session_factory() as session:
+            # Opportunistic lightweight cleanup so the table does not grow
+            # without bound. Weather writes are low volume, so this is cheap.
+            session.execute(delete(WeatherCache).where(WeatherCache.expires_at < datetime.now()))
+            row = session.get(WeatherCache, key)
+            if row is None:
+                try:
+                    session.add(WeatherCache(cache_key=key, payload=serialized, expires_at=expires_at))
+                    session.commit()
+                    return
+                except IntegrityError:
+                    # Two instances inserted the same new key concurrently.
+                    # Roll back and fall through to updating the existing row
+                    # instead of surfacing a failure to the recommendation flow.
+                    session.rollback()
+            row = session.get(WeatherCache, key)
+            if row is None:
+                return
+            row.payload = serialized
+            row.expires_at = expires_at
+            session.commit()
+
+    def _reserve_daily_slot(self) -> None:
+        """Atomically consume one of today's upstream calls.
+
+        Every Amap HTTP call goes through ``_get_json`` and therefore through
+        this single counting point. The counter lives in weather_cache under
+        ``count:{date}`` and rolls over naturally each day. Increment only
+        succeeds while still under the limit; a missing row is inserted (the
+        first request of the day) and a duplicate insert means the cap is hit.
+        """
+        key = f"count:{date.today().isoformat()}"
+        limit = self.settings.weather_daily_request_limit
+        with self._session_factory() as session:
+            increment = cast(cast(WeatherCache.payload, Integer) + 1, String)
+            result = session.execute(
+                update(WeatherCache)
+                .where(WeatherCache.cache_key == key, cast(WeatherCache.payload, Integer) < limit)
+                .values(payload=increment)
+            )
+            if result.rowcount == 1:
+                session.commit()
+                return
+            try:
+                session.execute(
+                    insert(WeatherCache).values(
+                        cache_key=key,
+                        payload="1",
+                        expires_at=datetime.now() + timedelta(days=2),
+                    )
+                )
+                session.commit()
+                return
+            except IntegrityError:
+                session.rollback()
+                raise WeatherProviderError("天气服务调用次数达到今日保护上限")
+
     async def _get_json(self, url: str, params: dict[str, str]) -> dict:
         if not self._api_key():
             raise WeatherProviderError("高德天气服务尚未配置")
-        if not _AmapCache.can_request(self.settings):
-            raise WeatherProviderError("天气服务调用次数达到今日保护上限")
-        _AmapCache.count_request()
+        self._reserve_daily_slot()
         try:
             async with httpx.AsyncClient(
                 timeout=self.settings.weather_timeout_seconds,
@@ -156,20 +208,32 @@ class AmapWeatherProvider(WeatherProvider):
             raise WeatherProviderError("天气服务返回异常")
         return payload
 
-    async def _resolve_adcode(self, location: dict | None) -> str:
+    # -- location / regeo -------------------------------------------------
+
+    async def _resolve_location(self, location: dict | None) -> tuple[str, str | None]:
+        """Return ``(adcode, label)`` using at most one reverse-geocode call.
+
+        Coordinates are rounded to a coarse grid so that small frontend
+        location drift reuses the cache instead of triggering a fresh regeo.
+        The same cached ``(adcode, label)`` serves both ``_resolve_adcode`` and
+        ``get_location_label``, guaranteeing a cold request issues exactly one
+        regeo (not two).
+        """
         if not location:
             raise WeatherProviderError("需要定位才能获取本地天气")
         supplied = location.get("adcode")
         if supplied:
-            return str(supplied)
+            return str(supplied), None
         latitude, longitude = location.get("latitude"), location.get("longitude")
         if latitude is None or longitude is None:
             raise WeatherProviderError("定位信息不完整")
-        cache_key = f"{float(latitude):.4f},{float(longitude):.4f}"
-        cached = _AmapCache.adcodes.get(cache_key)
-        now = time.monotonic()
-        if cached and cached[0] > now:
-            return cached[1]
+        grid = float(self.settings.weather_coord_grid_degrees)
+        grid_lat = round(float(latitude) / grid) * grid
+        grid_lng = round(float(longitude) / grid) * grid
+        cache_key = f"loc:{grid_lat:.4f}:{grid_lng:.4f}"
+        cached = self._read_cache(cache_key)
+        if cached is not None and cached.get("adcode"):
+            return str(cached["adcode"]), cached.get("label")
         payload = await self._get_json(
             self.settings.weather_geocode_base_url,
             {
@@ -183,8 +247,17 @@ class AmapWeatherProvider(WeatherProvider):
         adcode = component.get("adcode")
         if not adcode:
             raise WeatherProviderError("无法从定位解析城市")
-        _AmapCache.adcodes[cache_key] = (now + self.settings.weather_adcode_cache_ttl_seconds, str(adcode))
-        return str(adcode)
+        label = self._location_label(component) if isinstance(component, dict) else None
+        self._write_cache(
+            cache_key,
+            {"adcode": str(adcode), "label": label},
+            self.settings.weather_adcode_cache_ttl_seconds,
+        )
+        return str(adcode), label
+
+    async def _resolve_adcode(self, location: dict | None) -> str:
+        adcode, _ = await self._resolve_location(location)
+        return adcode
 
     async def get_location_label(self, location: dict | None) -> str | None:
         """Resolve a city-and-district label, keeping coordinates transient."""
@@ -195,50 +268,10 @@ class AmapWeatherProvider(WeatherProvider):
             # An adcode alone does not carry a display name and should not be
             # turned into a potentially misleading numeric label.
             return None
-        latitude, longitude = location.get("latitude"), location.get("longitude")
-        if latitude is None or longitude is None:
-            return None
-        cache_key = f"{float(latitude):.4f},{float(longitude):.4f}"
-        label_cache = getattr(_AmapCache, "labels", {})
-        _AmapCache.labels = label_cache
-        cached = label_cache.get(cache_key)
-        now = time.monotonic()
-        if cached and cached[0] > now:
-            return cached[1]
-        if not self._api_key():
-            raise WeatherProviderError("高德天气服务尚未配置")
-        if not _AmapCache.can_request(self.settings):
-            raise WeatherProviderError("天气服务调用次数达到今日保护上限")
-        _AmapCache.count_request()
-        try:
-            async with httpx.AsyncClient(
-                timeout=self.settings.weather_timeout_seconds,
-                verify=outbound_ssl_context(),
-            ) as client:
-                response = await client.get(
-                    self.settings.weather_geocode_base_url,
-                    params={
-                        "key": self._api_key(),
-                        "location": f"{float(longitude):.6f},{float(latitude):.6f}",
-                        "extensions": "base",
-                        "output": "JSON",
-                    },
-                )
-                response.raise_for_status()
-                payload = response.json()
-        except (httpx.HTTPError, ValueError, TypeError) as exc:
-            raise WeatherProviderError("天气服务暂不可用") from exc
-        if not isinstance(payload, dict) or payload.get("status") != "1":
-            raise WeatherProviderError("天气服务返回异常")
-        component = (payload.get("regeocode") or {}).get("addressComponent") or {}
-        label = self._location_label(component) if isinstance(component, dict) else None
-        if isinstance(component, dict) and component.get("adcode"):
-            _AmapCache.adcodes[cache_key] = (
-                now + self.settings.weather_adcode_cache_ttl_seconds,
-                str(component["adcode"]),
-            )
-        label_cache[cache_key] = (now + self.settings.weather_adcode_cache_ttl_seconds, label)
+        _, label = await self._resolve_location(location)
         return label
+
+    # -- weather forecast -------------------------------------------------
 
     @staticmethod
     def _number(value: object, default: float = 0.0) -> float:
@@ -283,16 +316,17 @@ class AmapWeatherProvider(WeatherProvider):
 
     async def _forecast_payload(self, location: dict | None, target_date: date) -> dict:
         adcode = await self._resolve_adcode(location)
-        key = f"{adcode}:{target_date.isoformat()}"
-        cached = _AmapCache.weather.get(key)
-        now = time.monotonic()
-        if cached and cached.expires_at > now:
-            return cached.value
+        # Cache the whole extensions=all package (today + 3 days) by adcode,
+        # without baking the date into the key, so it is shared across calls.
+        cache_key = f"forecast:{adcode}"
+        cached = self._read_cache(cache_key)
+        if cached is not None:
+            return cached
         payload = await self._get_json(
             self.settings.weather_api_base_url,
             {"key": self._api_key(), "city": adcode, "extensions": "all", "output": "JSON"},
         )
-        _AmapCache.weather[key] = _CacheEntry(now + self.settings.weather_cache_ttl_seconds, payload)
+        self._write_cache(cache_key, payload, self.settings.weather_cache_ttl_seconds)
         return payload
 
     async def get_daily_temperature_range(
