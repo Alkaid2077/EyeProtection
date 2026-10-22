@@ -325,9 +325,9 @@ Page({
   openPrivacy() { wx.navigateTo({ url: '/pages/privacy/index' }) },
 
   onShareAppMessage() {
-    return { title: '户眼侠 - 儿童户外护眼打卡小程序', path: '/pages/record/index' }
+    return { title: '免费儿童户外护眼打卡小程序', path: '/pages/record/index', imageUrl: '/images/share-card.jpg' }
   },
   onShareTimeline() {
-    return { title: '户眼侠 - 儿童户外护眼打卡小程序', query: '' }
+    return { title: '免费儿童户外护眼打卡小程序', query: '', imageUrl: '/images/share-card.jpg' }
   },
 })
