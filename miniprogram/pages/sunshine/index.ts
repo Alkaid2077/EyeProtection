@@ -114,9 +114,9 @@ Page({
     return value.length >= 16 ? value.slice(11, 16) : value
   },
   onShareAppMessage() {
-    return { title: '户眼侠 - 遛娃必备！每天户外2小时，孩子眼睛更健康', path: '/pages/record/index' }
+    return { title: '每天户外2小时，孩子眼睛更健康', path: '/pages/record/index', imageUrl: '/images/share-card.jpg' }
   },
   onShareTimeline() {
-    return { title: '户眼侠 - 遛娃必备！每天户外2小时，孩子眼睛更健康', query: '' }
+    return { title: '每天户外2小时，孩子眼睛更健康', query: '', imageUrl: '/images/share-card.jpg' }
   },
 })
