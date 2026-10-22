@@ -131,6 +131,6 @@ Page({
   },
 
   onShareAppMessage() {
-    return { title: this.data.active?.headline || '一起积累户外阳光', path: '/pages/record/index', imageUrl: this.data.imagePath || undefined }
+    return { title: this.data.active?.headline || '一起积累户外阳光', path: '/pages/record/index', imageUrl: this.data.imagePath || '/images/share-card.jpg' }
   },
 })
