@@ -379,9 +379,9 @@ Page({
   },
   switchProfile() { openProfileSwitcher('/pages/reports/index') },
   onShareAppMessage() {
-    return { title: '户眼侠 - 遛娃必备！每天户外2小时，孩子眼睛更健康', path: '/pages/record/index' }
+    return { title: '本周户外报告出炉，看看娃达标了没', path: '/pages/record/index', imageUrl: '/images/share-card.jpg' }
   },
   onShareTimeline() {
-    return { title: '户眼侠 - 遛娃必备！每天户外2小时，孩子眼睛更健康', query: '' }
+    return { title: '本周户外报告出炉，看看娃达标了没', query: '', imageUrl: '/images/share-card.jpg' }
   },
 })
