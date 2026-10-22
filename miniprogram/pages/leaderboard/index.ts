@@ -65,9 +65,9 @@ Page({
   displayNicknameInput(e: any) { this.setData({ displayNickname: e.detail.value, error: '' }) },
   switchProfile() { openProfileSwitcher('/pages/leaderboard/index') },
   onShareAppMessage() {
-    return { title: '看看谁家娃户外打卡最勤', path: '/pages/record/index', imageUrl: '/images/share-card.jpg' }
+    return { title: '你家娃户外打卡上榜了吗', path: '/pages/record/index', imageUrl: '/images/share-card.jpg' }
   },
   onShareTimeline() {
-    return { title: '看看谁家娃户外打卡最勤', query: '', imageUrl: '/images/share-card.jpg' }
+    return { title: '你家娃户外打卡上榜了吗', query: '', imageUrl: '/images/share-card.jpg' }
   },
 })
