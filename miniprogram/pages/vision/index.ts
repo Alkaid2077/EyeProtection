@@ -217,9 +217,9 @@ Page({
 
   switchProfile() { openProfileSwitcher('/pages/vision/index') },
   onShareAppMessage() {
-    return { title: '户眼侠 - 记录孩子视力变化', path: '/pages/record/index' }
+    return { title: '孩子的视力变化，一眼看清', path: '/pages/record/index', imageUrl: '/images/share-card.jpg' }
   },
   onShareTimeline() {
-    return { title: '户眼侠 - 记录孩子视力变化', query: '' }
+    return { title: '孩子的视力变化，一眼看清', query: '', imageUrl: '/images/share-card.jpg' }
   },
 })
