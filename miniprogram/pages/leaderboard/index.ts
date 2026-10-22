@@ -65,9 +65,9 @@ Page({
   displayNicknameInput(e: any) { this.setData({ displayNickname: e.detail.value, error: '' }) },
   switchProfile() { openProfileSwitcher('/pages/leaderboard/index') },
   onShareAppMessage() {
-    return { title: '户眼侠 - 全国儿童户外护眼排行榜', path: '/pages/record/index' }
+    return { title: '看看谁家娃户外打卡最勤', path: '/pages/record/index', imageUrl: '/images/share-card.jpg' }
   },
   onShareTimeline() {
-    return { title: '户眼侠 - 全国儿童户外护眼排行榜', query: '' }
+    return { title: '看看谁家娃户外打卡最勤', query: '', imageUrl: '/images/share-card.jpg' }
   },
 })
