@@ -196,9 +196,17 @@ Page({
           goalLabel: '今天已经户外',
           goalSubLabel: metrics.goal_met || remainingMinutes <= 0 ? '今日户外目标已完成' : `还差 ${remainingMinutes} 分钟达到今日目标`,
           goalCompleted: !!metrics.goal_met,
-          quota,
+        })
+      } else {
+        // 指标接口失败但档案/天气可用: 主区不给空白标签和误导的 0 分钟
+        this.setData({
+          goalMinutes: 0,
+          goalLabel: '今日户外',
+          goalSubLabel: '今日数据暂时未加载，稍后回到本页会自动刷新',
+          goalCompleted: false,
         })
       }
+      if (quota) this.setData({ quota })
 
       const weather = await getWeatherRecommendation(profile.id, location || undefined).catch(() => null)
       const currentWeather = weather?.current_weather || null
