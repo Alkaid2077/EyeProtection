@@ -3,8 +3,9 @@ import binascii
 import hashlib
 import logging
 import os
+import random
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import monotonic
@@ -16,8 +17,17 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, Db
 from app.core.config import get_settings
-from app.models import ExerciseLog, ExercisePlan, OutdoorLog, Profile, VisionRecord
-from app.repositories.outdoor import owned_profile
+from app.models import (
+    ExerciseLog,
+    ExercisePlan,
+    EyeCareLog,
+    FamilyBinding,
+    OutdoorLog,
+    OutdoorPlan,
+    Profile,
+    VisionRecord,
+)
+from app.repositories.outdoor import daily_total, family_visible_profile, owned_profile
 from app.schemas.api import (
     AuthResponse,
     DailyMetrics,
@@ -29,6 +39,12 @@ from app.schemas.api import (
     ExercisePlanCreate,
     ExercisePlanRead,
     ExercisePlanUpdate,
+    EyeCareLogCreate,
+    EyeCareLogRead,
+    FamilyBindCodeRead,
+    FamilyBindCodeRequest,
+    FamilyBindRequest,
+    FamilyMemberRead,
     KnowledgeCardRead,
     MeRead,
     MeUpdate,
@@ -36,6 +52,9 @@ from app.schemas.api import (
     OutdoorLogCreate,
     OutdoorLogRead,
     OutdoorLogUpdate,
+    OutdoorPlanCreate,
+    OutdoorPlanRead,
+    OutdoorPlanUpdate,
     PeriodMetrics,
     PeriodReport,
     ProfileCreate,
@@ -987,3 +1006,211 @@ def complete_exercise(payload: ExerciseLogCreate, user: CurrentUser, db: Db):
     db.commit()
     db.refresh(log)
     return log
+
+
+# ---------- 家庭绑定：家长只读查看孩子档案 ----------
+
+
+def _generate_bind_code(db: Db) -> str:
+    for _ in range(10):
+        code = f"{random.randint(0, 999999):06d}"
+        if db.scalar(select(FamilyBinding).where(FamilyBinding.bind_code == code)) is None:
+            return code
+    raise HTTPException(status_code=503, detail="绑定码生成失败，请稍后再试")
+
+
+@router.post("/family/bind-code", response_model=FamilyBindCodeRead)
+def create_family_bind_code(payload: FamilyBindCodeRequest, user: CurrentUser, db: Db):
+    """档案属主生成/刷新 6 位绑定码，24 小时内有效，每次调用都换新码。"""
+    profile = owned_profile(db, payload.profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    binding = db.scalar(select(FamilyBinding).where(FamilyBinding.profile_id == profile.id))
+    if binding is None:
+        binding = FamilyBinding(profile_id=profile.id, parent_user_id=None)
+        db.add(binding)
+    binding.bind_code = _generate_bind_code(db)
+    binding.code_expires_at = datetime.now() + timedelta(hours=24)
+    db.commit()
+    db.refresh(binding)
+    return FamilyBindCodeRead(code=binding.bind_code, expires_at=binding.code_expires_at)
+
+
+@router.post("/family/bind", response_model=ProfileRead)
+def bind_family(payload: FamilyBindRequest, user: CurrentUser, db: Db):
+    """当前登录用户作为家长，凭有效绑定码绑定孩子档案。"""
+    now = datetime.now()
+    binding = db.scalar(
+        select(FamilyBinding).where(
+            FamilyBinding.bind_code == payload.code.strip(),
+            FamilyBinding.parent_user_id.is_(None),
+            FamilyBinding.code_expires_at > now,
+        )
+    )
+    if binding is None:
+        raise HTTPException(status_code=404, detail="绑定码无效或已过期，请让孩子重新生成")
+    if binding.profile.user_id == user.id:
+        raise HTTPException(status_code=422, detail="不能绑定自己的档案")
+    binding.parent_user_id = user.id
+    db.commit()
+    db.refresh(binding)
+    return binding.profile
+
+
+@router.get("/family/members", response_model=list[FamilyMemberRead])
+def list_family_members(user: CurrentUser, db: Db):
+    """当前家长已绑定的孩子档案列表，附带今天户外分钟数。"""
+    bindings = db.scalars(
+        select(FamilyBinding).where(FamilyBinding.parent_user_id == user.id).order_by(FamilyBinding.id)
+    ).all()
+    today = date.today()
+    return [
+        FamilyMemberRead(
+            profile=ProfileRead.model_validate(binding.profile),
+            today_minutes=daily_total(db, binding.profile_id, today),
+        )
+        for binding in bindings
+    ]
+
+
+@router.get("/family/profiles/{profile_id}/outdoor-logs", response_model=list[OutdoorLogRead])
+def family_outdoor_logs(
+    profile_id: int,
+    user: CurrentUser,
+    db: Db,
+    target_date: date | None = Query(default=None, alias="date"),
+):
+    """已绑定家长只读查看孩子的户外记录。"""
+    profile = family_visible_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    query = select(OutdoorLog).where(OutdoorLog.profile_id == profile_id)
+    if target_date:
+        query = query.where(OutdoorLog.date == target_date)
+    return db.scalars(query.order_by(OutdoorLog.date.desc(), OutdoorLog.id.desc())).all()
+
+
+@router.get("/family/profiles/{profile_id}/metrics/daily", response_model=DailyMetrics)
+def family_daily_metrics(
+    profile_id: int,
+    user: CurrentUser,
+    db: Db,
+    target_date: date | None = Query(default=None, alias="date"),
+):
+    """已绑定家长只读查看孩子某天的户外达标情况。"""
+    profile = family_visible_profile(db, profile_id, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    return calculate_daily_metrics(db, profile, target_date or date.today())
+
+
+# ---------- 固定户外时段（工作日/周末分组，多时段） ----------
+
+
+@router.get("/outdoor-plans", response_model=list[OutdoorPlanRead])
+def list_outdoor_plans(user: CurrentUser, db: Db, profile_id: int = Query()):
+    if owned_profile(db, profile_id, user.id) is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    return db.scalars(
+        select(OutdoorPlan)
+        .where(OutdoorPlan.profile_id == profile_id)
+        .order_by(OutdoorPlan.weekday_group, OutdoorPlan.start_time, OutdoorPlan.id)
+    ).all()
+
+
+@router.post("/outdoor-plans", response_model=OutdoorPlanRead, status_code=status.HTTP_201_CREATED)
+def create_outdoor_plan(payload: OutdoorPlanCreate, user: CurrentUser, db: Db):
+    if owned_profile(db, payload.profile_id, user.id) is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    plan = OutdoorPlan(**payload.model_dump())
+    db.add(plan)
+    db.commit()
+    db.refresh(plan)
+    return plan
+
+
+@router.patch("/outdoor-plans/{plan_id}", response_model=OutdoorPlanRead)
+def update_outdoor_plan(plan_id: int, payload: OutdoorPlanUpdate, user: CurrentUser, db: Db):
+    plan = db.scalar(
+        select(OutdoorPlan).join(Profile).where(OutdoorPlan.id == plan_id, Profile.user_id == user.id)
+    )
+    if plan is None:
+        raise HTTPException(status_code=404, detail="户外时段不存在")
+    updates = payload.model_dump(exclude_unset=True)
+    merged_start = updates.get("start_time", plan.start_time)
+    merged_end = updates.get("end_time", plan.end_time)
+    if merged_end <= merged_start:
+        raise HTTPException(status_code=422, detail="结束时间必须晚于开始时间")
+    for field, value in updates.items():
+        setattr(plan, field, value)
+    db.commit()
+    db.refresh(plan)
+    return plan
+
+
+@router.delete("/outdoor-plans/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_outdoor_plan(plan_id: int, user: CurrentUser, db: Db) -> Response:
+    plan = db.scalar(
+        select(OutdoorPlan).join(Profile).where(OutdoorPlan.id == plan_id, Profile.user_id == user.id)
+    )
+    if plan is None:
+        raise HTTPException(status_code=404, detail="户外时段不存在")
+    db.delete(plan)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- 今日护眼轨迹（勾选式任务，后端只存取勾选状态） ----------
+
+
+@router.get("/eye-care-logs", response_model=list[EyeCareLogRead])
+def list_eye_care_logs(
+    user: CurrentUser,
+    db: Db,
+    profile_id: int = Query(),
+    target_date: date | None = Query(default=None, alias="date"),
+):
+    if owned_profile(db, profile_id, user.id) is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    query = select(EyeCareLog).where(EyeCareLog.profile_id == profile_id)
+    if target_date:
+        query = query.where(EyeCareLog.date == target_date)
+    return db.scalars(query.order_by(EyeCareLog.date.desc(), EyeCareLog.id.desc())).all()
+
+
+@router.post("/eye-care-logs", response_model=EyeCareLogRead, status_code=status.HTTP_201_CREATED)
+def create_eye_care_log(payload: EyeCareLogCreate, user: CurrentUser, db: Db):
+    """幂等：同一档案同一天同一任务已勾选则直接返回原记录。"""
+    if owned_profile(db, payload.profile_id, user.id) is None:
+        raise HTTPException(status_code=404, detail="儿童档案不存在")
+    existing = db.scalar(
+        select(EyeCareLog).where(
+            EyeCareLog.profile_id == payload.profile_id,
+            EyeCareLog.date == payload.date,
+            EyeCareLog.task_key == payload.task_key,
+        )
+    )
+    if existing is not None:
+        return existing
+    log = EyeCareLog(
+        profile_id=payload.profile_id,
+        date=payload.date,
+        task_key=payload.task_key,
+        completed_at=datetime.now(),
+    )
+    db.add(log)
+    db.commit()
+    db.refresh(log)
+    return log
+
+
+@router.delete("/eye-care-logs/{log_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_eye_care_log(log_id: int, user: CurrentUser, db: Db) -> Response:
+    log = db.scalar(
+        select(EyeCareLog).join(Profile).where(EyeCareLog.id == log_id, Profile.user_id == user.id)
+    )
+    if log is None:
+        raise HTTPException(status_code=404, detail="护眼记录不存在")
+    db.delete(log)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
