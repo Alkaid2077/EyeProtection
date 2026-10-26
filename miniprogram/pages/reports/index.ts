@@ -150,14 +150,26 @@ Page({
     try {
       const logs = await getOutdoorLogs(profileId)
       const today = new Date()
+      // 周一为一周起点: getDay() 周日=0、周一=1 … 周六=6;
+      // (getDay()+6)%7 把周日映射成 6(回退6天到上周一), 其余日映射成 getDay()-1。
+      // 手算验证:
+      //   2026-10-25 周日 → (0+6)%7=6 → 起点 10-19(周一), 区间 10-19~10-25(本周日)
+      //   2026-10-26 周一 → (1+6)%7=0 → 起点 10-26(周一), 区间 10-26~11-01(本周日)
       const weekStart = new Date(today)
-      weekStart.setDate(today.getDate() - today.getDay() + 1)
+      weekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7))
       weekStart.setHours(0, 0, 0, 0)
+      const weekEnd = new Date(weekStart)
+      weekEnd.setDate(weekStart.getDate() + 6)
+      // 区间终点取本周日与今天的较早者: 今天是周中时不纳入未来日期, 周日当天也不会把起点推到下周一
+      const rangeEnd = today.getTime() < weekEnd.getTime() ? today : weekEnd
+      // 用零填充 ISO 日期串比较, 避开 new Date('YYYY-MM-DD') 的 UTC/本地时区解析差
+      const toDateStr = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const weekStartStr = toDateStr(weekStart)
+      const rangeEndStr = toDateStr(rangeEnd)
 
       const byDate: Record<string, number> = {}
       logs.forEach((log) => {
-        const logDate = new Date(log.date)
-        if (logDate >= weekStart && logDate <= today) {
+        if (log.date >= weekStartStr && log.date <= rangeEndStr) {
           byDate[log.date] = (byDate[log.date] || 0) + (log.duration_minutes || 0)
         }
       })
@@ -268,7 +280,6 @@ Page({
     points.forEach((p, i) => { i === 0 ? ctx.moveTo(x(i), y(p.minutes)) : ctx.lineTo(x(i), y(p.minutes)) })
     ctx.stroke()
 
-    ctx.setTextAlign('center')
     points.forEach((p, i) => {
       if (p.minutes > 0) {
         ctx.beginPath()
@@ -278,7 +289,10 @@ Page({
       }
       ctx.setFontSize(9)
       ctx.setFillStyle('#666')
-      ctx.fillText(p.date, x(i), H - 8)
+      // 最后一个标签右对齐到右内边距: 居中时右半会被画布裁掉(如 11-01 只剩 11-0)
+      const isLast = i === points.length - 1
+      ctx.setTextAlign(isLast ? 'right' : 'center')
+      ctx.fillText(p.date, isLast ? W - padR : x(i), H - 8)
     })
     ctx.draw()
   },
@@ -323,7 +337,6 @@ Page({
     points.forEach((p, i) => { i === 0 ? ctx.moveTo(x(i), y(p.minutes)) : ctx.lineTo(x(i), y(p.minutes)) })
     ctx.stroke()
 
-    ctx.setTextAlign('center')
     points.forEach((p, i) => {
       if (p.minutes > 0) {
         ctx.beginPath()
@@ -335,7 +348,10 @@ Page({
       if (i % 3 === 0 || i === points.length - 1) {
         ctx.setFontSize(9)
         ctx.setFillStyle('#666')
-        ctx.fillText(p.date.slice(3), x(i), H - 8)
+        // 月末最后一个标签右对齐到右内边距, 避免被画布右边缘裁掉
+        const isLast = i === points.length - 1
+        ctx.setTextAlign(isLast ? 'right' : 'center')
+        ctx.fillText(p.date.slice(3), isLast ? W - padR : x(i), H - 8)
       }
     })
     ctx.draw()
