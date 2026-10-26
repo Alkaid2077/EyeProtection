@@ -1,11 +1,13 @@
 import asyncio
 import base64
+import shutil
+import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-import pytest
 import httpx
+import pytest
 from pydantic import ValidationError
 
 from app.core.config import Settings
@@ -334,8 +336,13 @@ def test_asr_timeout_is_dedicated_and_bounded():
         Settings(asr_timeout_seconds=121)
 
 
-def test_asr_sends_siliconflow_multipart_file_and_model(monkeypatch, tmp_path):
-    """SiliconFlow requires both fields in the multipart body."""
+def test_asr_sends_siliconflow_multipart_file_and_model(monkeypatch):
+    """SiliconFlow requires both fields in the multipart body.
+
+    不使用 pytest 的 tmp_path 夹具：它会扫描共享的 pytest 临时根目录，
+    在 Windows 上遇到被占用的陈旧目录时会抛 PermissionError；这里改用
+    每次运行独立命名的临时目录并自行清理。
+    """
     captured = {}
 
     async def handler(request):
@@ -352,15 +359,19 @@ def test_asr_sends_siliconflow_multipart_file_and_model(monkeypatch, tmp_path):
 
     monkeypatch.setattr("app.services.ai_providers.httpx.AsyncClient", client_factory)
     settings = Settings(ai_api_key="test-key", asr_model="FunAudioLLM/SenseVoiceSmall", ai_base_url="https://api.siliconflow.cn/v1")
-    audio_path = tmp_path / "sample.m4a"
-    audio_path.write_bytes(b"audio")
-    transcript = asyncio.run(OpenAICompatibleASRProvider(settings).transcribe(str(audio_path)))
+    workdir = Path(tempfile.mkdtemp(prefix="pytest-asr-"))
+    try:
+        audio_path = workdir / "sample.m4a"
+        audio_path.write_bytes(b"audio")
+        transcript = asyncio.run(OpenAICompatibleASRProvider(settings).transcribe(str(audio_path)))
 
-    body = captured["body"]
-    assert transcript == "今天户外一小时"
-    assert "multipart/form-data" in captured["content_type"]
-    assert b'name="file"' in body
-    assert b'filename="sample.m4a"' in body
-    assert b'Content-Type: audio/mp4' in body
-    assert b'name="model"' in body
-    assert b"FunAudioLLM/SenseVoiceSmall" in body
+        body = captured["body"]
+        assert transcript == "今天户外一小时"
+        assert "multipart/form-data" in captured["content_type"]
+        assert b'name="file"' in body
+        assert b'filename="sample.m4a"' in body
+        assert b'Content-Type: audio/mp4' in body
+        assert b'name="model"' in body
+        assert b"FunAudioLLM/SenseVoiceSmall" in body
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
