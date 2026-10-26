@@ -12,7 +12,7 @@
 .user-chevron { color: #b8b3a6; font-size: 40rpx; margin-left: 12rpx; }
 
 .section-title { font-size: 30rpx; font-weight: 600; color: #2d2a26; }
-.section-sub { font-size: 24rpx; color: #8a8578; margin-top: 6rpx; margin-bottom: 8rpx; }
+.section-sub { font-size: 24rpx; color: #8a8578; margin-top: 6rpx; margin-bottom: 8rpx; text-align: center; }
 
 .profile-row { margin-top: 24rpx; padding: 28rpx; box-sizing: border-box; background: #faf9f5; border: 2rpx solid transparent; border-radius: 24rpx; font-size: 28rpx; text-align: center; }
 .profile-row.selected { border: 2rpx solid #8fbf9f; }
