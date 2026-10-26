@@ -13,6 +13,7 @@
   <view class="goal-summary {{goalCompleted ? 'goal-complete' : ''}}">
     <view class="goal-label">{{bootstrapping ? '正在加载今日记录…' : goalLabel}}</view>
     <view class="goal-value"><text>{{bootstrapping ? '--' : goalMinutes}}</text><text class="goal-unit">分钟</text></view>
+    <view class="goal-sub" wx:if="{{!bootstrapping}}">{{goalSubLabel}}</view>
   </view>
   <view class="weather-strip" aria-label="{{weatherLoading ? '天气加载中' : (weatherLocationLabel + '，' + weatherTrend + '，' + weatherTemperature)}}">
     <view class="weather-icon weather-icon-{{weatherIcon}}" wx:if="{{weatherIcon && !weatherLoading}}" aria-hidden="true">
