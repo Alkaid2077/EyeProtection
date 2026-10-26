@@ -1,12 +1,13 @@
-import type { AIQuota, DailyMetrics, DailyReport, ExerciseContent, ExerciseLog, ExercisePlan, KnowledgeCard, Me, MonthlyLeaderboard, OutdoorLog, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
+import type { AIQuota, DailyMetrics, DailyReport, ExerciseContent, ExerciseLog, ExercisePlan, EyeCareLog, FamilyBindCode, FamilyMember, KnowledgeCard, Me, MonthlyLeaderboard, OutdoorLog, OutdoorPlan, OutdoorPlanWeekdayGroup, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
 import { getRuntimeConfig, networkFailureMessage, requestTimeoutFor } from '../config/runtime'
-import { withRetry } from '../utils/retry'
+import { COLD_START_RETRY_POLICY, withRetry } from '../utils/retry'
 
 let authInFlight: Promise<void> | null = null
 
-// 普通业务请求的重试策略: 首次 + 1 次重试, 退避 800ms。
-// 云托管冷启动时第一个请求经常超时/5xx, 此时实例正在拉起, 短退避后重试即可命中已热实例。
-const DEFAULT_HTTP_RETRY = { maxAttempts: 2, baseDelayMs: 800, maxDelayMs: 2000 }
+// 普通业务请求的重试策略: 选用冷启动专用策略(首次 + 2 次重试, 1200ms 起退避封顶 4s)。
+// 云托管空闲缩容后, 慢冷启动(10~18s)在单次 20s 超时 + 1 次重试下容易耗尽; 多给两次机会
+// 命中已热实例, 429/5xx 才会进入重试, 4xx 业务错误直接抛出。
+const DEFAULT_HTTP_RETRY = COLD_START_RETRY_POLICY
 // wx.login 偶发失败(弱网/微信侧抖动)时也值得快速重试一次。
 const LOGIN_RETRY = { maxAttempts: 2, baseDelayMs: 500, maxDelayMs: 1000 }
 
@@ -216,7 +217,40 @@ async function loginWechatOnce(): Promise<void> {
   wx.setStorageSync('accessToken', result.access_token)
 }
 
-async function ready(): Promise<void> { await ensureAuth() }
+// 冷启动探活: /health/db 会真正连一次数据库, 容器空闲缩容后第二个进入的请求也常撞冷启动。
+// warmup 是模块级单例 Promise, 全局只执行一次, in-flight 去重; 失败仅 console.error, 不阻断业务。
+let warmupPromise: Promise<void> | null = null
+
+async function probeHealthDbOnce(): Promise<void> {
+  const runtime = getRuntimeConfig()
+  if (runtime.transport === 'cloud') {
+    const response = await callCloudContainer({ url: '/health/db', method: 'GET' }, runtime)
+    if (response.statusCode < 200 || response.statusCode >= 300) throw new Error(`/health/db 返回 ${response.statusCode}`)
+    return
+  }
+  await new Promise<void>((resolve, reject) => {
+    wx.request({
+      url: `${runtime.apiBaseUrl}/health/db`,
+      method: 'GET',
+      timeout: requestTimeoutFor('/health/db', runtime),
+      header: authHeader(),
+      success: (response: any) => (response.statusCode >= 200 && response.statusCode < 300) ? resolve() : reject(new Error(`/health/db 返回 ${response.statusCode}`)),
+      fail: reject,
+    })
+  })
+}
+
+export function warmup(): Promise<void> {
+  if (!warmupPromise) {
+    // 模块级单例, in-flight 去重; 冷启动策略(首次+2次重试, 1200ms 起退避封顶 4s)。
+    // 全部失败只记录日志, 不阻断业务, 真实请求另有 withRetry 兜底。
+    warmupPromise = withRetry(probeHealthDbOnce, () => true, COLD_START_RETRY_POLICY)
+      .catch((error) => console.error('warmup gave up', error))
+  }
+  return warmupPromise
+}
+
+async function ready(): Promise<void> { await ensureAuth(); await warmup() }
 export async function getMe(): Promise<Me> { await ready(); return request({ url: '/me' }) }
 export async function updateMe(data: { nickname?: string; avatar_url?: string | null }): Promise<Me> { await ready(); return request({ url: '/me', method: 'PATCH', data }) }
 export async function getProfiles(): Promise<Profile[]> { await ready(); return request({ url: '/profiles' }) }
@@ -225,10 +259,33 @@ export async function createProfile(data: ProfileInput): Promise<Profile> { awai
 export async function updateProfile(profileId: number, data: Partial<ProfileInput>): Promise<Profile> { await ready(); return request({ url: `/profiles/${profileId}`, method: 'PATCH', data }) }
 export async function deleteProfile(profileId: number): Promise<void> { await ready(); await request({ url: `/profiles/${profileId}`, method: 'DELETE' }) }
 export async function getDailyMetrics(profileId: number, date: string): Promise<DailyMetrics> { await ready(); return request({ url: `/metrics/daily?profile_id=${profileId}&date=${date}` }) }
-export async function createOutdoorLog(data: { profile_id: number; date: string; start_time: string | null; end_time: string | null; duration_minutes: number; location_text: string | null; activity_type?: string | null; source?: 'manual' | 'timer' | 'voice' }): Promise<OutdoorLog> { await ready(); return request({ url: '/outdoor-logs', method: 'POST', data }) }
+export async function createOutdoorLog(data: { profile_id: number; date: string; start_time: string | null; end_time: string | null; duration_minutes: number; location_text: string | null; activity_type?: string | null; source?: 'manual' | 'timer' | 'voice' | 'location' | 'auto_plan' }): Promise<OutdoorLog> { await ready(); return request({ url: '/outdoor-logs', method: 'POST', data }) }
 export async function getOutdoorLogs(profileId: number): Promise<OutdoorLog[]> { await ready(); return request({ url: '/outdoor-logs', data: { profile_id: profileId } }) }
 export async function updateOutdoorLog(logId: number, data: { date?: string; start_time?: string | null; end_time?: string | null; duration_minutes?: number; location_text?: string | null; activity_type?: string | null }): Promise<OutdoorLog> { await ready(); return request({ url: `/outdoor-logs/${logId}`, method: 'PATCH', data }) }
 export async function deleteOutdoorLog(logId: number): Promise<void> { await ready(); await request({ url: `/outdoor-logs/${logId}`, method: 'DELETE' }) }
+
+// ===== 家庭功能 =====
+// 家长视角: 已绑定的孩子列表(含今日户外分钟)
+export async function getFamilyMembers(): Promise<FamilyMember[]> { await ready(); return request({ url: '/family/members' }) }
+// 孩子视角: 生成绑定码
+export async function createFamilyBindCode(profileId: number): Promise<FamilyBindCode> { await ready(); return request({ url: '/family/bind-code', method: 'POST', data: { profile_id: profileId } }) }
+// 家长视角: 用 6 位绑定码绑定孩子
+export async function bindFamily(code: string): Promise<Profile> { await ready(); return request({ url: '/family/bind', method: 'POST', data: { code } }) }
+// 只读查看某个孩子的户外记录
+export async function getFamilyChildOutdoorLogs(profileId: number): Promise<OutdoorLog[]> { await ready(); return request({ url: `/family/profiles/${profileId}/outdoor-logs` }) }
+// 只读查看某个孩子的今日指标
+export async function getFamilyChildDailyMetrics(profileId: number, date: string): Promise<DailyMetrics> { await ready(); return request({ url: `/family/profiles/${profileId}/metrics/daily?date=${date}` }) }
+
+// ===== 固定户外时段 =====
+export async function getOutdoorPlans(profileId: number): Promise<OutdoorPlan[]> { await ready(); return request({ url: '/outdoor-plans', data: { profile_id: profileId } }) }
+export async function createOutdoorPlan(profileId: number, data: { weekday_group: OutdoorPlanWeekdayGroup; start_time: string; end_time: string; enabled: boolean }): Promise<OutdoorPlan> { await ready(); return request({ url: '/outdoor-plans', method: 'POST', data: { profile_id: profileId, ...data } }) }
+export async function updateOutdoorPlan(planId: number, data: Partial<{ weekday_group: OutdoorPlanWeekdayGroup; start_time: string; end_time: string; enabled: boolean }>): Promise<OutdoorPlan> { await ready(); return request({ url: `/outdoor-plans/${planId}`, method: 'PATCH', data }) }
+export async function deleteOutdoorPlan(planId: number): Promise<void> { await ready(); await request({ url: `/outdoor-plans/${planId}`, method: 'DELETE' }) }
+
+// ===== 今日护眼轨迹 =====
+export async function getEyeCareLogs(profileId: number, date: string): Promise<EyeCareLog[]> { await ready(); return request({ url: `/eye-care-logs?profile_id=${profileId}&date=${date}` }) }
+export async function completeEyeCareTask(profileId: number, date: string, taskKey: EyeCareLog['task_key']): Promise<EyeCareLog> { await ready(); return request({ url: '/eye-care-logs', method: 'POST', data: { profile_id: profileId, date, task_key: taskKey } }) }
+export async function deleteEyeCareLog(logId: number): Promise<void> { await ready(); await request({ url: `/eye-care-logs/${logId}`, method: 'DELETE' }) }
 export async function getAIQuota(): Promise<AIQuota> { await ready(); return request({ url: '/ai/quota' }) }
 export async function parseVoiceText(profileId: number, text: string): Promise<VoiceParseResponse> { await ready(); return request({ url: '/ai/voice/parse-text', method: 'POST', data: { profile_id: profileId, text } }) }
 
