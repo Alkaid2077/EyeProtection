@@ -7,11 +7,11 @@
 .legend-item { display: flex; align-items: center; gap: 8rpx; font-size: 24rpx; color: #666; }
 .dot { width: 16rpx; height: 16rpx; border-radius: 50%; }
 .left-dot { background: #8FBF9F; }
-.right-dot { background: #A9CBE8; }
+.right-dot { background: #E0A458; }
 .trend-canvas { width: 100%; height: 320rpx; }
 .empty { text-align: center; padding: 120rpx 40rpx; }
-.empty-icon { font-size: 80rpx; margin-bottom: 20rpx; }
 .empty-text { font-size: 28rpx; color: #999; line-height: 1.6; }
 .tip-card { background: #fff; border-radius: 20rpx; padding: 30rpx; margin-top: 30rpx; }
 .tip-title { font-size: 28rpx; font-weight: 600; color: #333; margin-bottom: 16rpx; }
 .tip-text { font-size: 26rpx; color: #888; line-height: 1.8; }
+.retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }
