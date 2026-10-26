@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text, Time, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, Time, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -38,6 +38,9 @@ class Profile(TimestampMixin, Base):
     vision_records: Mapped[list["VisionRecord"]] = relationship(cascade="all, delete-orphan")
     exercise_plans: Mapped[list["ExercisePlan"]] = relationship(cascade="all, delete-orphan")
     exercise_logs: Mapped[list["ExerciseLog"]] = relationship(cascade="all, delete-orphan")
+    outdoor_plans: Mapped[list["OutdoorPlan"]] = relationship(cascade="all, delete-orphan")
+    eye_care_logs: Mapped[list["EyeCareLog"]] = relationship(cascade="all, delete-orphan")
+    family_binding: Mapped["FamilyBinding"] = relationship(back_populates="profile", uselist=False, cascade="all, delete-orphan")
 
 
 class OutdoorLog(TimestampMixin, Base):
@@ -113,3 +116,50 @@ class WeatherCache(Base):
     payload: Mapped[str] = mapped_column(Text, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
+
+
+class FamilyBinding(TimestampMixin, Base):
+    """One binding row per child profile: a fresh 6-digit code lets a parent
+    scan/bind; ``parent_user_id`` stays empty until a parent redeems the code."""
+
+    __tablename__ = "family_bindings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(
+        ForeignKey("profiles.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    parent_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    bind_code: Mapped[str | None] = mapped_column(String(12), unique=True, nullable=True)
+    code_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    profile: Mapped[Profile] = relationship(back_populates="family_binding")
+
+
+class OutdoorPlan(TimestampMixin, Base):
+    """Fixed daily outdoor slots, grouped by weekday vs weekend; the frontend
+    auto-records a log (source='auto_plan') when a slot passes."""
+
+    __tablename__ = "outdoor_plans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(
+        ForeignKey("profiles.id", ondelete="CASCADE"), index=True
+    )
+    weekday_group: Mapped[str] = mapped_column(String(10))
+    start_time: Mapped[time] = mapped_column(Time)
+    end_time: Mapped[time] = mapped_column(Time)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class EyeCareLog(TimestampMixin, Base):
+    """One checked eye-care task for a profile on a date; score aggregation
+    lives on the frontend, the backend only stores checked state."""
+
+    __tablename__ = "eye_care_logs"
+    __table_args__ = (UniqueConstraint("profile_id", "date", "task_key", name="uq_eye_care_log_profile_date_task"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(
+        ForeignKey("profiles.id", ondelete="CASCADE"), index=True
+    )
+    date: Mapped[date] = mapped_column(Date, index=True)
+    task_key: Mapped[str] = mapped_column(String(30))
+    completed_at: Mapped[datetime] = mapped_column(DateTime)
