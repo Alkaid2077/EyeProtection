@@ -99,6 +99,22 @@ Page({
       this.setData({ error: '结束时间要晚于开始时间' })
       return
     }
+    // 同组内不允许与另一个启用时段重叠, 否则自动补记会在同一时段重复计分钟
+    if (form.enabled) {
+      const start = toMinutes(form.start_time)
+      const end = toMinutes(form.end_time)
+      const clash = this.data.plans.find((p: OutdoorPlan) =>
+        p.id !== this.data.editingId &&
+        p.enabled &&
+        p.weekday_group === form.weekday_group &&
+        start < toMinutes(p.end_time) &&
+        toMinutes(p.start_time) < end,
+      )
+      if (clash) {
+        this.setData({ error: `与已启用的 ${clash.start_time}–${clash.end_time} 时段重叠，请调整或先停用原时段` })
+        return
+      }
+    }
     this.setData({ saving: true, error: '' })
     try {
       const profileId = Number(wx.getStorageSync('profileId'))
