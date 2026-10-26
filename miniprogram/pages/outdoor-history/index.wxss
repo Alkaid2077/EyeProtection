@@ -37,7 +37,7 @@
 .text-action.danger { color: #8f5148; }
 
 .modal-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); z-index: 100; display: flex; align-items: flex-end; }
-.modal-sheet { width: 100%; background: #fffdf8; border-radius: 24rpx 24rpx 0 0; padding: 32rpx 24rpx; max-height: 85vh; overflow-y: auto; }
+.modal-sheet { width: 100%; background: #fffdf8; border-radius: 24rpx 24rpx 0 0; padding: 32rpx 24rpx calc(32rpx + env(safe-area-inset-bottom)); box-sizing: border-box; max-height: 85vh; overflow-y: auto; }
 .modal-title { color: #252522; font-size: 32rpx; font-weight: 600; margin-bottom: 24rpx; text-align: center; }
 .field { margin-bottom: 24rpx; }
 .label { display: block; margin-bottom: 12rpx; color: #45453f; font-size: 26rpx; }
