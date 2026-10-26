@@ -100,7 +100,11 @@ Page({
     this.touchHeld = false
     if (this.pressTimer) { clearTimeout(this.pressTimer); this.pressTimer = null }
     if (this.recorderState === 'starting') {
+      // 标记丢弃并主动 stop: onStart 会因状态非 starting 直接返回, onStop 走丢弃分支复位;
+      // 避免 onStart 迟迟不回调时状态卡在 starting, 导致后续录音永久被拦
+      this.recorderState = 'discarding'
       this.setData({ recorderStarting: false, recording: false })
+      try { this.recorder.stop() } catch (_) { this.recorderState = 'idle' }
       return
     }
     if (this.recorderState === 'recording') {
