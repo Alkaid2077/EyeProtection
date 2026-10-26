@@ -1,9 +1,10 @@
-import { getDailyMetrics, getOutdoorLogs, getProfiles, getWeatherRecommendation } from '../../services/api'
-import type { Profile, RecommendationSlot, WeatherRecommendation } from '../../types/models'
+import { completeEyeCareTask, createOutdoorLog, deleteEyeCareLog, getDailyMetrics, getEyeCareLogs, getKnowledgeCards, getOutdoorLogs, getProfiles, getWeatherRecommendation } from '../../services/api'
+import type { EyeCareTaskKey, KnowledgeCard, Profile, RecommendationSlot, WeatherRecommendation } from '../../types/models'
 import { openProfileSwitcher } from '../../utils/profile-navigation'
 import { localDate } from '../../utils/date'
 import { getWeatherLocation } from '../../utils/location'
 import { readWeatherRecommendationCache, writeWeatherRecommendationCache } from '../../utils/weather-recommendation-cache'
+import { applySessionSample, clearOutdoorSession, readOutdoorSession, writeOutdoorSession } from '../../utils/outdoor-session'
 
 interface DisplaySlot extends RecommendationSlot {
   startLabel: string
@@ -17,8 +18,32 @@ interface TodayLog {
   metaText: string
 }
 
+interface EyeCareTaskView {
+  task_key: EyeCareTaskKey
+  title: string
+  desc: string
+  icon: string
+  checked: boolean
+  logId: number
+}
+
+const EYE_CARE_TASKS: Array<{ task_key: EyeCareTaskKey; title: string; desc: string; icon: string }> = [
+  { task_key: 'outdoor_checkin', title: '户外打卡', desc: '累计户外 30 分钟', icon: '🌳' },
+  { task_key: 'look_far', title: '远眺休息', desc: '用眼 20 分钟，望远 20 秒', icon: '👀' },
+  { task_key: 'eye_exercise', title: '眼保健操', desc: '认真做一遍眼保健操', icon: '✋' },
+  { task_key: 'reading_posture', title: '读写姿势', desc: '读写姿势端端正正', icon: '📏' },
+  { task_key: 'early_sleep', title: '早睡', desc: '晚上 9 点前上床睡觉', icon: '😴' },
+]
+
+const SAMPLE_INTERVAL_MS = 5 * 60 * 1000
+
 function shortTime(value: string): string {
   return value && value.length >= 5 ? value.slice(0, 5) : value
+}
+
+function timeLabel(epoch: number): string {
+  const d = new Date(epoch)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
 Page({
@@ -31,8 +56,27 @@ Page({
     progressPercent: 0,
     displaySlots: [] as DisplaySlot[],
     todayLogs: [] as TodayLog[],
+    // 外出模式
+    outdoorActive: false,
+    outdoorMinutes: 0,
+    outdoorStatus: '',
+    // 今日护眼轨迹
+    eyeCareTasks: [] as EyeCareTaskView[],
+    eyeCareDone: 0,
+    eyeCareScore: 0,
+    // 今日知识小卡片
+    knowledgeCard: null as KnowledgeCard | null,
   },
-  onShow() { void this.load() },
+  sampleTimer: null as any,
+  locationListenerBound: false,
+
+  onShow() {
+    this.restoreOutdoorSession()
+    void this.load()
+  },
+  onHide() { this.stopSampleTimer() },
+  onUnload() { this.stopSampleTimer() },
+
   async load() {
     this.setData({ error: '' })
     try {
@@ -46,6 +90,8 @@ Page({
       wx.setStorageSync('profileId', profile.id)
       this.setData({ profile, bootstrapping: false })
       void this.loadTodayLogs(profile.id)
+      void this.loadEyeCare(profile.id)
+      void this.loadKnowledge()
       const cached = readWeatherRecommendationCache<WeatherRecommendation>(profile.id)
       if (cached) {
         this.applyRecommendation(cached)
@@ -100,6 +146,211 @@ Page({
       console.error('today_logs_load_failed', e)
     }
   },
+
+  // ===== 今日护眼轨迹 =====
+  async loadEyeCare(profileId: number) {
+    try {
+      const logs = await getEyeCareLogs(profileId, localDate())
+      const done = new Set(logs.map((log) => log.task_key))
+      const eyeCareTasks: EyeCareTaskView[] = EYE_CARE_TASKS.map((task: typeof EYE_CARE_TASKS[number]) => ({
+        ...task,
+        checked: done.has(task.task_key),
+        logId: logs.find((log) => log.task_key === task.task_key)?.id || 0,
+      }))
+      const eyeCareDone = eyeCareTasks.filter((task) => task.checked).length
+      this.setData({ eyeCareTasks, eyeCareDone, eyeCareScore: Math.round((eyeCareDone / EYE_CARE_TASKS.length) * 100) })
+    } catch (e) {
+      console.error('eye_care_load_failed', e)
+    }
+  },
+
+  async toggleEyeCare(e: any) {
+    const taskKey = e.currentTarget.dataset.key as EyeCareTaskKey
+    const current = this.data.eyeCareTasks.find((task: EyeCareTaskView) => task.task_key === taskKey)
+    if (!current) return
+    const profileId = Number(wx.getStorageSync('profileId'))
+    try {
+      if (current.checked) {
+        await deleteEyeCareLog(current.logId)
+      } else {
+        await completeEyeCareTask(profileId, localDate(), taskKey)
+      }
+      await this.loadEyeCare(profileId)
+    } catch (error) {
+      wx.showToast({ title: (error as Error).message || '操作失败，请重试', icon: 'none' })
+    }
+  },
+
+  // ===== 今日知识小卡片 =====
+  async loadKnowledge() {
+    try {
+      const cards = await getKnowledgeCards()
+      if (!cards.length) return
+      const now = new Date()
+      const yearStart = new Date(now.getFullYear(), 0, 1)
+      const dayOfYear = Math.floor((now.getTime() - yearStart.getTime()) / 86400000)
+      this.setData({ knowledgeCard: cards[dayOfYear % cards.length] })
+    } catch (e) {
+      console.error('knowledge_load_failed', e)
+    }
+  },
+  openKnowledge() { wx.navigateTo({ url: '/pages/knowledge/index' }) },
+
+  // ===== 外出模式 =====
+  restoreOutdoorSession() {
+    const session = readOutdoorSession()
+    if (!session) {
+      this.setData({ outdoorActive: false, outdoorMinutes: 0, outdoorStatus: '' })
+      return
+    }
+    this.setData({ outdoorActive: true, outdoorMinutes: session.accumulatedMinutes, outdoorStatus: session.phase === 'returning' ? '已回到起点附近' : '户外进行中' })
+    this.startSampleTimer()
+  },
+
+  startOutdoor() {
+    wx.getLocation({
+      type: 'wgs84',
+      success: (loc: any) => {
+        const profileId = Number(wx.getStorageSync('profileId'))
+        writeOutdoorSession({
+          phase: 'outdoor',
+          profileId,
+          startedAt: Date.now(),
+          startLat: Number(loc.latitude),
+          startLng: Number(loc.longitude),
+          lastLat: Number(loc.latitude),
+          lastLng: Number(loc.longitude),
+          accumulatedMinutes: 0,
+          lastSampleAt: Date.now(),
+          returningSince: null,
+        })
+        this.bindLocationStream()
+        this.setData({ outdoorActive: true, outdoorMinutes: 0, outdoorStatus: '户外进行中' })
+        wx.showToast({ title: '外出模式已开启', icon: 'success' })
+      },
+      fail: (err: any) => {
+        const msg = String(err?.errMsg || '')
+        if (msg.includes('auth deny') || msg.includes('authorize')) {
+          wx.showModal({
+            title: '需要定位权限',
+            content: '开启定位后，外出模式会自动记录户外时间。可在设置中打开位置权限。',
+            confirmText: '去设置',
+            success: (r: any) => { if (r.confirm) wx.openSetting() },
+          })
+        } else {
+          wx.showToast({ title: '定位不可用，仍可手动记录', icon: 'none' })
+        }
+      },
+    })
+  },
+
+  bindLocationStream() {
+    // 优先实时定位推送; 不可用则退化为 5 分钟一次轮询
+    try {
+      if (typeof wx.startLocationUpdate === 'function' && typeof wx.onLocationChange === 'function') {
+        wx.startLocationUpdate({
+          type: 'wgs84',
+          success: () => {
+            wx.onLocationChange((loc: any) => this.onLocationSample(loc))
+            this.locationListenerBound = true
+          },
+          fail: () => this.startSampleTimer(),
+        })
+      } else {
+        this.startSampleTimer()
+      }
+    } catch (_) {
+      this.startSampleTimer()
+    }
+  },
+
+  startSampleTimer() {
+    this.stopSampleTimer()
+    this.sampleTimer = setInterval(() => {
+      wx.getLocation({
+        type: 'wgs84',
+        success: (loc: any) => this.onLocationSample(loc),
+        fail: () => undefined,
+      })
+    }, SAMPLE_INTERVAL_MS)
+  },
+
+  stopSampleTimer() {
+    if (this.sampleTimer) { clearInterval(this.sampleTimer); this.sampleTimer = null }
+  },
+
+  onLocationSample(loc: any) {
+    const session = readOutdoorSession()
+    if (!session) return
+    const next = applySessionSample(session, Number(loc.latitude), Number(loc.longitude))
+    writeOutdoorSession(next)
+    this.setData({
+      outdoorMinutes: next.accumulatedMinutes,
+      outdoorStatus: next.phase === 'returning' ? '已回到起点附近' : '户外进行中',
+    })
+  },
+
+  endOutdoor() {
+    const session = readOutdoorSession()
+    if (!session) return
+    wx.showModal({
+      title: '结束外出并记录？',
+      content: `本次户外约 ${session.accumulatedMinutes} 分钟，结束后写入今日记录。`,
+      confirmText: '结束并记录',
+      success: async (r: any) => {
+        if (!r.confirm) return
+        await this.settleSession(session, false)
+      },
+    })
+  },
+
+  cancelOutdoor() {
+    const session = readOutdoorSession()
+    if (!session) return
+    wx.showModal({
+      title: '取消外出模式？',
+      content: '本次计时不写入记录。',
+      confirmText: '取消计时',
+      success: async (r: any) => {
+        if (!r.confirm) return
+        await this.settleSession(session, true)
+      },
+    })
+  },
+
+  async settleSession(session: any, cancel: boolean) {
+    this.stopLocationStream()
+    if (!cancel && session.accumulatedMinutes > 0) {
+      try {
+        await createOutdoorLog({
+          profile_id: session.profileId,
+          date: localDate(),
+          start_time: timeLabel(session.startedAt),
+          end_time: timeLabel(Date.now()),
+          duration_minutes: session.accumulatedMinutes,
+          location_text: '外出模式',
+          activity_type: null,
+          source: 'location',
+        })
+        clearOutdoorSession()
+        wx.showToast({ title: '已记录户外时间', icon: 'success' })
+        await this.load()
+      } catch (error) {
+        wx.showToast({ title: (error as Error).message || '记录失败，请重试', icon: 'none' })
+      }
+    } else {
+      clearOutdoorSession()
+    }
+    this.setData({ outdoorActive: false, outdoorMinutes: 0, outdoorStatus: '' })
+  },
+
+  stopLocationStream() {
+    this.stopSampleTimer()
+    try { if (typeof wx.stopLocationUpdate === 'function') wx.stopLocationUpdate() } catch (_) { /* 忽略 */ }
+    try { if (this.locationListenerBound && typeof wx.offLocationChange === 'function') wx.offLocationChange() } catch (_) { /* 忽略 */ }
+    this.locationListenerBound = false
+  },
+
   switchProfile() { openProfileSwitcher('/pages/sunshine/index') },
   openRecord() { wx.switchTab({ url: '/pages/record/index' }) },
   openLeaderboard() { wx.navigateTo({ url: '/pages/leaderboard/index' }) },
