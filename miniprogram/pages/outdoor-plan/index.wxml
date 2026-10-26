@@ -51,7 +51,7 @@
 
     <view class="modal-actions">
       <button class="modal-btn cancel" bindtap="cancelEditor">取消</button>
-      <button class="modal-btn save" loading="{{saving}}" bindtap="save">保存</button>
+      <button class="modal-btn save" loading="{{saving}}" disabled="{{saving}}" bindtap="save">保存</button>
     </view>
   </view>
 </view>
