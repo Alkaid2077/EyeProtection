@@ -322,6 +322,8 @@ Page({
   },
 
   create() { wx.navigateTo({ url: '/pages/profile/create' }) },
+  openFamily() { wx.navigateTo({ url: '/pages/family/index' }) },
+  openPlan() { wx.navigateTo({ url: '/pages/outdoor-plan/index' }) },
   openPrivacy() { wx.navigateTo({ url: '/pages/privacy/index' }) },
 
   onShareAppMessage() {
