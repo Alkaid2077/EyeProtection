@@ -10,6 +10,7 @@ from sqlalchemy import Integer, String, cast, delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import Settings, get_settings
+from app.core.timeutil import shanghai_today
 from app.models.entities import WeatherCache
 from app.services.http_transport import outbound_ssl_context
 
@@ -164,7 +165,7 @@ class AmapWeatherProvider(WeatherProvider):
         succeeds while still under the limit; a missing row is inserted (the
         first request of the day) and a duplicate insert means the cap is hit.
         """
-        key = f"count:{date.today().isoformat()}"
+        key = f"count:{shanghai_today().isoformat()}"
         limit = self.settings.weather_daily_request_limit
         with self._session_factory() as session:
             increment = cast(cast(WeatherCache.payload, Integer) + 1, String)
@@ -188,7 +189,7 @@ class AmapWeatherProvider(WeatherProvider):
                 return
             except IntegrityError:
                 session.rollback()
-                raise WeatherProviderError("天气服务调用次数达到今日保护上限")
+                raise WeatherProviderError("天气服务调用次数达到今日保护上限") from None
 
     async def _get_json(self, url: str, params: dict[str, str]) -> dict:
         if not self._api_key():
