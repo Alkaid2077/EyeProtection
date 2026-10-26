@@ -63,7 +63,6 @@ Page({
     knowledgeCard: null as KnowledgeCard | null,
   },
   sampleTimer: null as any,
-  locationListenerBound: false,
 
   onShow() {
     this.restoreOutdoorSession()
@@ -249,23 +248,10 @@ Page({
   },
 
   bindLocationStream() {
-    // 优先实时定位推送; 不可用则退化为 5 分钟一次轮询
-    try {
-      if (typeof wx.startLocationUpdate === 'function' && typeof wx.onLocationChange === 'function') {
-        wx.startLocationUpdate({
-          type: 'wgs84',
-          success: () => {
-            wx.onLocationChange((loc: any) => this.onLocationSample(loc))
-            this.locationListenerBound = true
-          },
-          fail: () => this.startSampleTimer(),
-        })
-      } else {
-        this.startSampleTimer()
-      }
-    } catch (_) {
-      this.startSampleTimer()
-    }
+    // 后台持续定位接口(wx.startLocationUpdate / wx.onLocationChange)需微信后台申请权限,
+    // 个人主体小程序无法开通, 统一使用 wx.getLocation 每 5 分钟采样一次轮询,
+    // 功能不变且可正常提交审核。
+    this.startSampleTimer()
   },
 
   startSampleTimer() {
@@ -355,8 +341,7 @@ Page({
   stopLocationStream() {
     this.stopSampleTimer()
     try { if (typeof wx.stopLocationUpdate === 'function') wx.stopLocationUpdate() } catch (_) { /* 忽略 */ }
-    try { if (this.locationListenerBound && typeof wx.offLocationChange === 'function') wx.offLocationChange() } catch (_) { /* 忽略 */ }
-    this.locationListenerBound = false
+    try { if (typeof wx.offLocationChange === 'function') wx.offLocationChange() } catch (_) { /* 忽略 */ }
   },
 
   switchProfile() { openProfileSwitcher('/pages/sunshine/index') },
