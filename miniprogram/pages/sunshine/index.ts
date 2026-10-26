@@ -41,11 +41,6 @@ function shortTime(value: string): string {
   return value && value.length >= 5 ? value.slice(0, 5) : value
 }
 
-function timeLabel(epoch: number): string {
-  const d = new Date(epoch)
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
-
 Page({
   data: {
     loading: false,
@@ -212,6 +207,10 @@ Page({
       type: 'wgs84',
       success: (loc: any) => {
         const profileId = Number(wx.getStorageSync('profileId'))
+        if (!Number.isInteger(profileId) || profileId <= 0) {
+          wx.showToast({ title: '请先创建或选择儿童档案', icon: 'none' })
+          return
+        }
         writeOutdoorSession({
           phase: 'outdoor',
           profileId,
@@ -322,25 +321,29 @@ Page({
     this.stopLocationStream()
     if (!cancel && session.accumulatedMinutes > 0) {
       try {
+        // 采样累计分钟与墙钟起止时间不一定相等, 后端要求"起止时间差=时长",
+        // 因此外出模式只上报累计分钟、不带起止时间, 避免 422 校验失败。
         await createOutdoorLog({
           profile_id: session.profileId,
           date: localDate(),
-          start_time: timeLabel(session.startedAt),
-          end_time: timeLabel(Date.now()),
+          start_time: null,
+          end_time: null,
           duration_minutes: session.accumulatedMinutes,
           location_text: '外出模式',
           activity_type: null,
           source: 'location',
         })
         clearOutdoorSession()
+        this.setData({ outdoorActive: false, outdoorMinutes: 0, outdoorStatus: '' })
         wx.showToast({ title: '已记录户外时间', icon: 'success' })
         await this.load()
       } catch (error) {
+        // 失败时保留本地会话与进行态, 用户可再次"结束并记录", 不丢分钟数
         wx.showToast({ title: (error as Error).message || '记录失败，请重试', icon: 'none' })
       }
-    } else {
-      clearOutdoorSession()
+      return
     }
+    clearOutdoorSession()
     this.setData({ outdoorActive: false, outdoorMinutes: 0, outdoorStatus: '' })
   },
 
