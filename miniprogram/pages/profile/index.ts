@@ -241,6 +241,11 @@ Page({
         if (compressed && compressed.tempFilePath) targetPath = compressed.tempFilePath
       } catch (_) { /* 压缩失败用原图 */ }
       const dataUrl = await readFileAsDataUrl(targetPath)
+      // 与相册入口一致: 超过后端 avatar_url 上限(40万字符)提前拦截, 避免裸 422
+      if (dataUrl.length > 400000) {
+        wx.showToast({ title: '这张图太大啦，请换一张试试', icon: 'none', duration: 2500 })
+        return
+      }
       this.setData({ tempAvatar: dataUrl })
       wx.showToast({ title: '头像已选，点下方昵称框', icon: 'none', duration: 1500 })
       setTimeout(() => this.setData({ focusNickname: true }), 600)
@@ -254,10 +259,11 @@ Page({
   },
 
   onAvatarError() {
-    wx.showToast({ title: '头像选择不可用：请在微信公众平台"用户隐私保护指引"中声明微信头像后重试', icon: 'none', duration: 4000 })
+    wx.showToast({ title: '头像选择不可用：请在微信公众平台“用户隐私保护指引”中声明微信头像后重试', icon: 'none', duration: 4000 })
   },
 
   async saveUser() {
+    if (this.data.saving) return
     const nickname = (this.data.tempNickname || '').trim()
     if (!nickname && !this.data.tempAvatar) {
       wx.showToast({ title: '请选头像或填昵称', icon: 'none' })
@@ -289,7 +295,8 @@ Page({
     const id = Number(e.currentTarget.dataset.id)
     wx.setStorageSync('profileId', id)
     this.setData({ selectedId: id })
-    returnAfterProfileSelection()
+    // 仅在"从业务页切档案"带来返回目标时才回跳; 直接从底部Tab进入我的页时, 选完停留在本页
+    if (wx.getStorageSync('profileReturnTarget')) returnAfterProfileSelection()
   },
 
   edit(e: any) {
