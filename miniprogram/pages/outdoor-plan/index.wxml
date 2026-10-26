@@ -1,0 +1,57 @@
+<view class="page">
+  <view class="heading">固定户外时段</view>
+  <view class="muted">按工作日、周末安排每天的户外时间；到点当天没有记录时，会自动补记一条，可随时删改。</view>
+
+  <view class="group" wx:for="{{[{key:'weekday',title:'工作日（周一至周五）',list:weekdayPlans},{key:'weekend',title:'周末（周六周日）',list:weekendPlans}]}}" wx:key="key">
+    <view class="group-head">
+      <view class="group-title">{{item.title}}</view>
+      <button class="add-btn" data-group="{{item.key}}" bindtap="openAdd">＋ 添加时段</button>
+    </view>
+
+    <view wx:if="{{!loading && !item.list.length}}" class="muted empty-tip">还没有时段，点右上角添加。</view>
+
+    <view wx:for="{{item.list}}" wx:for-item="plan" wx:key="id" class="plan-row {{plan.enabled ? '' : 'disabled'}}">
+      <view class="plan-main" data-id="{{plan.id}}" bindtap="openEdit">
+        <view class="plan-time">{{plan.start_time}} – {{plan.end_time}}</view>
+        <view class="plan-state">{{plan.enabled ? '已启用' : '已停用'}}</view>
+      </view>
+      <switch checked="{{plan.enabled}}" color="#8fbf9f" data-id="{{plan.id}}" bindchange="toggleEnabled" />
+      <button class="row-action danger" data-id="{{plan.id}}" catchtap="remove">删除</button>
+    </view>
+  </view>
+
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+</view>
+
+<view class="modal-mask" wx:if="{{showEditor}}">
+  <view class="modal-sheet">
+    <view class="modal-title">{{editingId ? '编辑时段' : '添加时段'}}</view>
+
+    <view class="group-picker">
+      <view class="group-opt {{form.weekday_group === 'weekday' ? 'active' : ''}}" data-group="weekday" bindtap="groupChange">工作日</view>
+      <view class="group-opt {{form.weekday_group === 'weekend' ? 'active' : ''}}" data-group="weekend" bindtap="groupChange">周末</view>
+    </view>
+
+    <view class="field">
+      <text class="label">开始时间</text>
+      <picker mode="time" value="{{form.start_time}}" bindchange="startTimeChange">
+        <view class="input">{{form.start_time || '请选择开始时间'}}</view>
+      </picker>
+    </view>
+    <view class="field">
+      <text class="label">结束时间</text>
+      <picker mode="time" value="{{form.end_time}}" bindchange="endTimeChange">
+        <view class="input">{{form.end_time || '请选择结束时间'}}</view>
+      </picker>
+    </view>
+    <view class="field enable-row">
+      <text class="label">启用这个时段</text>
+      <switch checked="{{form.enabled}}" color="#8fbf9f" bindchange="enabledChange" />
+    </view>
+
+    <view class="modal-actions">
+      <button class="modal-btn cancel" bindtap="cancelEditor">取消</button>
+      <button class="modal-btn save" loading="{{saving}}" bindtap="save">保存</button>
+    </view>
+  </view>
+</view>
