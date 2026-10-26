@@ -8,7 +8,12 @@ from app.core.config import get_settings
 
 def build_engine(database_url: str):
     if database_url.startswith("sqlite"):
-        return create_engine(database_url, connect_args={"check_same_thread": False})
+        # Busy timeout lets concurrent writers wait instead of failing fast
+        # with "database is locked" under request retries.
+        return create_engine(
+            database_url,
+            connect_args={"check_same_thread": False, "timeout": 30},
+        )
     # Cloud MySQL may close idle connections (including after automatic
     # suspension). Validate pooled connections and recycle them before common
     # server-side idle timeouts can make a request fail.
