@@ -8,6 +8,7 @@
   <view class="heading">护眼小知识</view>
   <view class="muted intro">只播放固定、人工审核的短讲解；不会临时生成医学内容。</view>
   <view class="review-note" wx:if="{{cards.length && !cards[0].ready}}">权威审核文本与音频尚未配置，审核完成前不会开放播放。</view>
+  <view wx:if="{{!cards.length}}" class="empty-note">知识卡正在审核配置中，稍后再来看看。</view>
   <view class="card" wx:for="{{cards}}" wx:key="card_id">
     <view class="card-copy">
       <view class="card-title">{{item.title}}</view>
