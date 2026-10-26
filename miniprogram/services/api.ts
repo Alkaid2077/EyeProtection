@@ -260,7 +260,7 @@ export async function updateProfile(profileId: number, data: Partial<ProfileInpu
 export async function deleteProfile(profileId: number): Promise<void> { await ready(); await request({ url: `/profiles/${profileId}`, method: 'DELETE' }) }
 export async function getDailyMetrics(profileId: number, date: string): Promise<DailyMetrics> { await ready(); return request({ url: `/metrics/daily?profile_id=${profileId}&date=${date}` }) }
 export async function createOutdoorLog(data: { profile_id: number; date: string; start_time: string | null; end_time: string | null; duration_minutes: number; location_text: string | null; activity_type?: string | null; source?: 'manual' | 'timer' | 'voice' | 'location' | 'auto_plan' }): Promise<OutdoorLog> { await ready(); return request({ url: '/outdoor-logs', method: 'POST', data }) }
-export async function getOutdoorLogs(profileId: number): Promise<OutdoorLog[]> { await ready(); return request({ url: '/outdoor-logs', data: { profile_id: profileId } }) }
+export async function getOutdoorLogs(profileId: number): Promise<OutdoorLog[]> { await ready(); return request({ url: `/outdoor-logs?profile_id=${profileId}` }) }
 export async function updateOutdoorLog(logId: number, data: { date?: string; start_time?: string | null; end_time?: string | null; duration_minutes?: number; location_text?: string | null; activity_type?: string | null }): Promise<OutdoorLog> { await ready(); return request({ url: `/outdoor-logs/${logId}`, method: 'PATCH', data }) }
 export async function deleteOutdoorLog(logId: number): Promise<void> { await ready(); await request({ url: `/outdoor-logs/${logId}`, method: 'DELETE' }) }
 
@@ -277,7 +277,7 @@ export async function getFamilyChildOutdoorLogs(profileId: number): Promise<Outd
 export async function getFamilyChildDailyMetrics(profileId: number, date: string): Promise<DailyMetrics> { await ready(); return request({ url: `/family/profiles/${profileId}/metrics/daily?date=${date}` }) }
 
 // ===== 固定户外时段 =====
-export async function getOutdoorPlans(profileId: number): Promise<OutdoorPlan[]> { await ready(); return request({ url: '/outdoor-plans', data: { profile_id: profileId } }) }
+export async function getOutdoorPlans(profileId: number): Promise<OutdoorPlan[]> { await ready(); return request({ url: `/outdoor-plans?profile_id=${profileId}` }) }
 export async function createOutdoorPlan(profileId: number, data: { weekday_group: OutdoorPlanWeekdayGroup; start_time: string; end_time: string; enabled: boolean }): Promise<OutdoorPlan> { await ready(); return request({ url: '/outdoor-plans', method: 'POST', data: { profile_id: profileId, ...data } }) }
 export async function updateOutdoorPlan(planId: number, data: Partial<{ weekday_group: OutdoorPlanWeekdayGroup; start_time: string; end_time: string; enabled: boolean }>): Promise<OutdoorPlan> { await ready(); return request({ url: `/outdoor-plans/${planId}`, method: 'PATCH', data }) }
 export async function deleteOutdoorPlan(planId: number): Promise<void> { await ready(); await request({ url: `/outdoor-plans/${planId}`, method: 'DELETE' }) }
