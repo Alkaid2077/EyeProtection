@@ -32,6 +32,11 @@ export async function autoFillPlansOnce(): Promise<void> {
 
     const [plans, logs] = await Promise.all([getOutdoorPlans(profileId), getOutdoorLogs(profileId)])
     const todayLogs = logs.filter((log) => log.date === date)
+    // 无起止时间的记录(手动/计时/语音只填了总时长)无法做时段重叠判断,
+    // 后端按 duration_minutes 直接累加, 保守起见当天存在这类记录时不再自动补记, 避免重复计分钟。
+    const hasUntimedLog = todayLogs.some((log) => !log.start_time || !log.end_time)
+    // 仍有"未到结束时间"的启用时段时不打当日标记, 晚些 onShow 还会再试一次。
+    let pendingFuture = false
 
     for (const plan of plans) {
       try {
@@ -39,9 +44,10 @@ export async function autoFillPlansOnce(): Promise<void> {
         const start = toMinutes(plan.start_time)
         const end = toMinutes(plan.end_time)
         if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue
-        if (nowMinutes <= end) continue
+        if (nowMinutes <= end) { pendingFuture = true; continue }
         const markKey = `autoPlanFilled:${profileId}:${date}:${plan.id}`
         if (wx.getStorageSync(markKey)) continue
+        if (hasUntimedLog) continue
         // 当天该时段(start 前后 60 分钟内)已有记录则不补
         const overlapped = todayLogs.some((log) => {
           const ls = log.start_time ? toMinutes(log.start_time) : null
@@ -65,7 +71,7 @@ export async function autoFillPlansOnce(): Promise<void> {
         console.error('auto_plan_fill_one_failed', { planId: plan.id, error })
       }
     }
-    wx.setStorageSync(dayMark, true)
+    if (!pendingFuture) wx.setStorageSync(dayMark, true)
   } catch (error) {
     console.error('auto_plan_fill_failed', error)
   } finally {
