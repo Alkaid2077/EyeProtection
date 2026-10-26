@@ -5,11 +5,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.timeutil import shanghai_today
 from app.models import AIUsage
 
 
 def usage_for(db: Session, user_id: int, day: date | None = None) -> AIUsage:
-    day = day or date.today()
+    day = day or shanghai_today()
     usage = db.scalar(select(AIUsage).where(AIUsage.user_id == user_id, AIUsage.date == day))
     if usage is None:
         usage = AIUsage(user_id=user_id, date=day, voice_parse_count=0)
