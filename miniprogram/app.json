@@ -13,7 +13,11 @@
     "pages/manual-log/index",
     "pages/timer/index",
     "pages/child-voice/index",
-    "pages/outdoor-history/index"
+    "pages/outdoor-history/index",
+    "pages/knowledge/index",
+    "pages/onboarding/index",
+    "pages/family/index",
+    "pages/outdoor-plan/index"
   ],
   "window": {
     "navigationBarTitleText": "户眼侠",
