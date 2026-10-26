@@ -50,6 +50,21 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=503, detail="database schema unavailable")
         return {"status": "ready"}
 
+    @app.get("/health/db", include_in_schema=False)
+    def health_db(db: Session = Depends(get_db)) -> dict[str, object]:
+        """Lightweight connectivity probe for the mini-program startup check.
+
+        Runs one cheap ``SELECT 1``; failures (cold container, dropped pool
+        connection) surface as 503 so the client can retry instead of hanging
+        on a loading screen.
+        """
+        try:
+            db.execute(text("SELECT 1"))
+        except SQLAlchemyError as exc:
+            raise HTTPException(status_code=503, detail="数据库连接异常，请稍后重试") from exc
+        scheme = get_settings().database_url.split("://", 1)[0].split("+", 1)[0]
+        return {"ok": True, "database": scheme}
+
     app.include_router(router)
     return app
 
