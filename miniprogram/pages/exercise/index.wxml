@@ -34,7 +34,7 @@
       <view class="practice-state">{{practiceCompleted ? '跟练完成' : paused ? '已暂停' : '请闭上眼睛'}}</view>
       <view class="practice-section">{{current.title}}</view>
       <view class="timer">{{timerLabel}}</view>
-      <view class="audio-line compact"><text>{{audioState === 'unavailable' ? '固定音频暂不可用，按固定节拍继续' : '固定音频播放状态：' + audioState}}</text><button class="audio-button" bindtap="replayAudio" aria-label="重播当前固定音频">重播</button></view>
+      <view class="audio-line compact"><text>{{audioState === 'unavailable' ? '固定音频暂不可用，按固定节拍继续' : audioState === 'playing' ? '正在播放固定音频' : audioState === 'paused' ? '音频已暂停' : '固定音频已就绪'}}</text><button class="audio-button" bindtap="replayAudio" aria-label="重播当前固定音频">重播</button></view>
       <view class="safety">{{current.safety_note}}</view>
       <button class="primary pause-button" wx:if="{{!practiceCompleted}}" bindtap="pauseReplay" aria-label="暂停或继续跟练">{{paused ? '继续跟练' : '暂停跟练'}}</button>
       <button class="secondary pause-button" wx:if="{{practiceCompleted}}" bindtap="setMode" data-mode="learn">回到学习模式</button>
