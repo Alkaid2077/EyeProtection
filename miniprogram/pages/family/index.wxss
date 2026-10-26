@@ -6,6 +6,7 @@
 .state-tip { margin: 20rpx 0; font-size: 25rpx; line-height: 1.6; }
 
 .child-card { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-top: 18rpx; padding: 24rpx; background: #faf9f5; border-radius: 20rpx; }
+.child-card.expanded { background: #f3efe6; }
 .child-main { display: flex; align-items: center; gap: 18rpx; flex: 1; min-width: 0; }
 .child-avatar { width: 72rpx; height: 72rpx; border-radius: 50%; background: #8fbf9f; color: #fff; font-size: 32rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .child-info { flex: 1; min-width: 0; }
