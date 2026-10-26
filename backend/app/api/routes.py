@@ -14,9 +14,11 @@ from typing import Any, Literal
 from fastapi import APIRouter, File, Form, Header, HTTPException, Query, Response, UploadFile, status
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, Db
 from app.core.config import get_settings
+from app.core.timeutil import shanghai_now, shanghai_today
 from app.models import (
     ExerciseLog,
     ExercisePlan,
@@ -130,7 +132,7 @@ async def _synthesize_report_audio(
     profile = owned_profile(db, profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
-    effective_date = target_date or date.today()
+    effective_date = target_date or shanghai_today()
     # Report audio is synthesized fresh on every request: the spoken text
     # depends on the profile goal and the latest outdoor logs, so any cached
     # MP3 would go stale the moment those change. Edge TTS is free and fast
@@ -239,7 +241,7 @@ def monthly_leaderboard(
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
     try:
-        return build_monthly_leaderboard(db, profile, board_type, target_date or date.today())
+        return build_monthly_leaderboard(db, profile, board_type, target_date or shanghai_today())
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -356,6 +358,20 @@ def delete_profile(profile_id: int, user: CurrentUser, db: Db) -> Response:
 def create_outdoor_log(payload: OutdoorLogCreate, user: CurrentUser, db: Db):
     if owned_profile(db, payload.profile_id, user.id) is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
+    # Fixed-slot auto-fill may retry after a lost response; an identical
+    # auto_plan row (same profile/date/start/end) must not be duplicated.
+    if payload.source == "auto_plan" and payload.start_time and payload.end_time:
+        existing = db.scalar(
+            select(OutdoorLog).where(
+                OutdoorLog.profile_id == payload.profile_id,
+                OutdoorLog.date == payload.date,
+                OutdoorLog.start_time == payload.start_time,
+                OutdoorLog.end_time == payload.end_time,
+                OutdoorLog.source == "auto_plan",
+            )
+        )
+        if existing is not None:
+            return existing
     log = OutdoorLog(**payload.model_dump())
     db.add(log)
     db.commit()
@@ -386,6 +402,21 @@ def update_outdoor_log(log_id: int, payload: OutdoorLogUpdate, user: CurrentUser
     if log is None:
         raise HTTPException(status_code=404, detail="户外记录不存在")
     update_data = payload.model_dump(exclude_unset=True)
+    # Partial PATCH must be validated against the stored row: a request that
+    # only changes duration (or only one endpoint) can otherwise leave the
+    # stored time pair and duration inconsistent with the POST rules.
+    merged_start = update_data.get("start_time", log.start_time)
+    merged_end = update_data.get("end_time", log.end_time)
+    merged_duration = update_data.get("duration_minutes", log.duration_minutes)
+    if (merged_start is None) != (merged_end is None):
+        raise HTTPException(status_code=422, detail="开始时间和结束时间需同时填写或同时留空")
+    if merged_start and merged_end:
+        if merged_end <= merged_start:
+            raise HTTPException(status_code=422, detail="结束时间必须晚于开始时间")
+        start_minutes = merged_start.hour * 60 + merged_start.minute
+        end_minutes = merged_end.hour * 60 + merged_end.minute
+        if merged_duration and end_minutes - start_minutes != merged_duration:
+            raise HTTPException(status_code=422, detail="时长必须与开始和结束时间一致")
     for key, value in update_data.items():
         setattr(log, key, value)
     db.commit()
@@ -487,7 +518,7 @@ def weekly_metrics(
     profile = owned_profile(db, profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
-    return calculate_period_metrics(db, profile, "week", target_date or date.today())
+    return calculate_period_metrics(db, profile, "week", target_date or shanghai_today())
 
 
 @router.get("/metrics/monthly", response_model=PeriodMetrics)
@@ -500,7 +531,7 @@ def monthly_metrics(
     profile = owned_profile(db, profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
-    return calculate_period_metrics(db, profile, "month", target_date or date.today())
+    return calculate_period_metrics(db, profile, "month", target_date or shanghai_today())
 
 
 @router.get("/reports/daily", response_model=DailyReport)
@@ -513,7 +544,7 @@ def daily_report(
     profile = owned_profile(db, profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
-    return build_daily_report(db, profile, target_date or date.today())
+    return build_daily_report(db, profile, target_date or shanghai_today())
 
 
 @router.get("/reports/weekly", response_model=PeriodReport)
@@ -526,7 +557,7 @@ async def weekly_report(
     profile = owned_profile(db, profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
-    return await build_period_report(db, profile, "week", target_date or date.today())
+    return await build_period_report(db, profile, "week", target_date or shanghai_today())
 
 
 @router.get("/reports/monthly", response_model=PeriodReport)
@@ -539,7 +570,7 @@ async def monthly_report(
     profile = owned_profile(db, profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
-    return await build_period_report(db, profile, "month", target_date or date.today())
+    return await build_period_report(db, profile, "month", target_date or shanghai_today())
 
 @router.get("/weather/recommendation", response_model=WeatherRecommendation)
 async def weather_recommendation(
@@ -585,7 +616,7 @@ async def _build_weather_recommendation(
     profile = owned_profile(db, profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
-    now = current_time or datetime.now().astimezone()
+    now = current_time or shanghai_now()
     metrics = calculate_daily_metrics(db, profile, now.date())
     checkin_earned = metrics.outdoor_minutes >= 30
     location_available = latitude is not None and longitude is not None
@@ -711,7 +742,7 @@ async def _voice_response_async(db, user_id: int, profile_id: int, text: str) ->
             },
         )
         try:
-            raw = await get_llm_provider(settings.llm_provider).parse_outdoor_log(text, {"today": str(date.today())})
+            raw = await get_llm_provider(settings.llm_provider).parse_outdoor_log(text, {"today": str(shanghai_today())})
             result = OutdoorParseResult.model_validate(raw).model_copy(update={"location": None, "activity": None})
         except Exception as exc:
             logger.warning(
@@ -758,7 +789,7 @@ async def _voice_response_async(db, user_id: int, profile_id: int, text: str) ->
 @router.get("/ai/quota", response_model=AIQuotaRead)
 def ai_quota(user: CurrentUser, db: Db):
     used, limit = quota(db, user.id)
-    return AIQuotaRead(used=used, limit=limit, remaining=max(limit - used, 0), date=date.today())
+    return AIQuotaRead(used=used, limit=limit, remaining=max(limit - used, 0), date=shanghai_today())
 
 
 @router.post("/ai/voice/parse-text", response_model=VoiceParseResponse)
@@ -1063,7 +1094,7 @@ def list_family_members(user: CurrentUser, db: Db):
     bindings = db.scalars(
         select(FamilyBinding).where(FamilyBinding.parent_user_id == user.id).order_by(FamilyBinding.id)
     ).all()
-    today = date.today()
+    today = shanghai_today()
     return [
         FamilyMemberRead(
             profile=ProfileRead.model_validate(binding.profile),
@@ -1101,7 +1132,7 @@ def family_daily_metrics(
     profile = family_visible_profile(db, profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
-    return calculate_daily_metrics(db, profile, target_date or date.today())
+    return calculate_daily_metrics(db, profile, target_date or shanghai_today())
 
 
 # ---------- 固定户外时段（工作日/周末分组，多时段） ----------
@@ -1199,7 +1230,22 @@ def create_eye_care_log(payload: EyeCareLogCreate, user: CurrentUser, db: Db):
         completed_at=datetime.now(),
     )
     db.add(log)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Concurrent duplicate check-ins race past the pre-fetch; the unique
+        # constraint wins, so fall back to the existing row instead of 500.
+        db.rollback()
+        existing = db.scalar(
+            select(EyeCareLog).where(
+                EyeCareLog.profile_id == payload.profile_id,
+                EyeCareLog.date == payload.date,
+                EyeCareLog.task_key == payload.task_key,
+            )
+        )
+        if existing is not None:
+            return existing
+        raise
     db.refresh(log)
     return log
 
