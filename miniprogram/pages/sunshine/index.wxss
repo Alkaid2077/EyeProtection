@@ -1,4 +1,37 @@
 .sunshine { padding-top: 40rpx; }
+
+.who-line { margin-top: 24rpx; padding: 18rpx 22rpx; background: #f3f7f4; border-radius: 16rpx; color: #52745c; font-size: 24rpx; line-height: 1.6; }
+.who-endorsement { display: block; width: 100%; margin-top: 20rpx; border-radius: 16rpx; }
+
+/* 外出模式 */
+.outdoor-card { margin-top: 32rpx; padding: 26rpx 24rpx; background: #faf9f5; border-radius: 20rpx; }
+.outdoor-head { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; }
+.outdoor-title { font-size: 30rpx; font-weight: 600; color: #252522; }
+.outdoor-desc { margin-top: 6rpx; font-size: 24rpx; color: #77776f; }
+.outdoor-actions { display: flex; gap: 12rpx; }
+.outdoor-btn { min-height: 68rpx; margin: 0; padding: 8rpx 22rpx; background: #e5f1e8; color: #52745c; font-size: 25rpx; border-radius: 999rpx; }
+.outdoor-btn::after { border: 0; }
+.outdoor-btn.primary { background: #57a06e; color: #fff; }
+.outdoor-btn.ghost { background: #f0ede5; color: #6f6f68; }
+
+/* 今日护眼轨迹 */
+.eye-section { padding: 42rpx 0; border-bottom: 1rpx solid #ece9e0; }
+.eye-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; }
+.eye-score { font-size: 24rpx; color: #6b501d; }
+.eye-task { display: flex; align-items: center; gap: 18rpx; margin-top: 18rpx; padding: 22rpx 24rpx; background: #fff; border: 2rpx solid #f0eee8; border-radius: 20rpx; }
+.eye-task.done { background: #f3f7f4; border-color: #d8e6dc; }
+.eye-icon { width: 72rpx; height: 72rpx; border-radius: 18rpx; background: #f1eee6; display: flex; align-items: center; justify-content: center; font-size: 36rpx; flex-shrink: 0; }
+.eye-info { flex: 1; min-width: 0; }
+.eye-name { font-size: 29rpx; font-weight: 600; color: #252522; }
+.eye-desc { margin-top: 4rpx; font-size: 23rpx; color: #77776f; }
+.eye-check { width: 48rpx; height: 48rpx; border-radius: 50%; border: 2rpx solid #cfc9ba; color: #fff; font-size: 28rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.eye-task.done .eye-check { background: #8fbf9f; border-color: #8fbf9f; }
+
+/* 今日护眼知识 */
+.knowledge-card { margin: 42rpx 0; padding: 28rpx 24rpx; background: #faf9f5; border-radius: 20rpx; }
+.knowledge-title { margin-top: 14rpx; font-size: 29rpx; font-weight: 600; color: #252522; }
+.knowledge-summary { margin-top: 10rpx; font-size: 25rpx; line-height: 1.65; color: #45453f; }
+.knowledge-more { margin-top: 14rpx; font-size: 24rpx; color: #6b501d; }
 .topline { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
 .topline .heading { margin-bottom: 8rpx; }
 .switch { min-height: 72rpx; margin: 0; padding: 8rpx 20rpx; border: 2rpx solid #ece9e0; border-radius: 999rpx; background: #fffdf8; color: #6f6f68; font-size: 24rpx; line-height: 1.5; white-space: nowrap; }
