@@ -1,0 +1,31 @@
+.group { margin-top: 36rpx; }
+.group-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.group-title { font-size: 30rpx; font-weight: 600; color: #2d2a26; }
+.add-btn { min-height: 64rpx; margin: 0; padding: 6rpx 22rpx; background: #e5f1e8; color: #52745c; font-size: 24rpx; border-radius: 999rpx; }
+.add-btn::after { border: 0; }
+
+.empty-tip { margin: 18rpx 0; font-size: 25rpx; }
+
+.plan-row { display: flex; align-items: center; gap: 18rpx; margin-top: 18rpx; padding: 22rpx 24rpx; background: #faf9f5; border-radius: 20rpx; }
+.plan-row.disabled { opacity: 0.6; }
+.plan-main { flex: 1; min-width: 0; }
+.plan-time { font-size: 30rpx; font-weight: 600; color: #2d2a26; }
+.plan-state { margin-top: 6rpx; font-size: 23rpx; color: #77776f; }
+.row-action { min-width: 96rpx; min-height: 64rpx; margin: 0; padding: 6rpx 12rpx; background: transparent; font-size: 23rpx; }
+.row-action::after { border: 0; }
+.row-action.danger { color: #8f5148; }
+
+.modal-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(0,0,0,0.45); z-index: 100; display: flex; align-items: flex-end; }
+.modal-sheet { width: 100%; background: #fffdf8; border-radius: 32rpx 32rpx 0 0; padding: 48rpx 40rpx calc(48rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.modal-title { font-size: 34rpx; font-weight: 600; text-align: center; color: #2d2a26; }
+.group-picker { display: flex; gap: 16rpx; margin-top: 28rpx; }
+.group-opt { flex: 1; text-align: center; padding: 16rpx 0; background: #f1eee6; border-radius: 999rpx; font-size: 26rpx; color: #6f6f68; }
+.group-opt.active { background: #e5f1e8; color: #52745c; font-weight: 600; }
+.enable-row { display: flex; align-items: center; justify-content: space-between; }
+.modal-actions { display: flex; gap: 24rpx; margin-top: 36rpx; }
+.modal-btn { flex: 1; height: 84rpx; display: flex; align-items: center; justify-content: center; border-radius: 999rpx; font-size: 29rpx; margin: 0; padding: 0; line-height: 1; }
+.modal-btn::after { border: none; }
+.modal-btn.cancel { background: #f0ede5; color: #6f6f68; }
+.modal-btn.save { background: #c9962e; color: #fff; }
+.modal-btn.save[disabled] { opacity: 0.6; }
+.error { color: #9d3f35; font-size: 26rpx; margin: 20rpx 0; }
