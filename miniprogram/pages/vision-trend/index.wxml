@@ -1,4 +1,10 @@
-<view class="page">
+<view class="page" wx:if="{{error}}">
+  <view class="heading">暂时无法读取视力趋势</view>
+  <view class="muted">{{error}}</view>
+  <button class="secondary retry" bindtap="load">重新连接</button>
+</view>
+<view class="page muted" wx:elif="{{loading}}">正在读取视力趋势…</view>
+<view class="page" wx:else>
   <view class="header">
     <view class="profile-name">{{profile.nickname || '儿童'}}</view>
     <view class="muted">裸眼视力变化趋势</view>
@@ -9,17 +15,16 @@
       <view class="legend-item"><view class="dot left-dot"></view><text>左眼</text></view>
       <view class="legend-item"><view class="dot right-dot"></view><text>右眼</text></view>
     </view>
-    <canvas class="trend-canvas" canvas-id="vision-trend" aria-label="{{trendSummary}}" role="img"></canvas>
+    <canvas id="vision-trend" class="trend-canvas" canvas-id="vision-trend" aria-label="{{trendSummary}}" role="img"></canvas>
   </view>
 
   <view class="empty" wx:else>
-    <view class="empty-icon">📊</view>
     <view class="empty-text">{{trendPoints.length === 1 ? '再记录一次检查结果后，这里会显示趋势图' : '记录两次检查结果后，这里会显示趋势图'}}</view>
   </view>
 
   <view class="tip-card" wx:if="{{trendPoints.length > 1}}">
     <view class="tip-title">阅读说明</view>
-    <view class="tip-text">· 绿色线为左眼视力，蓝色线为右眼视力</view>
+    <view class="tip-text">· 绿色线为左眼视力，暖橙色线为右眼视力</view>
     <view class="tip-text">· 数值越高代表视力越好</view>
     <view class="tip-text">· 建议每 3–6 个月记录一次检查结果</view>
   </view>
