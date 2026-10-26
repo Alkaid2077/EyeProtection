@@ -8,5 +8,5 @@
   <button class="time-toggle prominent" wx:else bindtap="restoreTimes"><text class="toggle-icon">＋</text><text>填写开始和结束时间</text></button>
   <view class="field"><text class="label">时长（分钟，必填）</text><input class="input" type="number" value="{{duration}}" bindinput="durationChange" placeholder="例如：60" /></view>
   <view class="field"><text class="label">地点（可选）</text><input class="input" maxlength="100" value="{{location}}" data-field="location" bindinput="field" placeholder="例如：小区公园" /></view>
-  <view class="error" wx:if="{{error}}">{{error}}</view><button class="primary" loading="{{saving}}" bindtap="save">保存记录</button>
+  <view class="error" wx:if="{{error}}">{{error}}</view><button class="primary" loading="{{saving}}" disabled="{{saving}}" bindtap="save">保存记录</button>
 </view>
