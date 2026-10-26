@@ -13,9 +13,9 @@
     <view wx:if="{{loading}}" class="muted state-tip">加载中…</view>
     <view wx:elif="{{!members.length}}" class="muted state-tip">还没有绑定孩子，用下方绑定码添加。</view>
 
-    <view wx:for="{{members}}" wx:key="profile.id" class="child-card" data-id="{{item.profile.id}}" bindtap="openChild">
+    <view wx:for="{{members}}" wx:key="profile.id" class="child-card {{selectedChildId === item.profile.id ? 'expanded' : ''}}" data-id="{{item.profile.id}}" bindtap="openChild" aria-label="展开查看{{item.profile.nickname}}的今日户外记录">
       <view class="child-main">
-        <view class="child-avatar">{{item.profile.nickname[0]}}</view>
+        <view class="child-avatar">{{item.profile.nickname[0] || '娃'}}</view>
         <view class="child-info">
           <view class="child-name">{{item.profile.nickname}}</view>
           <view class="child-meta">{{item.profile.birth_year}}年出生 · 今日户外 {{item.today_minutes}} 分钟</view>
@@ -31,7 +31,8 @@
           <text wx:if="{{childMetrics.goal_met}}" class="ok">今日目标已完成</text>
         </view>
         <view class="detail-sub">今日户外记录（只读）</view>
-        <view wx:if="{{!childLogs.length}}" class="muted detail-empty">今天还没有户外记录。</view>
+        <view wx:if="{{detailLoading}}" class="muted detail-empty">正在读取…</view>
+        <view wx:elif="{{!childLogs.length}}" class="muted detail-empty">今天还没有户外记录。</view>
         <view wx:for="{{childLogs}}" wx:for-item="log" wx:key="id" class="detail-log">
           <text>{{log.timeText}}</text>
           <text class="detail-log-meta" wx:if="{{log.metaText}}">{{log.metaText}}</text>
@@ -42,9 +43,9 @@
 
     <view class="bind-box">
       <view class="section-title">添加孩子</view>
-      <view class="field-hint">让孩子在"我是孩子"页出示 6 位绑定码，家长在这里输入。</view>
-      <input class="code-input" type="number" maxlength="6" value="{{codeInput}}" bindinput="onCodeInput" placeholder="6 位绑定码" />
-      <button class="primary bind-btn" loading="{{binding}}" bindtap="addChild">绑定孩子</button>
+      <view class="field-hint">让孩子在“我是孩子”页出示 6 位绑定码，家长在这里输入。</view>
+      <input class="code-input" type="number" maxlength="6" value="{{codeInput}}" bindinput="onCodeInput" placeholder="6 位绑定码" aria-label="6位数字绑定码输入框" />
+      <button class="primary bind-btn" loading="{{binding}}" bindtap="addChild" aria-label="用绑定码绑定孩子">绑定孩子</button>
     </view>
   </block>
 
