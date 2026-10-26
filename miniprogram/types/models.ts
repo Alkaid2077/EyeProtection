@@ -14,7 +14,42 @@ export interface TimerState {
   locationText: string
   crossedMidnight?: boolean
 }
-export interface OutdoorLog { id: number; profile_id: number; date: string; start_time: string | null; end_time: string | null; duration_minutes: number; location_text: string | null; activity_type: string | null; source: 'manual' | 'timer' | 'voice'; created_at: string }
+export interface OutdoorLog { id: number; profile_id: number; date: string; start_time: string | null; end_time: string | null; duration_minutes: number; location_text: string | null; activity_type: string | null; source: 'manual' | 'timer' | 'voice' | 'location' | 'auto_plan'; created_at: string }
+
+// 固定户外时段: weekday=工作日(周一至周五), weekend=周末(周六周日)
+export type OutdoorPlanWeekdayGroup = 'weekday' | 'weekend'
+export interface OutdoorPlan {
+  id: number
+  profile_id: number
+  weekday_group: OutdoorPlanWeekdayGroup
+  start_time: string
+  end_time: string
+  enabled: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+// 今日护眼轨迹任务打卡记录
+export type EyeCareTaskKey = 'outdoor_checkin' | 'look_far' | 'eye_exercise' | 'reading_posture' | 'early_sleep'
+export interface EyeCareLog {
+  id: number
+  profile_id: number
+  date: string
+  task_key: EyeCareTaskKey
+  created_at: string
+}
+
+// 家庭: 家长视角看到的孩子卡片
+export interface FamilyMember {
+  profile: Profile
+  today_minutes: number
+}
+
+// 孩子视角生成的绑定码
+export interface FamilyBindCode {
+  code: string
+  expires_at: string
+}
 export interface VoiceParseResult { valid: boolean; intent: 'outdoor_log' | 'unsupported'; date: string | null; start_time: string | null; end_time: string | null; duration_minutes: number | null; location: string | null; activity: string | null; needs_clarification: boolean; clarification_question: string | null }
 export interface VoiceParseResponse { status: 'parsed' | 'clarification' | 'unsupported'; transcript: string | null; result: VoiceParseResult; remaining_quota: number }
 export interface AIQuota { used: number; limit: number; remaining: number; date: string }
