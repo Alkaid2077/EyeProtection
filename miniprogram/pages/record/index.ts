@@ -21,11 +21,13 @@ function weatherIconFor(condition: string): WeatherIcon {
 }
 
 Page({
-  data: { loading: false, bootstrapping: true, weatherLoading: false, profile: null as any, metrics: null as any, goalLabel: '', goalMinutes: 0, goalCompleted: false, weatherTrend: '', weatherTemperature: '', weatherLocationLabel: '', weatherIcon: '' as WeatherIcon, error: '', timerState: null as any, recording: false, recorderStarting: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
+  data: { loading: false, bootstrapping: true, weatherLoading: false, profile: null as any, metrics: null as any, goalLabel: '', goalSubLabel: '', goalMinutes: 0, goalCompleted: false, weatherTrend: '', weatherTemperature: '', weatherLocationLabel: '', weatherIcon: '' as WeatherIcon, error: '', timerState: null as any, recording: false, recorderStarting: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
   recorder: null as any,
   pressTimer: null as any,
   stopTimer: null as any,
   recorderState: 'idle' as 'idle' | 'starting' | 'recording' | 'stopping' | 'discarding',
+  // 权限引导弹窗防重复: 同一时刻只弹一次, 避免 onError 连触发时叠多个 modal
+  permissionGuideOpen: false,
   touchHeld: false,
   pageVisible: true,
   recordingStartedAt: 0,
@@ -48,7 +50,11 @@ Page({
     this.recorder.onError(() => {
       this.clearStopTimer()
       this.recorderState = 'idle'
-      if (this.pageVisible) this.setData({ recorderStarting: false, recording: false, processing: false, voiceError: '录音没有成功，请检查录音权限后再试。' })
+      if (this.pageVisible) {
+        // 先把录音状态机归位, 避免卡在 starting/recording; 再按权限状态决定引导或提示
+        this.setData({ recorderStarting: false, recording: false, processing: false })
+        this.guideRecordPermission()
+      }
     })
   },
   onShow() { this.pageVisible = true; void this.load() },
@@ -56,6 +62,92 @@ Page({
   onUnload() { this.pageVisible = false; this.cancelRecording() },
   clearStopTimer() {
     if (this.stopTimer) { clearTimeout(this.stopTimer); this.stopTimer = null }
+  },
+  // 录音失败后的权限引导: 先查系统授权状态, 再决定"直接申请 / 引导去设置 / 提示再试"
+  guideRecordPermission() {
+    if (this.permissionGuideOpen) return
+    wx.getSetting({
+      success: (setting: any) => {
+        const authorized = setting?.authSetting?.['scope.record']
+        if (authorized === false) {
+          // 明确拒绝过: wx.authorize 不会再弹窗, 直接引导用户去设置页开启
+          this.permissionGuideOpen = true
+          wx.showModal({
+            title: '需要麦克风权限',
+            content: '语音记录需要用到麦克风。\n开启步骤：微信「我」→ 设置 → 个人信息与权限 → 权限管理 → 麦克风，找到本小程序并开启。\n开启后回到这里，重新按住说话即可。',
+            confirmText: '去开启',
+            cancelText: '暂不',
+            success: (modal: any) => {
+              this.permissionGuideOpen = false
+              if (!modal.confirm) return
+              wx.openSetting({
+                withSubscriptions: true,
+                success: (result: any) => {
+                  // 从设置页返回且已授权: 提示可以重新录制, 不强行自动开始
+                  if (result?.authSetting?.['scope.record']) {
+                    wx.showToast({ title: '权限已开启，可以重新按住说话', icon: 'none' })
+                  }
+                },
+              })
+            },
+            fail: () => { this.permissionGuideOpen = false },
+          })
+        } else if (authorized === undefined) {
+          // 尚未请求过权限: 先主动申请一次
+          this.permissionGuideOpen = true
+          wx.authorize({
+            scope: 'scope.record',
+            success: () => {
+              this.permissionGuideOpen = false
+              wx.showToast({ title: '权限已开启，可以重新按住说话', icon: 'none' })
+            },
+            fail: () => {
+              this.permissionGuideOpen = false
+              // 本次申请被拒绝: 引导去设置页手动开启
+              wx.showModal({
+                title: '需要麦克风权限',
+                content: '语音记录需要用到麦克风。\n开启步骤：微信「我」→ 设置 → 个人信息与权限 → 权限管理 → 麦克风，找到本小程序并开启。\n开启后回到这里，重新按住说话即可。',
+                confirmText: '去开启',
+                cancelText: '暂不',
+                success: (modal: any) => {
+                  if (!modal.confirm) return
+                  wx.openSetting({
+                    withSubscriptions: true,
+                    success: (result: any) => {
+                      if (result?.authSetting?.['scope.record']) {
+                        wx.showToast({ title: '权限已开启，可以重新按住说话', icon: 'none' })
+                      }
+                    },
+                  })
+                },
+              })
+            },
+          })
+        } else {
+          // 已授权但录音仍失败: 多为瞬时问题, 提示再试一次, 不再弹权限引导
+          this.setData({ voiceError: '录音没有成功，请再试一次。' })
+        }
+      },
+      fail: () => { this.setData({ voiceError: '录音没有成功，请再试一次。' }) },
+    })
+  },
+  // 语音解析错误的人性化映射: 只给用户看得懂的话, 绝不展示原始状态码/错误原文
+  mapVoiceError(error: any): string {
+    const statusCode = Number(error?.statusCode)
+    const rawDetail = String(error?.data?.detail || error?.data?.message || error?.message || '')
+    const lower = rawDetail.toLowerCase()
+    if (statusCode === 429) {
+      // 配额类提示(次数用完/额度用尽)保留友好说明, 其余 429 按识别不清处理
+      if (/次数|用完|配额|额度|达到上限|限制/.test(rawDetail)) {
+        return '今天的语音次数用完啦，可以手动记录或开始计时'
+      }
+      return '语音不清晰，请重新说话'
+    }
+    if (statusCode === 502) return '语音识别失败，请重新说话'
+    if (rawDetail.includes('超时') || lower.includes('timeout') || rawDetail.includes('连接超时')) {
+      return '语音识别超时，请重新说话'
+    }
+    return '语音没有识别清楚，请重新说话'
   },
   armStopRecovery(expectedState: 'stopping' | 'discarding') {
     this.clearStopTimer()
@@ -95,7 +187,17 @@ Page({
         getAIQuota().catch(() => null as AIQuota | null),
       ])
       if (metrics) {
-        this.setData({ metrics, goalLabel: metrics.goal_met ? '今日户外目标已完成' : '今天还需户外', goalMinutes: metrics.goal_met ? metrics.outdoor_minutes : metrics.remaining_minutes, goalCompleted: !!metrics.goal_met, quota })
+        // 主数字明确展示"今天已经户外 X 分钟"(当日实测, 取整); 副行再写还差多少或已完成
+        const outdoorMinutes = Math.round(metrics.outdoor_minutes)
+        const remainingMinutes = Math.max(0, Math.round(metrics.remaining_minutes))
+        this.setData({
+          metrics,
+          goalMinutes: outdoorMinutes,
+          goalLabel: '今天已经户外',
+          goalSubLabel: metrics.goal_met || remainingMinutes <= 0 ? '今日户外目标已完成' : `还差 ${remainingMinutes} 分钟达到今日目标`,
+          goalCompleted: !!metrics.goal_met,
+          quota,
+        })
       }
 
       const weather = await getWeatherRecommendation(profile.id, location || undefined).catch(() => null)
@@ -130,7 +232,8 @@ Page({
       this.recorder.start({ duration: 60000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 48000 })
     } catch (_) {
       this.recorderState = 'idle'
-      this.setData({ recorderStarting: false, recording: false, voiceError: '录音启动失败，请检查录音权限后再试。' })
+      this.setData({ recorderStarting: false, recording: false })
+      this.guideRecordPermission()
     }
   },
   stopVoice() {
@@ -176,7 +279,7 @@ Page({
         ? await parseVoiceText(profileId, result.transcript)
         : await parseVoiceAudio(result.tempFilePath, profileId, duration)
       this.applyVoiceResult(response)
-    } catch (error) { this.setData({ voiceError: (error as Error).message }) }
+    } catch (error) { this.setData({ voiceError: this.mapVoiceError(error) }) }
     finally { this.setData({ processing: false }) }
   },
   applyVoiceResult(response: VoiceParseResponse) {
@@ -190,7 +293,7 @@ Page({
     const transcript = this.data.voiceResult?.transcript || ''
     if (!answer || !transcript || this.data.processing) return
     this.setData({ processing: true, voiceError: '' })
-    try { this.applyVoiceResult(await parseVoiceText(this.data.profile.id, `${transcript}，户外活动时长是${answer}`)) } catch (error) { this.setData({ voiceError: (error as Error).message }) }
+    try { this.applyVoiceResult(await parseVoiceText(this.data.profile.id, `${transcript}，户外活动时长是${answer}`)) } catch (error) { this.setData({ voiceError: this.mapVoiceError(error) }) }
     finally { this.setData({ processing: false }) }
   },
   editVoiceField(e: any) { const field = e.currentTarget.dataset.field; this.setData({ [`draft.${field}`]: e.detail.value }) },
