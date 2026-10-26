@@ -119,7 +119,7 @@ class OutdoorLogCreate(BaseModel):
     duration_minutes: int = Field(gt=0, le=1440)
     location_text: str | None = Field(default=None, max_length=100)
     activity_type: str | None = Field(default=None, max_length=50)
-    source: Literal["manual", "timer", "voice"] = "manual"
+    source: Literal["manual", "timer", "voice", "location", "auto_plan"] = "manual"
 
     @model_validator(mode="after")
     def validate_times(self):
@@ -425,3 +425,92 @@ class KnowledgeCardRead(BaseModel):
     audio_status: Literal["available", "unavailable"]
     content_version: str
     ready: bool
+
+
+# ---------- 家庭绑定（家长只读查看孩子档案） ----------
+
+
+class FamilyBindCodeRequest(BaseModel):
+    profile_id: int
+
+
+class FamilyBindCodeRead(BaseModel):
+    code: str
+    expires_at: datetime
+
+
+class FamilyBindRequest(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+
+
+class FamilyMemberRead(BaseModel):
+    profile: ProfileRead
+    today_minutes: int
+
+
+# ---------- 固定户外时段（工作日/周末分组） ----------
+
+
+class OutdoorPlanCreate(BaseModel):
+    profile_id: int
+    weekday_group: Literal["weekday", "weekend"]
+    start_time: time
+    end_time: time
+    enabled: bool = True
+
+    @model_validator(mode="after")
+    def require_end_after_start(self):
+        if self.end_time <= self.start_time:
+            raise ValueError("结束时间必须晚于开始时间")
+        return self
+
+
+class OutdoorPlanUpdate(BaseModel):
+    weekday_group: Literal["weekday", "weekend"] | None = None
+    start_time: time | None = None
+    end_time: time | None = None
+    enabled: bool | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_explicit_null(cls, data):
+        if isinstance(data, dict) and any(value is None for value in data.values()):
+            raise ValueError("更新字段不能为 null")
+        return data
+
+    @model_validator(mode="after")
+    def check_pair_when_both_given(self):
+        if self.start_time is not None and self.end_time is not None and self.end_time <= self.start_time:
+            raise ValueError("结束时间必须晚于开始时间")
+        return self
+
+
+class OutdoorPlanRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    profile_id: int
+    weekday_group: str
+    start_time: time
+    end_time: time
+    enabled: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+# ---------- 今日护眼轨迹（勾选式任务） ----------
+
+
+class EyeCareLogCreate(BaseModel):
+    profile_id: int
+    date: date
+    task_key: str = Field(min_length=1, max_length=30)
+
+
+class EyeCareLogRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    profile_id: int
+    date: date
+    task_key: str
+    completed_at: datetime
+    created_at: datetime
