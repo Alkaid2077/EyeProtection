@@ -81,6 +81,7 @@ Page({
     })
   },
   async save() {
+    if (this.data.saving) return
     const nickname = this.data.nickname.trim(), birthDate = this.data.birthDate, birthYear = this.data.birthYear, goal = Number(this.data.goal)
     if (!nickname) { this.setData({ error: '请填写昵称' }); return }
     if (nickname.length > PROFILE_NICKNAME_MAX_LENGTH) { this.setData({ error: `昵称最多 ${PROFILE_NICKNAME_MAX_LENGTH} 个字，请缩短后再保存`, nicknameOverLimit: true }); return }
@@ -91,7 +92,7 @@ Page({
     try {
       const data = {
         nickname,
-        birth_date: birthDate || null,
+        birth_date: birthDate || undefined,
         birth_year: birthYear ? Number(birthYear) : undefined,
         daily_outdoor_goal_minutes: goal,
       }
