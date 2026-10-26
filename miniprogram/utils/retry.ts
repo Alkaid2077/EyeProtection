@@ -16,6 +16,16 @@ export interface RetryPolicy {
 
 const DEFAULT_POLICY: RetryPolicy = { maxAttempts: 2, baseDelayMs: 800, maxDelayMs: 2000 }
 
+/**
+ * 云托管冷启动专用策略(供 services/api.ts 的业务请求选用):
+ * 免费方案最小实例数为 0, 空闲后缩容; 第二个进入时段首个请求常撞上 10~18s 冷启动。
+ * 普通策略(首次+1次重试、800/1600ms 退避)在容器还没拉起时第二次也会超时, 因此冷启动场景:
+ * - maxAttempts 提到 3(首次 + 2 次重试), 多一次命中已热实例的机会;
+ * - baseDelayMs 放宽到 1200ms、封顶 4000ms, 给镜像拉取/Python 进程/连接池留足时间, 避免密集打无效请求。
+ * 注意: 默认 DEFAULT_POLICY 保持不变(单测锁定退避序列), 需要冷启动策略的调用方显式传入本常量。
+ */
+export const COLD_START_RETRY_POLICY: RetryPolicy = { maxAttempts: 3, baseDelayMs: 1200, maxDelayMs: 4000 }
+
 /** 真实环境用的 sleep; 单测可注入 fake sleep 把等待缩到 0 */
 export function sleepMs(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
