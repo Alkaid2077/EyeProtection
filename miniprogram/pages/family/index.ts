@@ -34,9 +34,11 @@ Page({
     codeInput: '',
     binding: false,
     generating: false,
+    detailLoading: false,
     error: '',
     notice: '',
   },
+  detailRequestSeq: 0,
 
   onShow() {
     if (this.data.mode === 'parent') void this.loadMembers()
@@ -45,7 +47,8 @@ Page({
 
   switchMode(e: any) {
     const mode = e.currentTarget.dataset.mode
-    this.setData({ mode, selectedChildId: 0, childMetrics: null, childLogs: [], error: '', notice: '' })
+    this.detailRequestSeq += 1
+    this.setData({ mode, selectedChildId: 0, childMetrics: null, childLogs: [], detailLoading: false, error: '', notice: '' })
     if (mode === 'parent') void this.loadMembers()
     else void this.generateCode()
   },
@@ -63,15 +66,19 @@ Page({
   async openChild(e: any) {
     const childId = Number(e.currentTarget.dataset.id)
     if (this.data.selectedChildId === childId) {
-      this.setData({ selectedChildId: 0, childMetrics: null, childLogs: [] })
+      this.detailRequestSeq += 1
+      this.setData({ selectedChildId: 0, childMetrics: null, childLogs: [], detailLoading: false })
       return
     }
-    this.setData({ selectedChildId: childId, loading: true, error: '' })
+    const seq = ++this.detailRequestSeq
+    this.setData({ selectedChildId: childId, childMetrics: null, childLogs: [], detailLoading: true, error: '' })
     try {
       const [logs, metrics] = await Promise.all([
         getFamilyChildOutdoorLogs(childId),
         getFamilyChildDailyMetrics(childId, localDate()),
       ])
+      // 用户在请求途中又点开了另一个孩子或收起了卡片, 丢弃过期响应, 避免串数据
+      if (seq !== this.detailRequestSeq || this.data.selectedChildId !== childId) return
       const today = localDate()
       const childLogs: ChildLogView[] = logs
         .filter((log: OutdoorLog) => log.date === today)
@@ -81,9 +88,10 @@ Page({
           metaText: [log.activity_type, log.location_text].filter(Boolean).join(' · '),
           duration: log.duration_minutes || 0,
         }))
-      this.setData({ childMetrics: metrics, childLogs, loading: false })
+      this.setData({ childMetrics: metrics, childLogs, detailLoading: false })
     } catch (error) {
-      this.setData({ error: (error as Error).message, loading: false })
+      if (seq !== this.detailRequestSeq) return
+      this.setData({ error: (error as Error).message, detailLoading: false })
     }
   },
 
@@ -92,6 +100,7 @@ Page({
   },
 
   async addChild() {
+    if (this.data.binding) return
     const code = this.data.codeInput
     if (!/^\d{6}$/.test(code)) {
       this.setData({ error: '请输入 6 位数字绑定码' })
@@ -108,6 +117,7 @@ Page({
   },
 
   async generateCode() {
+    if (this.data.generating) return
     const profileId = Number(wx.getStorageSync('profileId'))
     if (!profileId) {
       this.setData({ error: '请先选择孩子档案' })
