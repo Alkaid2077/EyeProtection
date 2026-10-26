@@ -7,6 +7,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.timeutil import shanghai_today
 from app.models import OutdoorLog, Profile
 from app.repositories.outdoor import daily_total
 from app.schemas.api import DailyMetrics, PeriodMetrics
@@ -87,7 +88,7 @@ def calculate_period_metrics(
     target_date: date,
 ) -> PeriodMetrics:
     start, calendar_end = period_bounds(period_type, target_date)
-    is_current_period = target_date == date.today()
+    is_current_period = target_date == shanghai_today()
     end = target_date if is_current_period else calendar_end
     previous_start, previous_calendar_end = previous_period_bounds(period_type, start)
     days = (end - start).days + 1
