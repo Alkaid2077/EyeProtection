@@ -14,4 +14,6 @@
 .parent-action { min-height: 82rpx; width: 100%; margin: 40rpx 0 0; }
 .text-action { min-height: 72rpx; margin: 20rpx auto 0; background: transparent; color: #6f6f68; font-size: 26rpx; }
 .text-action::after { border: 0; }
+.parent-stage .text-action { margin-left: 0; margin-right: 0; }
 .error { max-width: 580rpx; margin: 24rpx auto 0; color: #9d3f35; font-size: 26rpx; line-height: 1.5; }
+.parent-stage .error { margin-left: 0; margin-right: 0; }
