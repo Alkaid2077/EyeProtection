@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from datetime import date, time, timedelta
 
+from app.core.timeutil import shanghai_today
 from app.schemas.voice import OutdoorParseResult
 
 _UNSUPPORTED = ("论文", "作文", "代码", "股票", "聊天", "唱歌", "翻译")
@@ -162,7 +163,7 @@ def _extract_time_ranges(text: str):
 
 
 def parse_outdoor_text(text: str, today: date | None = None) -> OutdoorParseResult:
-    today = today or date.today()
+    today = today or shanghai_today()
     text = text.strip()
     if not text or len(text) > 1000 or any(word in text for word in _UNSUPPORTED):
         return OutdoorParseResult(valid=False, intent="unsupported")
