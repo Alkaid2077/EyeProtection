@@ -181,7 +181,9 @@ auth_service = AuthService()
 DevAuthService = AuthService
 
 
-def bearer_token(authorization: str = Header()) -> str:
+def bearer_token(authorization: str | None = Header(default=None)) -> str:
+    if not authorization:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="需要登录")
     scheme, _, token = authorization.partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise HTTPException(status_code=401, detail="需要登录")
