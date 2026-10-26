@@ -26,6 +26,14 @@
 .text-action::after { border: none; }
 .text-action.danger { color: #8f5148; }
 .add { margin-top: 48rpx; }
+
+.entry-list { margin-top: 32rpx; display: flex; flex-direction: column; gap: 20rpx; }
+.entry-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; width: 100%; margin: 0; padding: 26rpx 28rpx; background: #faf9f5; border-radius: 24rpx; text-align: left; }
+.entry-row::after { border: 0; }
+.entry-main { flex: 1; min-width: 0; }
+.entry-title { font-size: 30rpx; font-weight: 600; color: #2d2a26; }
+.entry-desc { margin-top: 6rpx; font-size: 24rpx; color: #8a8578; }
+.entry-chevron { color: #b8b3a6; font-size: 40rpx; }
 .privacy-link { min-height: 80rpx; margin: 26rpx auto 0; padding: 10rpx 24rpx; background: transparent; color: #6f6f68; font-size: 25rpx; line-height: 1.6; }
 .privacy-link::after { border: 0; }
 
