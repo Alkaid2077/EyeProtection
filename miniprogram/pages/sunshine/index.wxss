@@ -71,8 +71,8 @@
 .today-records-empty { margin-top: 20rpx; font-size: 25rpx; line-height: 1.6; }
 .share-link { min-height: 72rpx; margin: 32rpx auto 0; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
 .share-link::after { border: 0; }
-.record-link { min-height: 72rpx; margin: 0 auto; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
-.leaderboard-link { min-height: 72rpx; margin: 0 auto; padding: 8rpx 0; background: transparent; color: #52745c; font-size: 26rpx; line-height: 1.5; }
+.record-link { min-height: 72rpx; margin: 12rpx auto 0; padding: 8rpx 0; background: transparent; color: #6b501d; font-size: 26rpx; line-height: 1.5; }
+.leaderboard-link { min-height: 72rpx; margin: 20rpx auto 0; padding: 8rpx 0; background: transparent; color: #52745c; font-size: 26rpx; line-height: 1.5; }
 .leaderboard-link::after { border: 0; }
 .record-link::after { border: 0; }
 .retry { width: 260rpx; margin: 48rpx 0 0; font-size: 28rpx; }
