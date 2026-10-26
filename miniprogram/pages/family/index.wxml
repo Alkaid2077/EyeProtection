@@ -1,0 +1,66 @@
+<view class="page">
+  <view class="heading">小家庭</view>
+  <view class="muted">家长绑定孩子后，可只读查看孩子的户外记录。</view>
+
+  <view class="mode-tabs">
+    <view class="mode-tab {{mode === 'parent' ? 'active' : ''}}" data-mode="parent" bindtap="switchMode">我是家长</view>
+    <view class="mode-tab {{mode === 'child' ? 'active' : ''}}" data-mode="child" bindtap="switchMode">我是孩子</view>
+  </view>
+
+  <!-- 家长视图 -->
+  <block wx:if="{{mode === 'parent'}}">
+    <view class="section-title">已绑定的孩子</view>
+    <view wx:if="{{loading}}" class="muted state-tip">加载中…</view>
+    <view wx:elif="{{!members.length}}" class="muted state-tip">还没有绑定孩子，用下方绑定码添加。</view>
+
+    <view wx:for="{{members}}" wx:key="profile.id" class="child-card" data-id="{{item.profile.id}}" bindtap="openChild">
+      <view class="child-main">
+        <view class="child-avatar">{{item.profile.nickname[0]}}</view>
+        <view class="child-info">
+          <view class="child-name">{{item.profile.nickname}}</view>
+          <view class="child-meta">{{item.profile.birth_year}}年出生 · 今日户外 {{item.today_minutes}} 分钟</view>
+        </view>
+      </view>
+      <view class="child-chevron">{{selectedChildId === item.profile.id ? '−' : '+'}}</view>
+    </view>
+
+    <block wx:for="{{members}}" wx:key="profile.id">
+      <view wx:if="{{selectedChildId === item.profile.id}}" class="child-detail">
+        <view class="detail-row" wx:if="{{childMetrics}}">
+          <text>今日户外 {{childMetrics.outdoor_minutes}} / {{childMetrics.daily_goal_minutes}} 分钟</text>
+          <text wx:if="{{childMetrics.goal_met}}" class="ok">今日目标已完成</text>
+        </view>
+        <view class="detail-sub">今日户外记录（只读）</view>
+        <view wx:if="{{!childLogs.length}}" class="muted detail-empty">今天还没有户外记录。</view>
+        <view wx:for="{{childLogs}}" wx:for-item="log" wx:key="id" class="detail-log">
+          <text>{{log.timeText}}</text>
+          <text class="detail-log-meta" wx:if="{{log.metaText}}">{{log.metaText}}</text>
+          <text class="detail-log-min">{{log.duration}} 分钟</text>
+        </view>
+      </view>
+    </block>
+
+    <view class="bind-box">
+      <view class="section-title">添加孩子</view>
+      <view class="field-hint">让孩子在"我是孩子"页出示 6 位绑定码，家长在这里输入。</view>
+      <input class="code-input" type="number" maxlength="6" value="{{codeInput}}" bindinput="onCodeInput" placeholder="6 位绑定码" />
+      <button class="primary bind-btn" loading="{{binding}}" bindtap="addChild">绑定孩子</button>
+    </view>
+  </block>
+
+  <!-- 孩子视图 -->
+  <block wx:else>
+    <view class="section-title">我的绑定码</view>
+    <view class="field-hint">把绑定码给家长，家长即可查看我的户外记录。</view>
+    <view class="code-box" wx:if="{{bindCode}}">
+      <view class="code-value">{{bindCode}}</view>
+      <view class="code-expires">有效期至 {{bindExpires}}</view>
+    </view>
+    <view class="muted state-tip" wx:if="{{generating}}">正在生成绑定码…</view>
+    <button class="secondary code-regen" loading="{{generating}}" bindtap="generateCode">{{bindCode ? '重新生成' : '生成绑定码'}}</button>
+    <view class="field-hint note">绑定码只用于查看户外记录，家长不能替我修改或删除记录。</view>
+  </block>
+
+  <view class="notice" wx:if="{{notice}}">{{notice}}</view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+</view>
