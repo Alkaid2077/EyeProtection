@@ -1,0 +1,36 @@
+.mode-tabs { display: flex; margin: 32rpx 0; background: #f1eee6; border-radius: 999rpx; padding: 8rpx; }
+.mode-tab { flex: 1; text-align: center; padding: 18rpx 0; font-size: 28rpx; color: #6f6f68; border-radius: 999rpx; }
+.mode-tab.active { background: #fffdf8; color: #52745c; font-weight: 600; }
+
+.section-title { font-size: 30rpx; font-weight: 600; color: #2d2a26; margin: 28rpx 0 12rpx; text-align: left; }
+.state-tip { margin: 20rpx 0; font-size: 25rpx; line-height: 1.6; }
+
+.child-card { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-top: 18rpx; padding: 24rpx; background: #faf9f5; border-radius: 20rpx; }
+.child-main { display: flex; align-items: center; gap: 18rpx; flex: 1; min-width: 0; }
+.child-avatar { width: 72rpx; height: 72rpx; border-radius: 50%; background: #8fbf9f; color: #fff; font-size: 32rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.child-info { flex: 1; min-width: 0; }
+.child-name { font-size: 30rpx; font-weight: 600; color: #2d2a26; }
+.child-meta { margin-top: 6rpx; font-size: 24rpx; color: #77776f; }
+.child-chevron { color: #b8b3a6; font-size: 36rpx; }
+
+.child-detail { margin: 16rpx 0 8rpx; padding: 22rpx 24rpx; background: #f3f7f4; border-radius: 20rpx; }
+.detail-row { display: flex; align-items: center; justify-content: space-between; font-size: 27rpx; color: #2d2a26; }
+.detail-row .ok { color: #52745c; font-weight: 600; }
+.detail-sub { margin-top: 14rpx; font-size: 24rpx; color: #77776f; }
+.detail-empty { margin-top: 10rpx; font-size: 24rpx; }
+.detail-log { display: flex; align-items: center; gap: 12rpx; margin-top: 12rpx; font-size: 25rpx; color: #2d2a26; }
+.detail-log-meta { flex: 1; color: #77776f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detail-log-min { color: #52745c; font-weight: 600; }
+
+.bind-box { margin-top: 40rpx; padding: 28rpx; background: #faf9f5; border-radius: 24rpx; }
+.code-input { height: 84rpx; margin-top: 16rpx; padding: 0 24rpx; background: #fff; border: 2rpx solid #ece9e0; border-radius: 16rpx; font-size: 32rpx; letter-spacing: 8rpx; text-align: center; }
+.bind-btn { margin-top: 20rpx; height: 84rpx; }
+
+.code-box { margin-top: 24rpx; padding: 36rpx 24rpx; background: #f3f7f4; border-radius: 24rpx; text-align: center; }
+.code-value { font-size: 56rpx; font-weight: 700; letter-spacing: 12rpx; color: #52745c; }
+.code-expires { margin-top: 12rpx; font-size: 24rpx; color: #77776f; }
+.code-regen { margin-top: 28rpx; height: 84rpx; }
+.note { margin-top: 20rpx; }
+
+.notice { margin: 20rpx 0; color: #52745c; font-size: 26rpx; }
+.error { color: #9d3f35; font-size: 26rpx; margin: 20rpx 0; }
