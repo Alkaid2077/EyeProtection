@@ -169,7 +169,15 @@ class OpenAICompatibleASRProvider(ASRProvider):
         if not text:
             logger.warning("asr_empty_transcript", extra={"event": "asr_empty_transcript", "trace_id": trace_id, "error_code": "empty_text"})
             raise ProviderError("没有听清，请再说一次", trace_id=trace_id, error_code="empty_text")
-        logger.info("asr_request_completed", extra={"event": "asr_request_completed", "trace_id": trace_id, "upstream_status": response.status_code if response is not None else None, "transcript_length": len(text)})
+        logger.info(
+            "asr_request_completed",
+            extra={
+                "event": "asr_request_completed",
+                "trace_id": trace_id,
+                "upstream_status": response.status_code if response is not None else None,
+                "transcript_length": len(text),
+            },
+        )
         return text
 
 
@@ -317,7 +325,6 @@ class TencentCloudASRProvider(ASRProvider):
                 error = (body.get("Response") or {}).get("Error")
                 if error:
                     code = error.get("Code", "TencentError")
-                    message = error.get("Message", "语音识别失败")
                     logger.warning(
                         "asr_request_failed",
                         extra={
@@ -523,7 +530,7 @@ class EdgeTTSProvider(TTSProvider):
                         logger.info("tts_succeeded_on_retry", extra={"event": "tts_succeeded_on_retry", "attempt": attempt})
                     return audio, "audio/mpeg"
                 last_error = RuntimeError("empty_audio")
-            except asyncio.TimeoutError as exc:
+            except TimeoutError as exc:
                 last_error = exc
                 logger.warning(
                     "tts_timeout",

@@ -1,10 +1,15 @@
-// 固定户外时段自动补记: app.ts onShow 触发, 每日每档案只跑一次;
+// 固定户外时段自动补记: app.ts onShow 触发, 成功完成后每日每档案只跑一次;
 // 当前时间已过计划 end_time、当天该时段(start 前后 60 分钟)无已有记录、本地无补记标记时,
 // 补一条 source='auto_plan' 的户外记录。用户可到今日页/往期记录删改。
 import { createOutdoorLog, getOutdoorLogs, getOutdoorPlans } from '../services/api'
 import { localDate } from './date'
 
 let inflight = false
+
+/** 只有本次检查完整结束且没有失败/延期时，才允许阻止当天再次补记。 */
+export function shouldMarkAutoPlanDay(pendingFuture: boolean, failed: boolean, deferred: boolean): boolean {
+  return !pendingFuture && !failed && !deferred
+}
 
 function toMinutes(hhmm: string): number {
   const [hours, minutes] = String(hhmm || '').split(':').map(Number)
@@ -37,6 +42,10 @@ export async function autoFillPlansOnce(): Promise<void> {
     const hasUntimedLog = todayLogs.some((log) => !log.start_time || !log.end_time)
     // 仍有"未到结束时间"的启用时段时不打当日标记, 晚些 onShow 还会再试一次。
     let pendingFuture = false
+    let failed = false
+    // 有无起止时间的记录时无法安全判断时段重叠，先延期到用户修改/删除后
+    // 再由下一次打开重试，不能把当天标记成“已完成”。
+    const deferred = hasUntimedLog
 
     for (const plan of plans) {
       try {
@@ -68,10 +77,11 @@ export async function autoFillPlansOnce(): Promise<void> {
         })
         wx.setStorageSync(markKey, true)
       } catch (error) {
+        failed = true
         console.error('auto_plan_fill_one_failed', { planId: plan.id, error })
       }
     }
-    if (!pendingFuture) wx.setStorageSync(dayMark, true)
+    if (shouldMarkAutoPlanDay(pendingFuture, failed, deferred)) wx.setStorageSync(dayMark, true)
   } catch (error) {
     console.error('auto_plan_fill_failed', error)
   } finally {

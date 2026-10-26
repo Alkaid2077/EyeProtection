@@ -26,6 +26,10 @@ const DEFAULT_POLICY: RetryPolicy = { maxAttempts: 2, baseDelayMs: 800, maxDelay
  */
 export const COLD_START_RETRY_POLICY: RetryPolicy = { maxAttempts: 3, baseDelayMs: 1200, maxDelayMs: 4000 }
 
+// /health/db 只用于启动提示，不能再套一层普通业务重试；两次短尝试足够
+// 覆盖常见冷启动，同时避免首屏被多个 20 秒请求叠加拖住。
+export const WARMUP_RETRY_POLICY: RetryPolicy = { maxAttempts: 2, baseDelayMs: 500, maxDelayMs: 1000 }
+
 /** 真实环境用的 sleep; 单测可注入 fake sleep 把等待缩到 0 */
 export function sleepMs(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))

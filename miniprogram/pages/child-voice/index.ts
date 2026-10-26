@@ -26,6 +26,7 @@ Page({
   recordingStartedAt: 0,
   pageVisible: false,
   touchHeld: false,
+  permissionGuideOpen: false,
   recorderState: 'idle' as 'idle' | 'starting' | 'recording' | 'stopping' | 'discarding',
 
   onLoad() {
@@ -44,7 +45,8 @@ Page({
     this.recorder.onStop((result: any) => { void this.handleRecording(result) })
     this.recorder.onError(() => {
       this.recorderState = 'idle'
-      this.setData({ recorderStarting: false, recording: false, processing: false, error: '录音没有成功，请交给家长检查录音权限。' })
+      this.setData({ recorderStarting: false, recording: false, processing: false })
+      if (this.pageVisible) this.guideRecordPermission()
     })
   },
   onShow() { this.pageVisible = true; if (!this.data.profile) void this.load() },
@@ -93,8 +95,61 @@ Page({
       this.recorder.start({ duration: 120000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 48000 })
     } catch (_) {
       this.recorderState = 'idle'
-      this.setData({ recorderStarting: false, recording: false, error: '录音启动失败，请交给家长检查录音权限。' })
+      this.setData({ recorderStarting: false, recording: false })
+      this.guideRecordPermission()
     }
+  },
+
+  guideRecordPermission() {
+    if (this.permissionGuideOpen) return
+    wx.getSetting({
+      success: (setting: any) => {
+        const authorized = setting?.authSetting?.['scope.record']
+        if (authorized === false) {
+          this.permissionGuideOpen = true
+          wx.showModal({
+            title: '需要麦克风权限',
+            content: '语音记录需要用到麦克风。请在设置中打开权限：微信「我」→ 设置 → 个人信息与权限 → 权限管理 → 麦克风。开启后回到这里，重新按住说话。',
+            confirmText: '去开启',
+            cancelText: '暂不',
+            success: (modal: any) => {
+              this.permissionGuideOpen = false
+              if (!modal.confirm) return
+              wx.openSetting({
+                withSubscriptions: true,
+                success: (result: any) => {
+                  if (result?.authSetting?.['scope.record']) wx.showToast({ title: '权限已开启，可以重新按住说话', icon: 'none' })
+                },
+              })
+            },
+            fail: () => { this.permissionGuideOpen = false },
+          })
+        } else if (authorized === undefined) {
+          this.permissionGuideOpen = true
+          wx.authorize({
+            scope: 'scope.record',
+            success: () => {
+              this.permissionGuideOpen = false
+              wx.showToast({ title: '权限已开启，可以重新按住说话', icon: 'none' })
+            },
+            fail: () => {
+              this.permissionGuideOpen = false
+              this.guideRecordPermission()
+            },
+          })
+        } else {
+          this.setData({ error: '语音不清晰，请重新说话' })
+        }
+      },
+      fail: () => this.setData({ error: '语音不清晰，请重新说话' }),
+    })
+  },
+
+  mapVoiceError(error: any): string {
+    const raw = String(error?.data?.detail || error?.data?.message || error?.message || '')
+    return /次数|用完|配额|额度|达到上限|限制/.test(raw)
+      ? '今天的语音次数用完啦，可以交给家长手动记录或开始计时'
+      : '语音不清晰，请重新说话'
   },
   stopVoice() {
     this.touchHeld = false
@@ -133,7 +188,7 @@ Page({
       if (!this.pageVisible) return
       this.setData({ stage: 'handoff', ...outcome })
     } catch (error) {
-      if (this.pageVisible) this.setData({ childMessage: '今天出去玩了吗？', error: (error as Error).message })
+      if (this.pageVisible) this.setData({ childMessage: '今天出去玩了吗？', error: this.mapVoiceError(error) })
     } finally { if (this.pageVisible) this.setData({ processing: false }) }
   },
   handToParent() { this.setData({ stage: 'parent', error: '' }) },

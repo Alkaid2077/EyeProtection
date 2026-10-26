@@ -125,10 +125,10 @@ Page({
           })
         } else {
           // 已授权但录音仍失败: 多为瞬时问题, 提示再试一次, 不再弹权限引导
-          this.setData({ voiceError: '录音没有成功，请再试一次。' })
+          this.setData({ voiceError: '语音不清晰，请重新说话' })
         }
       },
-      fail: () => { this.setData({ voiceError: '录音没有成功，请再试一次。' }) },
+      fail: () => { this.setData({ voiceError: '语音不清晰，请重新说话' }) },
     })
   },
   // 语音解析错误的人性化映射: 只给用户看得懂的话, 绝不展示原始状态码/错误原文
@@ -143,11 +143,9 @@ Page({
       }
       return '语音不清晰，请重新说话'
     }
-    if (statusCode === 502) return '语音识别失败，请重新说话'
-    if (rawDetail.includes('超时') || lower.includes('timeout') || rawDetail.includes('连接超时')) {
-      return '语音识别超时，请重新说话'
-    }
-    return '语音没有识别清楚，请重新说话'
+    if (statusCode === 502) return '语音不清晰，请重新说话'
+    if (rawDetail.includes('超时') || lower.includes('timeout') || rawDetail.includes('连接超时')) return '语音不清晰，请重新说话'
+    return '语音不清晰，请重新说话'
   },
   armStopRecovery(expectedState: 'stopping' | 'discarding') {
     this.clearStopTimer()

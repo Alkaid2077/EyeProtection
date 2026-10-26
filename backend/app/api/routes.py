@@ -3,17 +3,18 @@ import binascii
 import hashlib
 import logging
 import os
-import random
+import secrets
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from threading import Lock
 from time import monotonic
 from typing import Any, Literal
 
 from fastapi import APIRouter, File, Form, Header, HTTPException, Query, Response, UploadFile, status
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, Db
@@ -1044,15 +1045,47 @@ def complete_exercise(payload: ExerciseLogCreate, user: CurrentUser, db: Db):
 
 def _generate_bind_code(db: Db) -> str:
     for _ in range(10):
-        code = f"{random.randint(0, 999999):06d}"
+        code = f"{secrets.randbelow(1_000_000):06d}"
         if db.scalar(select(FamilyBinding).where(FamilyBinding.bind_code == code)) is None:
             return code
     raise HTTPException(status_code=503, detail="绑定码生成失败，请稍后再试")
 
 
+# 绑定码只有 10 分钟有效；兑换接口再做一个轻量的进程内尝试限流，
+# 防止单个微信用户短时间反复试 6 位码。真正兑换仍由数据库条件更新保证一次性。
+FAMILY_BIND_TTL = timedelta(minutes=10)
+FAMILY_BIND_ATTEMPT_WINDOW_SECONDS = 60
+FAMILY_BIND_MAX_ATTEMPTS = 5
+_family_bind_attempts: dict[tuple[int, str], list[float]] = {}
+_family_bind_attempts_lock = Lock()
+
+
+def _family_bind_attempt_key(user: Any) -> tuple[int, str]:
+    # dev_subject 避免测试/开发数据库重建后用户 id 复用；正式微信用户回退到 id。
+    return (int(user.id), str(getattr(user, "dev_subject", None) or "wechat"))
+
+
+def _allow_family_bind_attempt(user: Any) -> bool:
+    now = monotonic()
+    key = _family_bind_attempt_key(user)
+    with _family_bind_attempts_lock:
+        recent = [stamp for stamp in _family_bind_attempts.get(key, []) if now - stamp < FAMILY_BIND_ATTEMPT_WINDOW_SECONDS]
+        if len(recent) >= FAMILY_BIND_MAX_ATTEMPTS:
+            _family_bind_attempts[key] = recent
+            return False
+        recent.append(now)
+        _family_bind_attempts[key] = recent
+        return True
+
+
+def _clear_family_bind_attempts(user: Any) -> None:
+    with _family_bind_attempts_lock:
+        _family_bind_attempts.pop(_family_bind_attempt_key(user), None)
+
+
 @router.post("/family/bind-code", response_model=FamilyBindCodeRead)
 def create_family_bind_code(payload: FamilyBindCodeRequest, user: CurrentUser, db: Db):
-    """档案属主生成/刷新 6 位绑定码，24 小时内有效，每次调用都换新码。"""
+    """档案属主生成/刷新 6 位绑定码，10 分钟内有效，每次调用都换新码。"""
     profile = owned_profile(db, payload.profile_id, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="儿童档案不存在")
@@ -1061,7 +1094,7 @@ def create_family_bind_code(payload: FamilyBindCodeRequest, user: CurrentUser, d
         binding = FamilyBinding(profile_id=profile.id, parent_user_id=None)
         db.add(binding)
     binding.bind_code = _generate_bind_code(db)
-    binding.code_expires_at = datetime.now() + timedelta(hours=24)
+    binding.code_expires_at = datetime.now() + FAMILY_BIND_TTL
     db.commit()
     db.refresh(binding)
     return FamilyBindCodeRead(code=binding.bind_code, expires_at=binding.code_expires_at)
@@ -1070,10 +1103,13 @@ def create_family_bind_code(payload: FamilyBindCodeRequest, user: CurrentUser, d
 @router.post("/family/bind", response_model=ProfileRead)
 def bind_family(payload: FamilyBindRequest, user: CurrentUser, db: Db):
     """当前登录用户作为家长，凭有效绑定码绑定孩子档案。"""
+    if not _allow_family_bind_attempt(user):
+        raise HTTPException(status_code=429, detail="尝试次数过多，请稍后再试或让孩子重新生成绑定码")
     now = datetime.now()
+    code = payload.code.strip()
     binding = db.scalar(
         select(FamilyBinding).where(
-            FamilyBinding.bind_code == payload.code.strip(),
+            FamilyBinding.bind_code == code,
             FamilyBinding.parent_user_id.is_(None),
             FamilyBinding.code_expires_at > now,
         )
@@ -1082,8 +1118,22 @@ def bind_family(payload: FamilyBindRequest, user: CurrentUser, db: Db):
         raise HTTPException(status_code=404, detail="绑定码无效或已过期，请让孩子重新生成")
     if binding.profile.user_id == user.id:
         raise HTTPException(status_code=422, detail="不能绑定自己的档案")
-    binding.parent_user_id = user.id
+    # 条件 UPDATE 让并发兑换只有一个请求能成功；同时清掉 code，确保一次性兑换。
+    result = db.execute(
+        update(FamilyBinding)
+        .where(
+            FamilyBinding.id == binding.id,
+            FamilyBinding.bind_code == code,
+            FamilyBinding.parent_user_id.is_(None),
+            FamilyBinding.code_expires_at > now,
+        )
+        .values(parent_user_id=user.id, bind_code=None, code_expires_at=None)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="绑定码无效或已被使用，请让孩子重新生成")
     db.commit()
+    _clear_family_bind_attempts(user)
     db.refresh(binding)
     return binding.profile
 
@@ -1118,7 +1168,14 @@ def family_outdoor_logs(
     query = select(OutdoorLog).where(OutdoorLog.profile_id == profile_id)
     if target_date:
         query = query.where(OutdoorLog.date == target_date)
-    return db.scalars(query.order_by(OutdoorLog.date.desc(), OutdoorLog.id.desc())).all()
+    logs = db.scalars(query.order_by(OutdoorLog.date.desc(), OutdoorLog.id.desc())).all()
+    # 家长只读视图不需要也不应暴露孩子的精确地点；地点由孩子本人页面查看/编辑。
+    safe_logs = []
+    for log in logs:
+        item = OutdoorLogRead.model_validate(log)
+        item.location_text = None
+        safe_logs.append(item)
+    return safe_logs
 
 
 @router.get("/family/profiles/{profile_id}/metrics/daily", response_model=DailyMetrics)

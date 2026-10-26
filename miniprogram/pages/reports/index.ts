@@ -100,7 +100,7 @@ Page({
         activeTab: tab,
         activeReport: cached,
         comparisonText: comparisonText(cached, tab),
-      })
+      }, () => this.redrawActiveCanvas(tab))
       return
     }
     const profile = this.data.profile as Profile | null
@@ -113,6 +113,15 @@ Page({
     } finally {
       this.setData({ loading: false })
     }
+  },
+
+  redrawActiveCanvas(tab: ReportTab) {
+    // canvas 内容不会随页面 tab 缓存自动保留；切回已加载 tab 后重新绘制。
+    // 放到下一轮渲染，确保对应 canvas 已从 wx:if 重新挂载。
+    setTimeout(() => {
+      if (tab === 'week' && this.data.weeklyTrendPoints.length >= 2) void this.drawWeeklyTrend()
+      if (tab === 'month' && this.data.trendPoints.length > 1) void this.drawTrend()
+    }, 0)
   },
 
   async fetchReport(tab: ReportTab, profileId: number, targetDate: string) {

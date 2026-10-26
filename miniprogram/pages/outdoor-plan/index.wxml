@@ -1,6 +1,6 @@
 <view class="page">
   <view class="heading">固定户外时段</view>
-  <view class="muted">按工作日、周末安排每天的户外时间；到点当天没有记录时，会自动补记一条，可随时删改。</view>
+  <view class="muted">按工作日、周末安排每天的户外时间；下次打开小程序时，会补记已经结束且没有重叠记录的时段，可随时删改。单条失败会留待下次打开重试。</view>
 
   <view class="group" wx:for="{{[{key:'weekday',title:'工作日（周一至周五）',list:weekdayPlans},{key:'weekend',title:'周末（周六周日）',list:weekendPlans}]}}" wx:key="key">
     <view class="group-head">

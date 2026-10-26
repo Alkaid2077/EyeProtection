@@ -1,6 +1,6 @@
 import type { AIQuota, DailyMetrics, DailyReport, ExerciseContent, ExerciseLog, ExercisePlan, EyeCareLog, FamilyBindCode, FamilyMember, KnowledgeCard, Me, MonthlyLeaderboard, OutdoorLog, OutdoorPlan, OutdoorPlanWeekdayGroup, PeriodReport, Profile, ReportPeriod, VisionRecord, VisionTrend, VoiceParseResponse, WeatherRecommendation } from '../types/models'
 import { getRuntimeConfig, networkFailureMessage, requestTimeoutFor } from '../config/runtime'
-import { COLD_START_RETRY_POLICY, withRetry } from '../utils/retry'
+import { COLD_START_RETRY_POLICY, WARMUP_RETRY_POLICY, withRetry } from '../utils/retry'
 
 let authInFlight: Promise<void> | null = null
 
@@ -66,7 +66,7 @@ function cloudRequestOptions(options: any, runtime: ReturnType<typeof getRuntime
     config: { env: runtime.cloudEnvId },
     path: options.url,
     method: options.method || 'GET',
-    timeout: requestTimeoutFor(options.url, runtime),
+    timeout: options.timeout || requestTimeoutFor(options.url, runtime),
     header: {
       ...authHeader(options.header),
       // This header selects the Cloud Run service; it is not a public URL.
@@ -220,11 +220,14 @@ async function loginWechatOnce(): Promise<void> {
 // 冷启动探活: /health/db 会真正连一次数据库, 容器空闲缩容后第二个进入的请求也常撞冷启动。
 // warmup 是模块级单例 Promise, 全局只执行一次, in-flight 去重; 失败仅 console.error, 不阻断业务。
 let warmupPromise: Promise<void> | null = null
+const WARMUP_REQUEST_TIMEOUT_MS = 12_000
 
 async function probeHealthDbOnce(): Promise<void> {
   const runtime = getRuntimeConfig()
   if (runtime.transport === 'cloud') {
-    const response = await callCloudContainer({ url: '/health/db', method: 'GET' }, runtime)
+    // warmup 自己负责有限重试；这里必须用单次 callContainer，避免
+    // callCloudContainer 的业务重试再套一层，最坏等待时间成倍增长。
+    const response = await callContainerAttempt({ url: '/health/db', method: 'GET', timeout: WARMUP_REQUEST_TIMEOUT_MS }, runtime)
     if (response.statusCode < 200 || response.statusCode >= 300) throw new Error(`/health/db 返回 ${response.statusCode}`)
     return
   }
@@ -232,7 +235,7 @@ async function probeHealthDbOnce(): Promise<void> {
     wx.request({
       url: `${runtime.apiBaseUrl}/health/db`,
       method: 'GET',
-      timeout: requestTimeoutFor('/health/db', runtime),
+      timeout: WARMUP_REQUEST_TIMEOUT_MS,
       header: authHeader(),
       success: (response: any) => (response.statusCode >= 200 && response.statusCode < 300) ? resolve() : reject(new Error(`/health/db 返回 ${response.statusCode}`)),
       fail: reject,
@@ -242,10 +245,14 @@ async function probeHealthDbOnce(): Promise<void> {
 
 export function warmup(): Promise<void> {
   if (!warmupPromise) {
-    // 模块级单例, in-flight 去重; 冷启动策略(首次+2次重试, 1200ms 起退避封顶 4s)。
-    // 全部失败只记录日志, 不阻断业务, 真实请求另有 withRetry 兜底。
-    warmupPromise = withRetry(probeHealthDbOnce, () => true, COLD_START_RETRY_POLICY)
-      .catch((error) => console.error('warmup gave up', error))
+    // 模块级单例, in-flight 去重；探活只做两次短尝试。
+    // 全部失败只记录日志, 不阻断业务；下次显式 warmup 可重新探活。
+    warmupPromise = withRetry(probeHealthDbOnce, () => true, WARMUP_RETRY_POLICY)
+      .catch((error) => {
+        console.error('warmup gave up', error)
+        // 失败不把 rejected/suppressed promise 永久缓存，后续进入仍可重试。
+        warmupPromise = null
+      })
   }
   return warmupPromise
 }

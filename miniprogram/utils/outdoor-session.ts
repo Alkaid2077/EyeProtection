@@ -24,7 +24,8 @@ export function readOutdoorSession(): OutdoorSessionState | null {
   const raw = wx.getStorageSync(OUTDOOR_SESSION_KEY)
   if (!raw || typeof raw !== 'object') return null
   const session = raw as OutdoorSessionState
-  if (!session.profileId || !session.startLat || !session.startLng) return null
+  if (!Number.isInteger(session.profileId) || session.profileId <= 0) return null
+  if (!Number.isFinite(session.startLat) || !Number.isFinite(session.startLng)) return null
   return session
 }
 
@@ -65,9 +66,10 @@ export function applySessionSample(session: OutdoorSessionState, lat: number, ln
     }
   }
   // 回到起点 300m 内: 仅在持续达到 3 分钟后切到 returning, 分钟数不再累计
-  const returningSince = session.phase === 'returning' && session.returningSince
-    ? session.returningSince
-    : now
+  // returningSince 表示“第一次回到起点附近”的时刻，与 phase 解耦。
+  // 在达到 3 分钟稳定窗口前 phase 仍是 outdoor；如果按 phase 判断，
+  // 每次采样都会把 returningSince 重置为 now，永远无法进入 returning。
+  const returningSince = session.returningSince ?? now
   const settled = now - returningSince >= RETURN_SETTLE_MS
   return {
     ...session,
@@ -79,7 +81,12 @@ export function applySessionSample(session: OutdoorSessionState, lat: number, ln
   }
 }
 
-/** app.ts onShow 低频补记: 距上次采样过久才取一次定位, 定位不可用时按经过时间保守累计 */
+/** 定位失败时只推进采样游标，不猜测这段时间是否真的在户外。 */
+export function applyLocationFailure(session: OutdoorSessionState, now = Date.now()): OutdoorSessionState {
+  return { ...session, lastSampleAt: Math.max(session.lastSampleAt, now) }
+}
+
+/** app.ts onShow 低频补记: 距上次采样过久才取一次定位。 */
 const SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000
 
 export async function restoreOutdoorSession(): Promise<void> {
@@ -96,9 +103,7 @@ export async function restoreOutdoorSession(): Promise<void> {
     const loc = await new Promise<any>((resolve, reject) => wx.getLocation({ type: 'wgs84', success: resolve, fail: reject }))
     writeOutdoorSession(applySessionSample(session, Number(loc.latitude), Number(loc.longitude)))
   } catch (_) {
-    const extra = Math.floor(gapMs / 60000)
-    if (extra > 0) {
-      writeOutdoorSession({ ...session, accumulatedMinutes: session.accumulatedMinutes + extra, lastSampleAt: Date.now() })
-    }
+    // 没有坐标就无法判断用户是否离开起点；不把整段离线时间无条件算作户外。
+    writeOutdoorSession(applyLocationFailure(session))
   }
 }

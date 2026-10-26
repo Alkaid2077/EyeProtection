@@ -1,6 +1,6 @@
 <view class="page">
   <view class="heading">小家庭</view>
-  <view class="muted">家长绑定孩子后，可只读查看孩子的户外记录。</view>
+  <view class="muted">主流程仍由家长创建并管理儿童档案。若孩子使用自己的微信建立档案，可生成一次性绑定码交给家长；绑定后家长仅能只读查看，不扩展为多家长协作。</view>
 
   <view class="mode-tabs">
     <view class="mode-tab {{mode === 'parent' ? 'active' : ''}}" data-mode="parent" bindtap="switchMode">我是家长</view>
@@ -43,7 +43,7 @@
 
     <view class="bind-box">
       <view class="section-title">添加孩子</view>
-      <view class="field-hint">让孩子在“我是孩子”页出示 6 位绑定码，家长在这里输入。</view>
+    <view class="field-hint">让孩子用自己的微信在“我是孩子”页出示 6 位绑定码，家长在这里输入。</view>
       <input class="code-input" type="number" maxlength="6" value="{{codeInput}}" bindinput="onCodeInput" placeholder="6 位绑定码" aria-label="6位数字绑定码输入框" />
       <button class="primary bind-btn" loading="{{binding}}" bindtap="addChild" aria-label="用绑定码绑定孩子">绑定孩子</button>
     </view>
@@ -52,7 +52,7 @@
   <!-- 孩子视图 -->
   <block wx:else>
     <view class="section-title">我的绑定码</view>
-    <view class="field-hint">把绑定码给家长，家长即可查看我的户外记录。</view>
+    <view class="field-hint">请先用孩子自己的微信建立或选择档案，再把绑定码给家长；家长绑定后只能查看，不能代改记录。</view>
     <view class="code-box" wx:if="{{bindCode}}">
       <view class="code-value">{{bindCode}}</view>
       <view class="code-expires">有效期至 {{bindExpires}}</view>

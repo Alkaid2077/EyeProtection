@@ -1,4 +1,4 @@
-"""family bindings: parent binds a child profile via a 24h code
+"""family bindings: parent binds a child profile via a short-lived code
 
 Revision ID: 0010
 Revises: 0009

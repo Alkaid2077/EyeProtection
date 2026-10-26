@@ -180,11 +180,16 @@ Page({
   async loadKnowledge() {
     try {
       const cards = await getKnowledgeCards()
-      if (!cards.length) return
+      const readyCards = cards.filter((card) => card.ready && card.audio_url)
+      // 未有审核文本/音频时只在知识页显示“待审核”状态，不把占位卡片伪装成今日知识。
+      if (!readyCards.length) {
+        this.setData({ knowledgeCard: null })
+        return
+      }
       const now = new Date()
       const yearStart = new Date(now.getFullYear(), 0, 1)
       const dayOfYear = Math.floor((now.getTime() - yearStart.getTime()) / 86400000)
-      this.setData({ knowledgeCard: cards[dayOfYear % cards.length] })
+      this.setData({ knowledgeCard: readyCards[dayOfYear % readyCards.length] })
     } catch (e) {
       console.error('knowledge_load_failed', e)
     }
@@ -232,7 +237,7 @@ Page({
         if (msg.includes('auth deny') || msg.includes('authorize')) {
           wx.showModal({
             title: '需要定位权限',
-            content: '开启定位后，外出模式会自动记录户外时间。可在设置中打开位置权限。',
+            content: '外出计时需要定位权限。请先在设置中打开位置权限，回到本页后重新点击“开启外出”；计时不会在未点击前自动开始。',
             confirmText: '去设置',
             success: (r: any) => { if (r.confirm) wx.openSetting() },
           })
