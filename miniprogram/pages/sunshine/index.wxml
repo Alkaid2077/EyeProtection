@@ -12,14 +12,32 @@
     <button class="switch" bindtap="switchProfile" aria-label="切换儿童档案">切换档案</button>
   </view>
 
+  <view class="who-line">世界卫生组织建议：每天户外活动2小时，帮助眼睛放松、培养户外好习惯</view>
+  <image class="who-endorsement" src="/assets/who-endorsement.png" mode="widthFix" aria-label="世界卫生组织每天户外2小时建议"></image>
+
   <view class="progress-section">
-    <view class="progress-label">今日户外</view>
+    <view class="progress-label">今天已经户外</view>
     <view class="progress-number"><text>{{bootstrapping ? '--' : (recommendation.outdoor_minutes || 0)}}</text><text class="progress-target"> / {{recommendation.daily_goal_minutes || 60}} 分钟</text></view>
     <view class="progress-track" aria-label="今日户外进度 {{progressPercent}}%"><view class="progress-fill" style="width: {{progressPercent}}%;"></view></view>
     <view class="progress-foot" wx:if="{{recommendation && recommendation.remaining_minutes > 0}}">今天还差 {{recommendation.remaining_minutes}} 分钟</view>
     <view class="progress-foot complete" wx:elif="{{recommendation}}">今日目标已完成</view>
     <view class="checkin checkin-earned" wx:if="{{recommendation && recommendation.checkin_earned}}">☀️ 今日户眼侠章已获得<text class="checkin-detail">累计 30 分钟有效打卡</text></view>
     <view class="muted checkin" wx:elif="{{!bootstrapping}}">累计 30 分钟可获得今日有效打卡</view>
+  </view>
+
+  <!-- 外出模式 -->
+  <view class="outdoor-card">
+    <view class="outdoor-head">
+      <view>
+        <view class="outdoor-title">外出模式</view>
+        <view class="outdoor-desc">{{outdoorActive ? outdoorStatus + '，已累计 ' + outdoorMinutes + ' 分钟' : '带娃出门时开启，按距离自动计时'}}</view>
+      </view>
+      <button wx:if="{{!outdoorActive}}" class="outdoor-btn" bindtap="startOutdoor">开启外出</button>
+      <view wx:else class="outdoor-actions">
+        <button class="outdoor-btn primary" bindtap="endOutdoor">结束并记录</button>
+        <button class="outdoor-btn ghost" bindtap="cancelOutdoor">取消</button>
+      </view>
+    </view>
   </view>
 
   <view class="recommendation-section" wx:if="{{recommendation}}">
@@ -34,6 +52,30 @@
     </view>
     <view class="muted weather-note" wx:if="{{!recommendation.weather_available}}">天气建议暂时不可用，户外记录仍可正常使用。</view>
     <view class="muted weather-note" wx:elif="{{!recommendation.location_available}}">未开启定位，建议仅供通用参考。</view>
+  </view>
+
+  <!-- 今日护眼轨迹 -->
+  <view class="eye-section">
+    <view class="eye-head">
+      <view class="section-title">今日护眼轨迹</view>
+      <view class="eye-score">今日完成 {{eyeCareDone}}/5 · 综合评分 {{eyeCareScore}} 分</view>
+    </view>
+    <view class="eye-task {{item.checked ? 'done' : ''}}" wx:for="{{eyeCareTasks}}" wx:key="task_key" data-key="{{item.task_key}}" bindtap="toggleEyeCare">
+      <view class="eye-icon">{{item.icon}}</view>
+      <view class="eye-info">
+        <view class="eye-name">{{item.title}}</view>
+        <view class="eye-desc">{{item.desc}}</view>
+      </view>
+      <view class="eye-check">{{item.checked ? '✓' : ''}}</view>
+    </view>
+  </view>
+
+  <!-- 今日护眼知识 -->
+  <view class="knowledge-card" wx:if="{{knowledgeCard}}" bindtap="openKnowledge">
+    <view class="section-title">今日护眼知识</view>
+    <view class="knowledge-title">{{knowledgeCard.title}}</view>
+    <view class="knowledge-summary">{{knowledgeCard.summary}}</view>
+    <view class="knowledge-more">查看更多护眼小知识 ›</view>
   </view>
 
   <view class="today-records-section">
