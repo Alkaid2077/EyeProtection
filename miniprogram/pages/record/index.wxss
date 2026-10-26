@@ -9,9 +9,12 @@
 .chevron { width: 12rpx; height: 12rpx; margin: -6rpx 2rpx 0 0; border-right: 3rpx solid #6f6f68; border-bottom: 3rpx solid #6f6f68; transform: rotate(45deg); }
 .goal-summary { margin-top: 36rpx; }
 .goal-summary.goal-complete .goal-label { color: #52745c; }
+.goal-summary.goal-complete .goal-sub { color: #52745c; }
 .goal-label { color: #6f6f68; font-size: 28rpx; line-height: 1.5; }
 .goal-value { display: flex; align-items: baseline; justify-content: center; gap: 12rpx; margin-top: 8rpx; color: #252522; font-size: 88rpx; font-weight: 650; line-height: 1.1; }
 .goal-unit { color: #6b501d; font-size: 30rpx; font-weight: 500; }
+/* 副行: 比主数字小一档、颜色更淡, 层级上从属主数字 */
+.goal-sub { margin-top: 10rpx; color: #77776f; font-size: 26rpx; line-height: 1.5; }
 .weather-strip { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; width: 100%; max-width: 640rpx; min-height: 104rpx; margin: 24rpx auto 0; padding: 16rpx 24rpx; box-sizing: border-box; border: 1rpx solid #e7e1d4; border-radius: 18rpx; background: #faf9f5; text-align: left; }
 .weather-icon { position: relative; width: 78rpx; height: 62rpx; flex: 0 0 78rpx; }
 .icon-sun { position: absolute; top: 2rpx; left: 32rpx; width: 28rpx; height: 28rpx; border: 5rpx solid #f4b942; border-radius: 50%; box-sizing: border-box; }
