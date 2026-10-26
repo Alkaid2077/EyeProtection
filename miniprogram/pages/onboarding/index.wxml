@@ -1,0 +1,22 @@
+<view class="splash">
+  <image class="splash-bg" src="/assets/splash-intro.png" mode="aspectFill"></image>
+
+  <image class="mascot" src="/assets/mascot-doll-bubble.png" mode="aspectFit"></image>
+
+  <button class="skip-btn" bindtap="start" aria-label="开始使用">开始使用</button>
+
+  <view class="profile-chip" wx:if="{{profile}}">
+    <view class="profile-avatar">{{avatarText}}</view>
+    <view class="profile-info">
+      <view class="profile-name">{{profile.nickname}}</view>
+      <view class="profile-birth" wx:if="{{birthYearLabel}}">{{birthYearLabel}}</view>
+    </view>
+  </view>
+
+  <view class="boot-hint" wx:if="{{!ready}}">正在准备，请稍等…</view>
+
+  <view class="bottom-area">
+    <button class="start-btn" bindtap="start" loading="{{!ready}}">开始使用</button>
+    <view class="slogan">记录是许愿 · 陪伴是答案</view>
+  </view>
+</view>
