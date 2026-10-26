@@ -155,12 +155,26 @@ Page({
   async save() {
     if (this.data.saving) return
     try {
-      const payload = this.buildPayload()
+      const raw = this.buildPayload()
       const profileId = this.data.profile?.id
       if (!profileId) return
       this.setData({ saving: true, error: '' })
-      if (this.data.editingId) await updateVisionRecord(this.data.editingId, payload)
-      else await createVisionRecord(profileId, payload)
+      if (this.data.editingId) {
+        // 后端 PATCH 拒绝显式 null: 未填写的可选项直接省略(保持原值), 备注清空传空串而不是 null
+        const optionalKeys = ['left_sphere', 'right_sphere', 'left_cylinder', 'right_cylinder', 'left_axis', 'right_axis', 'left_axial_length', 'right_axial_length']
+        const payload: any = {
+          exam_date: raw.exam_date,
+          left_visual_acuity: raw.left_visual_acuity,
+          right_visual_acuity: raw.right_visual_acuity,
+          notes: raw.notes || '',
+        }
+        for (const key of optionalKeys) {
+          if (raw[key] !== null) payload[key] = raw[key]
+        }
+        await updateVisionRecord(this.data.editingId, payload)
+      } else {
+        await createVisionRecord(profileId, raw)
+      }
       wx.showToast({ title: this.data.editingId ? '已更新' : '已保存', icon: 'success' })
       await this.load()
     } catch (error) { this.setData({ error: (error as Error).message }) }
@@ -204,11 +218,11 @@ Page({
         points.forEach((point, index) => { context.beginPath(); context.setFillStyle(color); context.arc(x(index), y(point[key]), 3, 0, Math.PI * 2); context.fill() })
       }
       drawSeries('left_visual_acuity', '#8FBF9F')
-      drawSeries('right_visual_acuity', '#A9CBE8')
+      drawSeries('right_visual_acuity', '#E0A458')
     } else {
       const point = points[0]
       context.beginPath(); context.setFillStyle('#8FBF9F'); context.arc(x(0), y(point.left_visual_acuity), 3, 0, Math.PI * 2); context.fill()
-      context.beginPath(); context.setFillStyle('#A9CBE8'); context.arc(x(0), y(point.right_visual_acuity), 3, 0, Math.PI * 2); context.fill()
+      context.beginPath(); context.setFillStyle('#E0A458'); context.arc(x(0), y(point.right_visual_acuity), 3, 0, Math.PI * 2); context.fill()
     }
     context.setFillStyle('#999999'); context.setFontSize(10); context.setTextAlign('center')
     points.forEach((_point, index) => { context.fillText(`${index + 1}`, x(index), axisY + 18) })
