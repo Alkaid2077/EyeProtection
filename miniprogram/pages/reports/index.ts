@@ -61,8 +61,8 @@ Page({
     heatmapBlanks: [] as number[],
     heatmapYear: 0,
     heatmapMonth: 0,
-    trendPoints: [] as { date: string; minutes: number }[],
-    weeklyTrendPoints: [] as { date: string; minutes: number }[],
+    trendPoints: [] as { date: string; minutes: number; future?: boolean }[],
+    weeklyTrendPoints: [] as { date: string; minutes: number; future?: boolean }[],
     timeDistribution: [] as { hour: string; minutes: number; height: number }[],
   },
   audio: null as any,
@@ -118,12 +118,19 @@ Page({
   async fetchReport(tab: ReportTab, profileId: number, targetDate: string) {
     const report = await getPeriodReport(profileId, tab, targetDate)
     const key = tab === 'week' ? 'weekly' : 'monthly'
-    this.setData({ [key]: report, activeReport: report, comparisonText: comparisonText(report, tab) })
+    // 大数字卡片只展示整数分钟: 后端日均/工作日/周末均值保留两位小数, 直接显示会出现 17.29 这类碎值
+    const normalized: PeriodReport = {
+      ...report,
+      daily_average_minutes: Math.round(report.daily_average_minutes),
+      weekday_average_minutes: Math.round(report.weekday_average_minutes),
+      weekend_average_minutes: Math.round(report.weekend_average_minutes),
+    }
+    this.setData({ [key]: normalized, activeReport: normalized, comparisonText: comparisonText(normalized, tab) })
 
     if (tab === 'week') {
       await this.loadWeeklyTrend(profileId)
     } else if (tab === 'month') {
-      await this.loadMonthlyDetail(profileId, report.start_date, report.end_date)
+      await this.loadMonthlyDetail(profileId, normalized.start_date, normalized.end_date)
     }
   },
 
@@ -137,7 +144,8 @@ Page({
         heatmapBlanks: Array(blanks).fill(0),
         heatmapYear: y,
         heatmapMonth: m,
-        trendPoints: days.map((d) => ({ date: d.date.slice(5), minutes: d.minutes })),
+        // 今天之后的日期标记为 future, 折线不向未来下坠到 0
+        trendPoints: days.map((d) => ({ date: d.date.slice(5), minutes: d.minutes, future: d.date > localDate() })),
       }, () => this.drawTrend())
 
       await this.loadTimeDistribution(logs, y, m)
@@ -174,12 +182,13 @@ Page({
         }
       })
 
-      const points: { date: string; minutes: number }[] = []
+      const points: { date: string; minutes: number; future: boolean }[] = []
       for (let i = 0; i < 7; i++) {
         const d = new Date(weekStart)
         d.setDate(weekStart.getDate() + i)
         const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-        points.push({ date: dateStr.slice(5), minutes: byDate[dateStr] || 0 })
+        // 今天之后的日期标记为 future: 折线不向未来日期下坠到 0, 避免周中误读为"当天没出门"
+        points.push({ date: dateStr.slice(5), minutes: byDate[dateStr] || 0, future: dateStr > rangeEndStr })
       }
 
       this.setData({ weeklyTrendPoints: points }, () => this.drawWeeklyTrend())
@@ -190,8 +199,9 @@ Page({
 
   async loadTimeDistribution(logs: OutdoorLog[], year: number, month: number) {
     const buckets = new Array(17).fill(0)
-    const startDate = `${year}-${String(month).padStart(2, '0')}-01`
-    const endDate = `${year}-${String(month).padStart(2, '0')}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`
+    const monthStr = String(month).padStart(2, '0')
+    const startDate = `${year}-${monthStr}-01`
+    const endDate = `${year}-${monthStr}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`
 
     logs.forEach((log) => {
       if (log.date < startDate || log.date > endDate) return
@@ -201,25 +211,26 @@ Page({
       const [endH, endM] = log.end_time.split(':').map(Number)
       const startMinutes = startH * 60 + startM
       const endMinutes = endH * 60 + endM
-      const duration = log.duration_minutes || (endMinutes - startMinutes)
+      if (endMinutes <= startMinutes) return
+      const total = log.duration_minutes || (endMinutes - startMinutes)
+      const span = endMinutes - startMinutes
 
-      let current = startMinutes
-      const remaining = endMinutes - current
-      const minutesPerSlot = remaining / 17
-
+      // 按真实起止时刻与每个整点小时(06:00–23:00)的重叠比例分摊时长,
+      // 旧实现把整段时长均匀摊到 17 个抽象槽位, 与实际时段几乎无关, 柱状图基本为空
       for (let i = 0; i < 17; i++) {
         const slotStart = 6 * 60 + i * 60
         const slotEnd = slotStart + 60
-        if (current < slotEnd && (current + minutesPerSlot) > slotStart) {
-          const overlapStart = Math.max(current, slotStart)
-          const overlapEnd = Math.min(current + minutesPerSlot, slotEnd)
-          const overlap = Math.max(0, overlapEnd - overlapStart)
-          buckets[i] += (overlap / minutesPerSlot) * duration
-        }
-        current += minutesPerSlot
+        const overlap = Math.max(0, Math.min(endMinutes, slotEnd) - Math.max(startMinutes, slotStart))
+        if (overlap > 0) buckets[i] += (overlap / span) * total
       }
     })
 
+    const totalMinutes = buckets.reduce((sum, value) => sum + value, 0)
+    // 当月所有记录都没有起止时间时, 不渲染空柱状图, 避免一排 4rpx 矮条误导
+    if (totalMinutes <= 0) {
+      this.setData({ timeDistribution: [] })
+      return
+    }
     const maxMinutes = Math.max(...buckets, 1)
     const distribution = buckets.map((minutes, i) => ({
       hour: String(6 + i),
@@ -241,7 +252,7 @@ Page({
   },
 
   async drawWeeklyTrend() {
-    const points: { date: string; minutes: number }[] = this.data.weeklyTrendPoints
+    const points: { date: string; minutes: number; future?: boolean }[] = this.data.weeklyTrendPoints
     if (points.length < 2) return
     const { width: W, height: H } = await this.queryCanvasSize('weekly-trend')
     const ctx = wx.createCanvasContext('weekly-trend', this)
@@ -266,22 +277,26 @@ Page({
       ctx.stroke()
     }
 
-    ctx.beginPath()
-    points.forEach((p, i) => { i === 0 ? ctx.moveTo(x(i), y(p.minutes)) : ctx.lineTo(x(i), y(p.minutes)) })
-    ctx.lineTo(x(points.length - 1), y(0))
-    ctx.lineTo(x(0), y(0))
-    ctx.closePath()
-    ctx.setFillStyle('rgba(143,191,159,0.15)')
-    ctx.fill()
+    // 只画到今天为止的点, 未来日期不连线下坠到 0, 避免周中误读为"后面几天没出门"
+    const visible = points.map((p, i) => ({ p, i })).filter((item) => !item.p.future)
+    if (visible.length >= 2) {
+      ctx.beginPath()
+      visible.forEach((item, idx) => { idx === 0 ? ctx.moveTo(x(item.i), y(item.p.minutes)) : ctx.lineTo(x(item.i), y(item.p.minutes)) })
+      ctx.lineTo(x(visible[visible.length - 1].i), y(0))
+      ctx.lineTo(x(visible[0].i), y(0))
+      ctx.closePath()
+      ctx.setFillStyle('rgba(143,191,159,0.15)')
+      ctx.fill()
 
-    ctx.beginPath()
-    ctx.setStrokeStyle('#8FBF9F')
-    ctx.setLineWidth(2)
-    points.forEach((p, i) => { i === 0 ? ctx.moveTo(x(i), y(p.minutes)) : ctx.lineTo(x(i), y(p.minutes)) })
-    ctx.stroke()
+      ctx.beginPath()
+      ctx.setStrokeStyle('#8FBF9F')
+      ctx.setLineWidth(2)
+      visible.forEach((item, idx) => { idx === 0 ? ctx.moveTo(x(item.i), y(item.p.minutes)) : ctx.lineTo(x(item.i), y(item.p.minutes)) })
+      ctx.stroke()
+    }
 
     points.forEach((p, i) => {
-      if (p.minutes > 0) {
+      if (!p.future && p.minutes > 0) {
         ctx.beginPath()
         ctx.setFillStyle('#8FBF9F')
         ctx.arc(x(i), y(p.minutes), 2.5, 0, Math.PI * 2)
@@ -298,7 +313,7 @@ Page({
   },
 
   async drawTrend() {
-    const points: { date: string; minutes: number }[] = this.data.trendPoints
+    const points: { date: string; minutes: number; future?: boolean }[] = this.data.trendPoints
     if (points.length < 2) return
     const { width: W, height: H } = await this.queryCanvasSize('monthly-trend')
     const ctx = wx.createCanvasContext('monthly-trend', this)
@@ -323,22 +338,26 @@ Page({
       ctx.stroke()
     }
 
-    ctx.beginPath()
-    points.forEach((p, i) => { i === 0 ? ctx.moveTo(x(i), y(p.minutes)) : ctx.lineTo(x(i), y(p.minutes)) })
-    ctx.lineTo(x(points.length - 1), y(0))
-    ctx.lineTo(x(0), y(0))
-    ctx.closePath()
-    ctx.setFillStyle('rgba(143,191,159,0.15)')
-    ctx.fill()
+    // 只画到今天为止的点, 未来日期不连线下坠到 0
+    const visible = points.map((p, i) => ({ p, i })).filter((item) => !item.p.future)
+    if (visible.length >= 2) {
+      ctx.beginPath()
+      visible.forEach((item, idx) => { idx === 0 ? ctx.moveTo(x(item.i), y(item.p.minutes)) : ctx.lineTo(x(item.i), y(item.p.minutes)) })
+      ctx.lineTo(x(visible[visible.length - 1].i), y(0))
+      ctx.lineTo(x(visible[0].i), y(0))
+      ctx.closePath()
+      ctx.setFillStyle('rgba(143,191,159,0.15)')
+      ctx.fill()
 
-    ctx.beginPath()
-    ctx.setStrokeStyle('#8FBF9F')
-    ctx.setLineWidth(2)
-    points.forEach((p, i) => { i === 0 ? ctx.moveTo(x(i), y(p.minutes)) : ctx.lineTo(x(i), y(p.minutes)) })
-    ctx.stroke()
+      ctx.beginPath()
+      ctx.setStrokeStyle('#8FBF9F')
+      ctx.setLineWidth(2)
+      visible.forEach((item, idx) => { idx === 0 ? ctx.moveTo(x(item.i), y(item.p.minutes)) : ctx.lineTo(x(item.i), y(item.p.minutes)) })
+      ctx.stroke()
+    }
 
     points.forEach((p, i) => {
-      if (p.minutes > 0) {
+      if (!p.future && p.minutes > 0) {
         ctx.beginPath()
         ctx.setFillStyle('#8FBF9F')
         ctx.arc(x(i), y(p.minutes), 2.5, 0, Math.PI * 2)
