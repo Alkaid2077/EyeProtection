@@ -1,10 +1,11 @@
-from datetime import date, datetime, time
 import datetime as dt
-from typing import Literal, Optional
+from datetime import date, datetime, time
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.constants import PROFILE_NICKNAME_MAX_LENGTH
+from app.core.timeutil import shanghai_today
 
 
 class DevAuthRequest(BaseModel):
@@ -43,14 +44,14 @@ class ProfileCreate(BaseModel):
     leaderboard_enabled: bool = False
     leaderboard_display_nickname: str | None = Field(default=None, min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
 
-    @field_validator("leaderboard_display_nickname")
+    @field_validator("nickname", "leaderboard_display_nickname")
     @classmethod
-    def normalize_public_nickname(cls, value: str | None) -> str | None:
+    def normalize_nicknames(cls, value: str | None) -> str | None:
         if value is None:
             return None
         value = value.strip()
         if not value:
-            raise ValueError("公开昵称不能为空")
+            raise ValueError("昵称不能为空")
         return value
 
     @model_validator(mode="after")
@@ -58,7 +59,7 @@ class ProfileCreate(BaseModel):
         if self.birth_date is None and self.birth_year is None:
             raise ValueError("请填写出生日期")
         if self.birth_date is not None:
-            if self.birth_date > date.today():
+            if self.birth_date > shanghai_today():
                 raise ValueError("出生日期不能晚于今天")
             if self.birth_year is not None and self.birth_year != self.birth_date.year:
                 raise ValueError("出生年份与出生日期不一致")
@@ -75,14 +76,14 @@ class ProfileUpdate(BaseModel):
     leaderboard_enabled: bool | None = None
     leaderboard_display_nickname: str | None = Field(default=None, min_length=1, max_length=PROFILE_NICKNAME_MAX_LENGTH)
 
-    @field_validator("leaderboard_display_nickname")
+    @field_validator("nickname", "leaderboard_display_nickname")
     @classmethod
-    def normalize_public_nickname(cls, value: str | None) -> str | None:
+    def normalize_nicknames(cls, value: str | None) -> str | None:
         if value is None:
             return None
         value = value.strip()
         if not value:
-            raise ValueError("公开昵称不能为空")
+            raise ValueError("昵称不能为空")
         return value
 
     @model_validator(mode="before")
@@ -94,8 +95,11 @@ class ProfileUpdate(BaseModel):
 
     @model_validator(mode="after")
     def validate_birth_date(self):
-        if self.birth_date is not None and self.birth_date > date.today():
-            raise ValueError("出生日期不能晚于今天")
+        if self.birth_date is not None:
+            if self.birth_date > shanghai_today():
+                raise ValueError("出生日期不能晚于今天")
+            if self.birth_year is not None and self.birth_year != self.birth_date.year:
+                raise ValueError("出生年份与出生日期不一致")
         return self
 
 
@@ -150,12 +154,12 @@ class OutdoorLogRead(BaseModel):
 
 
 class OutdoorLogUpdate(BaseModel):
-    date: Optional[dt.date] = None
-    start_time: Optional[time] = None
-    end_time: Optional[time] = None
-    duration_minutes: Optional[int] = Field(default=None, gt=0, le=1440)
-    location_text: Optional[str] = Field(default=None, max_length=100)
-    activity_type: Optional[str] = Field(default=None, max_length=50)
+    date: dt.date | None = None
+    start_time: time | None = None
+    end_time: time | None = None
+    duration_minutes: int | None = Field(default=None, gt=0, le=1440)
+    location_text: str | None = Field(default=None, max_length=100)
+    activity_type: str | None = Field(default=None, max_length=50)
 
     @model_validator(mode="after")
     def validate_times(self):
