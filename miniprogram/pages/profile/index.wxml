@@ -54,7 +54,7 @@
 <view class="modal-mask" wx:if="{{editingUser}}">
   <view class="modal-sheet">
     <view class="modal-title">设置头像昵称</view>
-    <view class="modal-desc">点圆形头像选微信头像；点昵称框，键盘上方点"使用微信昵称"</view>
+    <view class="modal-desc">点圆形头像选微信头像；点昵称框，键盘上方点“使用微信昵称”</view>
 
     <view class="avatar-row">
       <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" binderror="onAvatarError">
