@@ -1,0 +1,148 @@
+import { createOutdoorPlan, deleteOutdoorPlan, getOutdoorPlans, updateOutdoorPlan } from '../../services/api'
+import type { OutdoorPlan, OutdoorPlanWeekdayGroup } from '../../types/models'
+
+interface PlanForm {
+  weekday_group: OutdoorPlanWeekdayGroup
+  start_time: string
+  end_time: string
+  enabled: boolean
+}
+
+function emptyForm(group: OutdoorPlanWeekdayGroup): PlanForm {
+  return { weekday_group: group, start_time: '', end_time: '', enabled: true }
+}
+
+function toMinutes(hhmm: string): number {
+  const [hours, minutes] = String(hhmm || '').split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+Page({
+  data: {
+    loading: true,
+    plans: [] as OutdoorPlan[],
+    weekdayPlans: [] as OutdoorPlan[],
+    weekendPlans: [] as OutdoorPlan[],
+    showEditor: false,
+    editingId: 0,
+    form: emptyForm('weekday'),
+    saving: false,
+    error: '',
+  },
+
+  onShow() { void this.load() },
+
+  async load() {
+    this.setData({ loading: true, error: '' })
+    try {
+      const profileId = Number(wx.getStorageSync('profileId'))
+      if (!profileId) {
+        wx.redirectTo({ url: '/pages/profile/index' })
+        return
+      }
+      const plans = await getOutdoorPlans(profileId)
+      this.setData({
+        plans,
+        weekdayPlans: plans.filter((p: OutdoorPlan) => p.weekday_group === 'weekday'),
+        weekendPlans: plans.filter((p: OutdoorPlan) => p.weekday_group === 'weekend'),
+        loading: false,
+      })
+    } catch (error) {
+      this.setData({ error: (error as Error).message, loading: false })
+    }
+  },
+
+  openAdd(e: any) {
+    const group = e.currentTarget.dataset.group as OutdoorPlanWeekdayGroup
+    this.setData({ showEditor: true, editingId: 0, form: emptyForm(group), error: '' })
+  },
+
+  openEdit(e: any) {
+    const plan = this.data.plans.find((p: OutdoorPlan) => p.id === Number(e.currentTarget.dataset.id))
+    if (!plan) return
+    this.setData({
+      showEditor: true,
+      editingId: plan.id,
+      form: { weekday_group: plan.weekday_group, start_time: plan.start_time, end_time: plan.end_time, enabled: plan.enabled },
+      error: '',
+    })
+  },
+
+  groupChange(e: any) {
+    this.setData({ 'form.weekday_group': e.currentTarget.dataset.group })
+  },
+
+  startTimeChange(e: any) {
+    this.setData({ 'form.start_time': e.detail.value, error: '' })
+  },
+
+  endTimeChange(e: any) {
+    this.setData({ 'form.end_time': e.detail.value, error: '' })
+  },
+
+  enabledChange(e: any) {
+    this.setData({ 'form.enabled': e.detail.value })
+  },
+
+  cancelEditor() {
+    this.setData({ showEditor: false, editingId: 0, form: emptyForm('weekday'), error: '' })
+  },
+
+  async save() {
+    if (this.data.saving) return
+    const form = this.data.form
+    if (!form.start_time || !form.end_time) {
+      this.setData({ error: '请选择开始和结束时间' })
+      return
+    }
+    if (toMinutes(form.end_time) <= toMinutes(form.start_time)) {
+      this.setData({ error: '结束时间要晚于开始时间' })
+      return
+    }
+    this.setData({ saving: true, error: '' })
+    try {
+      const profileId = Number(wx.getStorageSync('profileId'))
+      if (this.data.editingId) {
+        await updateOutdoorPlan(this.data.editingId, form)
+      } else {
+        await createOutdoorPlan(profileId, form)
+      }
+      wx.showToast({ title: '已保存', icon: 'success' })
+      this.cancelEditor()
+      await this.load()
+    } catch (error) {
+      this.setData({ error: (error as Error).message })
+    } finally {
+      this.setData({ saving: false })
+    }
+  },
+
+  toggleEnabled(e: any) {
+    const plan = this.data.plans.find((p: OutdoorPlan) => p.id === Number(e.currentTarget.dataset.id))
+    if (!plan) return
+    void updateOutdoorPlan(plan.id, { enabled: !plan.enabled })
+      .then(() => this.load())
+      .catch((error) => this.setData({ error: (error as Error).message }))
+  },
+
+  remove(e: any) {
+    const plan = this.data.plans.find((p: OutdoorPlan) => p.id === Number(e.currentTarget.dataset.id))
+    if (!plan) return
+    wx.showModal({
+      title: '删除这个时段？',
+      content: '删除后不再按该时段自动补记，已有记录不受影响。',
+      confirmText: '删除',
+      confirmColor: '#9D3F35',
+      success: async (result: any) => {
+        if (!result.confirm) return
+        try {
+          await deleteOutdoorPlan(plan.id)
+          wx.showToast({ title: '已删除', icon: 'success' })
+          await this.load()
+        } catch (error) {
+          this.setData({ error: (error as Error).message })
+        }
+      },
+    })
+  },
+})
