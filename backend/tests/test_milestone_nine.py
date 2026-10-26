@@ -31,7 +31,10 @@ def test_knowledge_cards_remain_fixed_review_gated_placeholders(client, auth):
     assert all("尚未配置" in card["summary"] for card in cards)
 
 
-def test_report_audio_unconfigured_provider_degrades_without_affecting_text_report(client, auth):
+def test_report_audio_unconfigured_provider_degrades_without_affecting_text_report(client, auth, monkeypatch):
+    # 断网环境下 edge_tts 兜底会被尝试；这里显式摘掉可选依赖，只保留
+    # 未配置的 fake provider，验证音频接口 503 而文本报告不受影响。
+    monkeypatch.setattr(ai_providers, "edge_tts", None)
     headers = auth("tts-unconfigured")
     profile = _profile(client, headers)
     audio = client.get(
@@ -53,7 +56,9 @@ def test_report_audio_unconfigured_provider_degrades_without_affecting_text_repo
 def test_report_audio_success_uses_server_provider_and_private_no_store(client, auth, monkeypatch):
     headers = auth("tts-success")
     profile = _profile(client, headers)
-    monkeypatch.setattr("app.api.routes.get_tts_provider", lambda _name: StubTTSProvider())
+    # synthesize_with_fallback 在 ai_providers 模块内解析 provider，
+    # 必须 patch 该模块级函数 stub 才能生效。
+    monkeypatch.setattr(ai_providers, "get_tts_provider", lambda _name: StubTTSProvider())
     response = client.get(
         "/reports/monthly/audio",
         headers=headers,
@@ -68,7 +73,7 @@ def test_report_audio_success_uses_server_provider_and_private_no_store(client, 
 def test_report_audio_base64_returns_json_for_call_container(client, auth, monkeypatch):
     headers = auth("tts-json")
     profile = _profile(client, headers)
-    monkeypatch.setattr("app.api.routes.get_tts_provider", lambda _name: StubTTSProvider())
+    monkeypatch.setattr(ai_providers, "get_tts_provider", lambda _name: StubTTSProvider())
     response = client.get(
         "/reports/weekly/audio-base64",
         headers=headers,
