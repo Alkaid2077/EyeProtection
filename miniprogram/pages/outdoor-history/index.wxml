@@ -34,7 +34,7 @@
         <view wx:if="{{item.expanded}}" class="group-logs">
           <view class="log-card" wx:for="{{item.logs}}" wx:for-item="log" wx:key="id">
             <view class="log-header">
-              <view class="log-time">{{log.start_time || '--:--'}} - {{log.end_time || '--:--'}}</view>
+              <view class="log-time">{{log.start_time && log.end_time ? log.start_time + ' - ' + log.end_time : '未填时间段'}}</view>
               <view class="log-duration">{{log.duration_minutes}} 分钟</view>
             </view>
             <view wx:if="{{log.location_text}}" class="log-location">📍 {{log.location_text}}</view>
