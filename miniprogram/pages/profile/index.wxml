@@ -21,7 +21,7 @@
   <view wx:for="{{profiles}}" wx:key="id" class="profile-row {{selectedId === item.id ? 'selected' : ''}}">
     <button class="profile-main" data-id="{{item.id}}" bindtap="select" aria-label="选择{{item.nickname}}档案">
       <view class="profile-name">{{item.nickname}}<text class="current" wx:if="{{selectedId === item.id}}">当前</text></view>
-      <view class="profile-meta">{{item.ageLabel}} · 每日目标 {{item.daily_outdoor_goal_minutes}} 分钟</view>
+      <view class="profile-meta">{{item.birth_year}}年出生 · 每日目标 {{item.daily_outdoor_goal_minutes}} 分钟</view>
     </button>
     <view class="profile-actions">
       <button class="text-action" data-id="{{item.id}}" catchtap="edit">编辑</button>
@@ -29,6 +29,24 @@
     </view>
   </view>
   <button class="primary add" bindtap="create">创建儿童档案</button>
+
+  <view class="entry-list">
+    <button class="entry-row" bindtap="openFamily" aria-label="进入小家庭">
+      <view class="entry-main">
+        <view class="entry-title">小家庭</view>
+        <view class="entry-desc">家长绑定孩子，查看户外记录</view>
+      </view>
+      <view class="entry-chevron">›</view>
+    </button>
+    <button class="entry-row" bindtap="openPlan" aria-label="进入固定户外时段">
+      <view class="entry-main">
+        <view class="entry-title">固定户外时段</view>
+        <view class="entry-desc">按工作日/周末安排每天户外时间</view>
+      </view>
+      <view class="entry-chevron">›</view>
+    </button>
+  </view>
+
   <button class="privacy-link" bindtap="openPrivacy">隐私与数据说明</button>
   <view class="error" wx:if="{{error}}">{{error}}</view>
 </view>
