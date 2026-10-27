@@ -46,7 +46,7 @@
   "lazyCodeLoading": "requiredComponents",
   "permission": {
     "scope.userLocation": {
-      "desc": "用于按粗略位置提供当日天气与户外时段参考，不保存定位坐标"
+      "desc": "用于提供当日天气与户外时段参考，并按位置变化自动累计户外活动时间；位置坐标仅在本机处理，不上传保存"
     }
   },
   "requiredPrivateInfos": ["getLocation"],
