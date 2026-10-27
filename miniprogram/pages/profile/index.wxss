@@ -27,13 +27,14 @@
 .text-action.danger { color: #8f5148; }
 .add { margin-top: 48rpx; }
 
-.entry-list { margin-top: 32rpx; display: flex; flex-direction: column; gap: 20rpx; }
-.entry-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; width: 100%; margin: 0; padding: 26rpx 28rpx; background: #faf9f5; border-radius: 24rpx; text-align: left; }
+.entry-list { margin-top: 32rpx; display: flex; flex-direction: column; gap: 22rpx; }
+.entry-row { display: flex; align-items: center; gap: 24rpx; width: 100%; margin: 0; padding: 34rpx 30rpx; background: #fff; border-radius: 26rpx; box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.05); text-align: left; }
 .entry-row::after { border: 0; }
+.entry-icon { width: 92rpx; height: 92rpx; border-radius: 24rpx; background: #f3f7f4; display: flex; align-items: center; justify-content: center; font-size: 42rpx; flex-shrink: 0; }
 .entry-main { flex: 1; min-width: 0; }
-.entry-title { font-size: 30rpx; font-weight: 600; color: #2d2a26; }
-.entry-desc { margin-top: 6rpx; font-size: 24rpx; color: #8a8578; }
-.entry-chevron { color: #b8b3a6; font-size: 40rpx; }
+.entry-title { font-size: 32rpx; font-weight: 600; color: #2d2a26; }
+.entry-desc { margin-top: 8rpx; font-size: 25rpx; color: #8a8578; }
+.entry-chevron { color: #b8b3a6; font-size: 44rpx; }
 .privacy-link { min-height: 80rpx; margin: 26rpx auto 0; padding: 10rpx 24rpx; background: transparent; color: #6f6f68; font-size: 25rpx; line-height: 1.6; }
 .privacy-link::after { border: 0; }
 
