@@ -32,6 +32,7 @@
 
   <view class="entry-list">
     <button class="entry-row" bindtap="openFamily" aria-label="进入小家庭">
+      <view class="entry-icon">👨👧</view>
       <view class="entry-main">
         <view class="entry-title">小家庭</view>
         <view class="entry-desc">家长绑定孩子，查看户外记录</view>
@@ -39,6 +40,7 @@
       <view class="entry-chevron">›</view>
     </button>
     <button class="entry-row" bindtap="openPlan" aria-label="进入固定户外时段">
+      <view class="entry-icon">⏰</view>
       <view class="entry-main">
         <view class="entry-title">固定户外时段</view>
         <view class="entry-desc">按工作日/周末安排每天户外时间</view>
