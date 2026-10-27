@@ -1,4 +1,4 @@
-import { completeEyeCareTask, createOutdoorLog, deleteEyeCareLog, getDailyMetrics, getEyeCareLogs, getKnowledgeCards, getOutdoorLogs, getProfiles, getWeatherRecommendation } from '../../services/api'
+import { completeEyeCareTask, createOutdoorLog, deleteEyeCareLog, deleteOutdoorLog, getDailyMetrics, getEyeCareLogs, getKnowledgeCards, getOutdoorLogs, getOutdoorPlans, getProfiles, getWeatherRecommendation } from '../../services/api'
 import type { EyeCareTaskKey, KnowledgeCard, Profile, RecommendationSlot, WeatherRecommendation } from '../../types/models'
 import { openProfileSwitcher } from '../../utils/profile-navigation'
 import { localDate } from '../../utils/date'
@@ -27,6 +27,15 @@ interface EyeCareTaskView {
   logId: number
 }
 
+interface TodayPlanView {
+  id: number
+  label: string
+  done: boolean
+  logId: number
+}
+
+const AUTO_OUTDOOR_CONFIRMED_KEY = 'autoOutdoorConfirmed'
+
 const EYE_CARE_TASKS: Array<{ task_key: EyeCareTaskKey; title: string; desc: string; icon: string }> = [
   { task_key: 'outdoor_checkin', title: '户外打卡', desc: '累计户外 30 分钟', icon: '🌳' },
   { task_key: 'look_far', title: '远眺休息', desc: '用眼 20 分钟，望远 20 秒', icon: '👀' },
@@ -41,6 +50,16 @@ function shortTime(value: string): string {
   return value && value.length >= 5 ? value.slice(0, 5) : value
 }
 
+/** 计算起止时间差(分钟), 结束早于开始按跨天处理 */
+function diffMinutes(start: string, end: string): number {
+  const [sh, sm] = start.split(':').map(Number)
+  const [eh, em] = end.split(':').map(Number)
+  if ([sh, sm, eh, em].some((n) => !Number.isFinite(n))) return 0
+  let diff = (eh * 60 + em) - (sh * 60 + sm)
+  if (diff < 0) diff += 24 * 60
+  return diff
+}
+
 Page({
   data: {
     loading: false,
@@ -51,6 +70,7 @@ Page({
     progressPercent: 0,
     displaySlots: [] as DisplaySlot[],
     todayLogs: [] as TodayLog[],
+    todayPlans: [] as TodayPlanView[],
     // 外出模式
     outdoorActive: false,
     outdoorMinutes: 0,
@@ -67,6 +87,7 @@ Page({
   onShow() {
     this.restoreOutdoorSession()
     void this.load()
+    void this.autoResumeOutdoor()
   },
   onHide() { this.stopSampleTimer() },
   onUnload() { this.stopSampleTimer() },
@@ -84,6 +105,7 @@ Page({
       wx.setStorageSync('profileId', profile.id)
       this.setData({ profile, bootstrapping: false })
       void this.loadTodayLogs(profile.id)
+      void this.loadTodayPlans(profile.id)
       void this.loadEyeCare(profile.id)
       void this.loadKnowledge()
       const cached = readWeatherRecommendationCache<WeatherRecommendation>(profile.id)
@@ -138,6 +160,74 @@ Page({
       this.setData({ todayLogs })
     } catch (e) {
       console.error('today_logs_load_failed', e)
+    }
+  },
+
+  // ===== 今日计划（固定户外时段联动） =====
+  async loadTodayPlans(profileId: number) {
+    try {
+      const plans = await getOutdoorPlans(profileId)
+      const enabled = plans.filter((plan) => plan.enabled)
+      if (!enabled.length) {
+        this.setData({ todayPlans: [] })
+        return
+      }
+      const day = new Date().getDay() // 0=周日
+      const group = day === 0 || day === 6 ? 'weekend' : 'weekday'
+      const todayPlans = enabled.filter((plan) => plan.weekday_group === group)
+      if (!todayPlans.length) {
+        this.setData({ todayPlans: [] })
+        return
+      }
+      const today = localDate()
+      const logs = await getOutdoorLogs(profileId)
+      const todayLogs = logs.filter((log) => log.date === today)
+      const views: TodayPlanView[] = todayPlans.map((plan) => {
+        const overlap = todayLogs.find((log) => log.start_time && log.start_time.slice(0, 5) === plan.start_time.slice(0, 5))
+        return {
+          id: plan.id,
+          label: `${plan.start_time.slice(0, 5)} – ${plan.end_time.slice(0, 5)}`,
+          done: !!overlap,
+          logId: overlap?.id || 0,
+        }
+      })
+      this.setData({ todayPlans: views })
+    } catch (e) {
+      console.error('today_plans_load_failed', e)
+    }
+  },
+
+  async togglePlan(e: any) {
+    const id = Number(e.currentTarget.dataset.id)
+    const plan = this.data.todayPlans.find((p: TodayPlanView) => p.id === id)
+    if (!plan) return
+    const profileId = Number(wx.getStorageSync('profileId'))
+    try {
+      if (plan.done && plan.logId) {
+        await deleteOutdoorLog(plan.logId)
+      } else if (!plan.done) {
+        const [start, end] = plan.label.split(' – ')
+        const minutes = diffMinutes(start, end)
+        if (minutes <= 0) {
+          wx.showToast({ title: '时段无效，请到设置中检查', icon: 'none' })
+          return
+        }
+        await createOutdoorLog({
+          profile_id: profileId,
+          date: localDate(),
+          start_time: start,
+          end_time: end,
+          duration_minutes: minutes,
+          location_text: '固定时段',
+          activity_type: null,
+          source: 'auto_plan',
+        })
+      }
+      await this.loadTodayPlans(profileId)
+      await this.loadTodayLogs(profileId)
+      void this.load()
+    } catch (error) {
+      wx.showToast({ title: (error as Error).message || '操作失败，请重试', icon: 'none' })
     }
   },
 
@@ -204,6 +294,57 @@ Page({
     }
     this.setData({ outdoorActive: true, outdoorMinutes: session.accumulatedMinutes, outdoorStatus: session.phase === 'returning' ? '已回到起点附近' : '户外进行中' })
     this.startSampleTimer()
+  },
+
+  // 自动户外记录: 有返回状态的会话 → 自动结算; 无会话 → 已授权时自动开始
+  async autoResumeOutdoor() {
+    const session = readOutdoorSession()
+    if (session && session.phase === 'returning') {
+      await this.settleSession(session, false, true)
+      return
+    }
+    await this.tryAutoStartOutdoor()
+  },
+
+  async tryAutoStartOutdoor() {
+    if (readOutdoorSession()) return
+    const profileId = Number(wx.getStorageSync('profileId'))
+    if (!Number.isInteger(profileId) || profileId <= 0) return
+    if (!wx.getStorageSync(AUTO_OUTDOOR_CONFIRMED_KEY)) {
+      const ok = await new Promise<boolean>((resolve) => {
+        wx.showModal({
+          title: '开启自动户外记录？',
+          content: '授权后，进入小程序将根据位置变化自动累计户外时间，回到起点附近自动保存；坐标只存本机不上传。可随时手动结束。',
+          confirmText: '开启',
+          cancelText: '暂不',
+          success: (r: any) => resolve(!!r.confirm),
+          fail: () => resolve(false),
+        })
+      })
+      if (!ok) return
+      wx.setStorageSync(AUTO_OUTDOOR_CONFIRMED_KEY, '1')
+    }
+    wx.getLocation({
+      type: 'wgs84',
+      success: (loc: any) => {
+        if (readOutdoorSession()) return
+        writeOutdoorSession({
+          phase: 'outdoor',
+          profileId,
+          startedAt: Date.now(),
+          startLat: Number(loc.latitude),
+          startLng: Number(loc.longitude),
+          lastLat: Number(loc.latitude),
+          lastLng: Number(loc.longitude),
+          accumulatedMinutes: 0,
+          lastSampleAt: Date.now(),
+          returningSince: null,
+        })
+        this.setData({ outdoorActive: true, outdoorMinutes: 0, outdoorStatus: '户外进行中' })
+        this.startSampleTimer()
+      },
+      fail: () => undefined,
+    })
   },
 
   startOutdoor() {
@@ -308,7 +449,7 @@ Page({
     })
   },
 
-  async settleSession(session: any, cancel: boolean) {
+  async settleSession(session: any, cancel: boolean, silent = false) {
     this.stopLocationStream()
     if (!cancel && session.accumulatedMinutes > 0) {
       try {
@@ -333,6 +474,10 @@ Page({
         wx.showToast({ title: (error as Error).message || '记录失败，请重试', icon: 'none' })
       }
       return
+    }
+    if (!cancel && !silent) {
+      // 修复: 累计 0 分钟时不再静默清空, 明确提示用户
+      wx.showToast({ title: '本次计时不足 1 分钟，未写入记录', icon: 'none' })
     }
     clearOutdoorSession()
     this.setData({ outdoorActive: false, outdoorMinutes: 0, outdoorStatus: '' })
