@@ -2,11 +2,11 @@
 
 .splash-bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 
-.profile-chip { position: absolute; left: 40rpx; right: 40rpx; top: calc(env(safe-area-inset-top) + 300rpx); display: flex; align-items: center; gap: 18rpx; padding: 14rpx 22rpx; background: rgba(255,255,255,0.82); border-radius: 999rpx; box-sizing: border-box; }
-.profile-avatar { width: 64rpx; height: 64rpx; border-radius: 50%; background: #8fbf9f; color: #fff; font-size: 30rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.profile-chip { position: absolute; right: 24rpx; top: calc(env(safe-area-inset-top) + 24rpx); display: flex; align-items: center; gap: 12rpx; padding: 10rpx 18rpx; background: rgba(255,255,255,0.88); border-radius: 999rpx; box-sizing: border-box; max-width: 48%; }
+.profile-avatar { width: 52rpx; height: 52rpx; border-radius: 50%; background: #8fbf9f; color: #fff; font-size: 24rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .profile-info { flex: 1; min-width: 0; }
-.profile-name { font-size: 28rpx; font-weight: 600; color: #2d2a26; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.profile-birth { font-size: 23rpx; color: #6f6f68; margin-top: 2rpx; }
+.profile-name { font-size: 24rpx; font-weight: 600; color: #2d2a26; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-birth { font-size: 20rpx; color: #6f6f68; margin-top: 2rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .boot-hint { position: absolute; left: 0; right: 0; bottom: 260rpx; text-align: center; color: #8a8578; font-size: 26rpx; }
 .boot-hint.failed { color: #8f5148; padding: 0 52rpx; box-sizing: border-box; }
