@@ -56,6 +56,10 @@
       {
         "value": ".timer-test-build",
         "type": "folder"
+      },
+      {
+        "value": "artifacts",
+        "type": "folder"
       }
     ],
     "include": []
