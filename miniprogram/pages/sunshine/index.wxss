@@ -1,18 +1,28 @@
 .sunshine { padding-top: 40rpx; }
 
-.who-line { margin-top: 24rpx; padding: 18rpx 22rpx; background: #f3f7f4; border-radius: 16rpx; color: #52745c; font-size: 24rpx; line-height: 1.6; }
 .who-endorsement { display: block; width: 100%; margin-top: 20rpx; border-radius: 16rpx; }
 
+/* 今日计划（固定户外时段联动） */
+.today-plans-section { margin-top: 32rpx; }
+.today-plan { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; margin-top: 16rpx; padding: 24rpx 26rpx; background: #fff; border: 2rpx solid #f0eee8; border-radius: 20rpx; }
+.today-plan.done { background: #f3f7f4; border-color: #d8e6dc; }
+.today-plan-main { flex: 1; min-width: 0; }
+.today-plan-time { font-size: 29rpx; font-weight: 600; color: #252522; display: block; }
+.today-plan-state { margin-top: 4rpx; font-size: 23rpx; color: #77776f; display: block; }
+.today-plan-check { width: 48rpx; height: 48rpx; border-radius: 50%; border: 2rpx solid #cfc9ba; color: #fff; font-size: 28rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.today-plan.done .today-plan-check { background: #8fbf9f; border-color: #8fbf9f; }
+
 /* 外出模式 */
-.outdoor-card { margin-top: 32rpx; padding: 26rpx 24rpx; background: #faf9f5; border-radius: 20rpx; }
-.outdoor-head { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; }
+.outdoor-card { margin-top: 32rpx; padding: 28rpx 26rpx; background: #faf9f5; border-radius: 20rpx; }
+.outdoor-head { display: block; }
 .outdoor-title { font-size: 30rpx; font-weight: 600; color: #252522; }
-.outdoor-desc { margin-top: 6rpx; font-size: 24rpx; color: #77776f; }
-.outdoor-actions { display: flex; gap: 12rpx; }
-.outdoor-btn { min-height: 68rpx; margin: 0; padding: 8rpx 22rpx; background: #e5f1e8; color: #52745c; font-size: 25rpx; border-radius: 999rpx; }
+.outdoor-desc { margin-top: 8rpx; font-size: 24rpx; color: #77776f; line-height: 1.5; }
+.outdoor-actions { display: flex; gap: 16rpx; margin-top: 22rpx; }
+.outdoor-card > .outdoor-btn { margin-top: 22rpx; width: 100%; box-sizing: border-box; }
+.outdoor-btn { min-height: 76rpx; margin: 0; padding: 8rpx 22rpx; background: #e5f1e8; color: #52745c; font-size: 26rpx; border-radius: 999rpx; display: flex; align-items: center; justify-content: center; line-height: 1.4; }
 .outdoor-btn::after { border: 0; }
-.outdoor-btn.primary { background: #57a06e; color: #fff; }
-.outdoor-btn.ghost { background: #f0ede5; color: #6f6f68; }
+.outdoor-btn.primary { background: #57a06e; color: #fff; flex: 1; }
+.outdoor-btn.ghost { background: #f0ede5; color: #6f6f68; flex: 1; }
 
 /* 今日护眼轨迹 */
 .eye-section { padding: 42rpx 0; border-bottom: 1rpx solid #ece9e0; }
