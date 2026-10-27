@@ -6,8 +6,11 @@ import { openProfileSwitcher } from '../../utils/profile-navigation'
 import { getWeatherLocation } from '../../utils/location'
 import { clearWeatherRecommendationCache } from '../../utils/weather-recommendation-cache'
 import { createSpeechRecorder } from '../../utils/speech-plugin'
+import { applyLocationFailure, applySessionSample, clearOutdoorSession, readOutdoorSession, writeOutdoorSession } from '../../utils/outdoor-session'
 
 type WeatherIcon = '' | 'sunny' | 'cloudy' | 'rainy' | 'snowy' | 'stormy' | 'foggy'
+
+const AUTO_OUTDOOR_ENABLED_KEY = 'autoOutdoorEnabled'
 
 function weatherIconFor(condition: string): WeatherIcon {
   if (!condition) return ''
@@ -21,7 +24,7 @@ function weatherIconFor(condition: string): WeatherIcon {
 }
 
 Page({
-  data: { loading: false, bootstrapping: true, weatherLoading: false, profile: null as any, metrics: null as any, goalLabel: '', goalSubLabel: '', goalMinutes: 0, goalCompleted: false, weatherTrend: '', weatherTemperature: '', weatherLocationLabel: '', weatherIcon: '' as WeatherIcon, error: '', timerState: null as any, recording: false, recorderStarting: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false },
+  data: { loading: false, bootstrapping: true, weatherLoading: false, profile: null as any, metrics: null as any, goalLabel: '', goalSubLabel: '', goalMinutes: 0, goalCompleted: false, weatherTrend: '', weatherTemperature: '', weatherLocationLabel: '', weatherIcon: '' as WeatherIcon, error: '', timerState: null as any, recording: false, recorderStarting: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false, autoOutdoorEnabled: false, locationAssistActive: false, locationAssistMinutes: 0, locationAssistStatus: '', locationAssistError: '', locationAssistStarting: false, locationAssistSaving: false },
   recorder: null as any,
   pressTimer: null as any,
   stopTimer: null as any,
@@ -31,6 +34,10 @@ Page({
   touchHeld: false,
   pageVisible: true,
   recordingStartedAt: 0,
+  locationListenerBound: false,
+  locationChangeHandler: null as any,
+  locationStarting: false,
+  locationResuming: false,
   onLoad() {
     this.pageVisible = true
     this.recorder = createSpeechRecorder()
@@ -57,9 +64,9 @@ Page({
       }
     })
   },
-  onShow() { this.pageVisible = true; void this.load() },
-  onHide() { this.pageVisible = false; this.cancelRecording() },
-  onUnload() { this.pageVisible = false; this.cancelRecording() },
+  onShow() { this.pageVisible = true; this.loadAutoOutdoorState(); void this.load() },
+  onHide() { this.pageVisible = false; this.stopLocationStream(); this.cancelRecording() },
+  onUnload() { this.pageVisible = false; this.stopLocationStream(); this.cancelRecording() },
   clearStopTimer() {
     if (this.stopTimer) { clearTimeout(this.stopTimer); this.stopTimer = null }
   },
@@ -222,9 +229,373 @@ Page({
       this.setData({ weatherTrend, weatherLocationLabel, weatherIcon: weatherIconFor(currentWeather ? `${currentWeather.condition}${nextWeather?.condition || ''}` : ''), weatherTemperature, weatherLoading: false })
     } catch (error) { this.setData({ error: (error as Error).message, bootstrapping: false, weatherLoading: false }) }
   },
-  openProfiles() { openProfileSwitcher('/pages/record/index') },
+  openProfiles() {
+    if (readOutdoorSession()) {
+      wx.showModal({ title: '还有一段待确认记录', content: '请先结束并确认或取消位置辅助记录，再切换儿童档案。', showCancel: false, confirmText: '知道了' })
+      return
+    }
+    openProfileSwitcher('/pages/record/index')
+  },
   openManual() { wx.navigateTo({ url: '/pages/manual-log/index' }) },
   openTimer() { wx.navigateTo({ url: '/pages/timer/index' }) },
+
+  // ===== 前台位置辅助记录 =====
+  // This is an explicit opt-in.  The switch only grants permission/enables
+  // the helper; it never starts a session or writes a log by itself.
+  loadAutoOutdoorState() {
+    const enabled = !!wx.getStorageSync(AUTO_OUTDOOR_ENABLED_KEY)
+    const session = readOutdoorSession()
+    if (session) {
+      // onHide stops sampling.  Advance the cursor before resuming so time
+      // spent off this page cannot be silently counted as outdoor time.
+      const paused = applyLocationFailure(session)
+      writeOutdoorSession(paused)
+      this.setData({
+        autoOutdoorEnabled: enabled,
+        locationAssistActive: true,
+        locationAssistMinutes: paused.accumulatedMinutes,
+        locationAssistStatus: paused.phase === 'returning' ? '已回到起点范围，等待你确认' : '位置变化估算中（不判断室内/户外）',
+        locationAssistError: '',
+        locationAssistStarting: false,
+        locationAssistSaving: false,
+      })
+      if (enabled) void this.resumeLocationStream(enabled)
+      return
+    }
+    this.setData({ autoOutdoorEnabled: enabled, locationAssistActive: false, locationAssistMinutes: 0, locationAssistStatus: '', locationAssistError: '', locationAssistStarting: false, locationAssistSaving: false })
+  },
+
+  switchAutoOutdoor(e: any) {
+    if (e.detail.value) {
+      void this.enableAutoOutdoor()
+    } else {
+      void this.disableAutoOutdoor()
+    }
+  },
+
+  async enableAutoOutdoor() {
+    if (this.data.autoOutdoorEnabled) return
+    const allowed = await this.requestLocationPermission()
+    if (!allowed) {
+      this.setData({ autoOutdoorEnabled: false })
+      return
+    }
+    wx.setStorageSync(AUTO_OUTDOOR_ENABLED_KEY, true)
+    this.setData({ autoOutdoorEnabled: true, locationAssistError: '', locationAssistStatus: '正在启动前台位置辅助…' })
+    if (readOutdoorSession()) {
+      void this.resumeLocationStream(true)
+      return
+    }
+    await this.startLocationAssist()
+  },
+
+  async disableAutoOutdoor() {
+    if (this.data.locationAssistActive || readOutdoorSession()) {
+      this.setData({ autoOutdoorEnabled: true })
+      wx.showModal({
+        title: '还有一段待确认记录',
+        content: '请先结束并确认，或取消这段位置辅助记录，再关闭入口。未确认的估算不会自动写入。',
+        confirmText: '去处理',
+        showCancel: false,
+      })
+      return
+    }
+    wx.removeStorageSync(AUTO_OUTDOOR_ENABLED_KEY)
+    this.setData({ autoOutdoorEnabled: false, locationAssistStatus: '', locationAssistError: '' })
+  },
+
+  requestLocationPermission(): Promise<boolean> {
+    return new Promise((resolve) => {
+      wx.getSetting({
+        success: (setting: any) => {
+          const authorized = setting?.authSetting?.['scope.userLocation']
+          if (authorized === true) {
+            resolve(true)
+            return
+          }
+          if (authorized === false) {
+            this.showLocationSettings(resolve)
+            return
+          }
+          wx.authorize({
+            scope: 'scope.userLocation',
+            success: () => resolve(true),
+            fail: () => this.showLocationSettings(resolve),
+          })
+        },
+        fail: () => resolve(false),
+      })
+    })
+  },
+
+  showLocationSettings(resolve: (allowed: boolean) => void) {
+    wx.showModal({
+      title: '需要定位权限',
+      content: '位置辅助只在你主动开始且停留在记录页时接收前台位置变化；它不能判断室内或户外，也不会自动写入。请在设置中开启位置权限，或使用手动记录/开始计时。',
+      confirmText: '去设置',
+      cancelText: '使用手动记录',
+      success: (modal: any) => {
+        if (!modal.confirm) {
+          resolve(false)
+          return
+        }
+        wx.openSetting({
+          success: (result: any) => {
+            const allowed = !!result?.authSetting?.['scope.userLocation']
+            if (allowed) wx.showToast({ title: '权限已开启，可重新打开位置辅助', icon: 'none' })
+            resolve(allowed)
+          },
+          fail: () => resolve(false),
+        })
+      },
+      fail: () => resolve(false),
+    })
+  },
+
+  async startLocationAssist() {
+    if (this.locationStarting || this.data.locationAssistActive) return
+    if (!this.data.autoOutdoorEnabled) {
+      wx.showToast({ title: '请先打开位置辅助开关', icon: 'none' })
+      return
+    }
+    const profileId = Number(this.data.profile?.id || wx.getStorageSync('profileId'))
+    if (!Number.isInteger(profileId) || profileId <= 0) {
+      wx.showToast({ title: '请先创建或选择儿童档案', icon: 'none' })
+      return
+    }
+    if (typeof wx.startLocationUpdate !== 'function' || typeof wx.onLocationChange !== 'function') {
+      this.setData({ locationAssistError: '当前微信版本不支持连续定位，已降级为手动记录或开始计时。' })
+      return
+    }
+    this.locationStarting = true
+    this.setData({ locationAssistStarting: true, locationAssistError: '', locationAssistStatus: '正在申请前台位置变化…' })
+    try {
+      const initial = await this.getCurrentLocation()
+      if (!this.pageVisible) return
+      if (!initial) {
+        this.setData({ locationAssistError: '暂时无法获取位置，已降级为手动记录或开始计时。', locationAssistStatus: '' })
+        return
+      }
+      const started = await this.beginLocationUpdates()
+      if (!this.pageVisible || !started) {
+        if (!this.pageVisible && started) {
+          try { if (typeof wx.stopLocationUpdate === 'function') wx.stopLocationUpdate() } catch (_) { /* ignore */ }
+        }
+        if (!this.pageVisible) return
+        this.setData({ locationAssistError: '连续定位暂不可用，已降级为手动记录或开始计时。', locationAssistStatus: '' })
+        return
+      }
+      const now = Date.now()
+      writeOutdoorSession({
+        phase: 'outdoor',
+        profileId,
+        startedAt: now,
+        startLat: initial.latitude,
+        startLng: initial.longitude,
+        lastLat: initial.latitude,
+        lastLng: initial.longitude,
+        accumulatedMinutes: 0,
+        lastSampleAt: now,
+        returningSince: null,
+      })
+      if (!this.pageVisible) {
+        this.stopLocationStream()
+        clearOutdoorSession()
+        return
+      }
+      if (!this.bindLocationListener()) {
+        this.stopLocationStream()
+        clearOutdoorSession()
+        this.setData({ locationAssistError: '连续定位暂不可用，已降级为手动记录或开始计时。', locationAssistStatus: '' })
+        return
+      }
+      this.setData({ locationAssistActive: true, locationAssistMinutes: 0, locationAssistStatus: '位置辅助已开始；仅根据位置变化估算，不能判断室内/户外' })
+      wx.showToast({ title: '位置辅助已开始', icon: 'success' })
+    } finally {
+      this.locationStarting = false
+      if (this.pageVisible) this.setData({ locationAssistStarting: false })
+    }
+  },
+
+  getCurrentLocation(): Promise<{ latitude: number; longitude: number } | null> {
+    return new Promise((resolve) => {
+      wx.getLocation({
+        type: 'wgs84',
+        success: (loc: any) => {
+          const latitude = Number(loc?.latitude)
+          const longitude = Number(loc?.longitude)
+          resolve(Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null)
+        },
+        fail: (error: any) => {
+          const message = String(error?.errMsg || '').toLowerCase()
+          if (message.includes('auth deny') || message.includes('authorize')) void this.requestLocationPermission()
+          resolve(null)
+        },
+      })
+    })
+  },
+
+  beginLocationUpdates(): Promise<boolean> {
+    return new Promise((resolve) => {
+      try {
+        wx.startLocationUpdate({
+          type: 'wgs84',
+          success: () => resolve(true),
+          fail: (error: any) => {
+            const message = String(error?.errMsg || '').toLowerCase()
+            if (message.includes('auth deny') || message.includes('authorize')) void this.requestLocationPermission()
+            resolve(false)
+          },
+        })
+      } catch (_) {
+        resolve(false)
+      }
+    })
+  },
+
+  async resumeLocationStream(enabledOverride?: boolean) {
+    const enabled = enabledOverride ?? this.data.autoOutdoorEnabled
+    if (!this.pageVisible || !enabled || !readOutdoorSession()) return
+    if (this.locationListenerBound || this.locationResuming || this.locationStarting) return
+    if (typeof wx.startLocationUpdate !== 'function' || typeof wx.onLocationChange !== 'function') {
+      this.setData({ locationAssistError: '当前微信版本不支持连续定位，请使用手动记录或开始计时。' })
+      return
+    }
+    this.locationResuming = true
+    try {
+      const started = await this.beginLocationUpdates()
+      if (!this.pageVisible || !started) {
+        if (!this.pageVisible && started) {
+          try { if (typeof wx.stopLocationUpdate === 'function') wx.stopLocationUpdate() } catch (_) { /* ignore */ }
+        }
+        if (!this.pageVisible) return
+        this.setData({ locationAssistError: '连续定位暂不可用，请使用手动记录或开始计时。' })
+        return
+      }
+      if (!this.bindLocationListener()) this.setData({ locationAssistError: '连续定位暂不可用，请使用手动记录或开始计时。' })
+    } finally {
+      this.locationResuming = false
+    }
+  },
+
+  bindLocationListener(): boolean {
+    if (this.locationListenerBound) return true
+    if (typeof wx.onLocationChange !== 'function') return false
+    try {
+      this.locationChangeHandler = (loc: any) => this.onLocationSample(loc)
+      wx.onLocationChange(this.locationChangeHandler)
+      this.locationListenerBound = true
+      return true
+    } catch (_) {
+      this.locationChangeHandler = null
+      this.locationListenerBound = false
+      return false
+    }
+  },
+
+  onLocationSample(loc: any) {
+    if (!this.pageVisible) return
+    const latitude = Number(loc?.latitude)
+    const longitude = Number(loc?.longitude)
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return
+    const session = readOutdoorSession()
+    if (!session) return
+    const next = applySessionSample(session, latitude, longitude)
+    writeOutdoorSession(next)
+    this.setData({
+      locationAssistMinutes: next.accumulatedMinutes,
+      locationAssistStatus: next.phase === 'returning' ? '已回到起点范围，等待你确认' : '位置变化估算中（不判断室内/户外）',
+    })
+  },
+
+  endLocationAssist() {
+    if (this.data.locationAssistSaving) return
+    const session = readOutdoorSession()
+    if (!session) return
+    const today = localDate()
+    if (localDate(session.startedAt) !== today) {
+      wx.showModal({
+        title: '这段记录跨过日期',
+        content: '位置辅助不能安全地把跨日时长合并到一天。请取消这段辅助记录，再按日期使用手动记录或开始计时。',
+        confirmText: '知道了',
+        showCancel: false,
+      })
+      return
+    }
+    wx.showModal({
+      title: '确认这段位置辅助记录？',
+      content: `根据位置变化估算约 ${session.accumulatedMinutes} 分钟；位置不能判断室内或户外。确认后才写入，之后可在户外记录中编辑。`,
+      confirmText: '确认记录',
+      cancelText: '继续辅助',
+      success: async (result: any) => {
+        if (result.confirm) await this.settleLocationSession(session, false)
+      },
+    })
+  },
+
+  cancelLocationAssist() {
+    if (this.data.locationAssistSaving) return
+    const session = readOutdoorSession()
+    if (!session) return
+    wx.showModal({
+      title: '取消这段位置辅助？',
+      content: '取消后不写入记录，已估算的分钟数也不会计入今日。',
+      confirmText: '取消并丢弃',
+      cancelText: '继续辅助',
+      success: async (result: any) => {
+        if (result.confirm) await this.settleLocationSession(session, true)
+      },
+    })
+  },
+
+  async settleLocationSession(session: any, cancel: boolean) {
+    if (this.data.locationAssistSaving) return
+    this.stopLocationStream()
+    if (cancel) {
+      clearOutdoorSession()
+      this.setData({ locationAssistActive: false, locationAssistMinutes: 0, locationAssistStatus: '', locationAssistError: '', locationAssistSaving: false })
+      return
+    }
+    if (!Number.isInteger(session.accumulatedMinutes) || session.accumulatedMinutes <= 0) {
+      clearOutdoorSession()
+      this.setData({ locationAssistActive: false, locationAssistMinutes: 0, locationAssistStatus: '', locationAssistError: '', locationAssistSaving: false })
+      wx.showToast({ title: '本次位置辅助不足 1 分钟，未写入记录', icon: 'none' })
+      return
+    }
+    this.setData({ locationAssistSaving: true })
+    try {
+      await createOutdoorLog({
+        profile_id: session.profileId,
+        date: localDate(session.startedAt),
+        start_time: null,
+        end_time: null,
+        duration_minutes: session.accumulatedMinutes,
+        location_text: '位置辅助估算（已确认）',
+        activity_type: null,
+        source: 'location',
+      })
+      clearOutdoorSession()
+      this.setData({ locationAssistActive: false, locationAssistMinutes: 0, locationAssistStatus: '', locationAssistError: '', locationAssistSaving: false })
+      wx.showToast({ title: '已记录，可在户外记录中编辑', icon: 'success' })
+      void this.load()
+    } catch (error) {
+      this.setData({ locationAssistError: '记录请求未确认，请先检查户外记录，避免重复保存。' })
+    } finally {
+      this.setData({ locationAssistSaving: false })
+    }
+  },
+
+  stopLocationStream() {
+    const session = readOutdoorSession()
+    if (session) writeOutdoorSession(applyLocationFailure(session))
+    if (this.locationListenerBound && this.locationChangeHandler && typeof wx.offLocationChange === 'function') {
+      try { wx.offLocationChange(this.locationChangeHandler) } catch (_) { /* ignore */ }
+    }
+    this.locationListenerBound = false
+    this.locationChangeHandler = null
+    try { if (typeof wx.stopLocationUpdate === 'function') wx.stopLocationUpdate() } catch (_) { /* ignore */ }
+  },
+
   startVoice() {
     if (this.recorderState !== 'idle' || this.data.processing) return
     if (this.data.voiceResult) { this.setData({ voiceError: '请先确认或取消当前语音记录。' }); return }

@@ -32,21 +32,10 @@
         <text class="today-plan-time">{{item.label}}</text>
         <text class="today-plan-state">{{item.done ? '已完成' : '计划户外时间'}}</text>
       </view>
-      <view class="today-plan-check">{{item.done ? '✓' : '○'}}</view>
-    </view>
-  </view>
-
-  <!-- 外出模式 -->
-  <view class="outdoor-card">
-    <view class="outdoor-head">
-      <view class="outdoor-title">{{outdoorActive ? '户外进行中' : '外出模式'}}</view>
-      <view class="outdoor-desc" wx:if="{{outdoorActive}}">已累计 {{outdoorMinutes}} 分钟 · {{outdoorStatus}}</view>
-      <view class="outdoor-desc" wx:else>授权定位后自动计时，回到起点附近自动保存</view>
-    </view>
-    <button wx:if="{{!outdoorActive}}" class="outdoor-btn" bindtap="startOutdoor">开启外出</button>
-    <view wx:else class="outdoor-actions">
-      <button class="outdoor-btn primary" bindtap="endOutdoor">结束并记录</button>
-      <button class="outdoor-btn ghost" bindtap="cancelOutdoor">取消</button>
+      <view class="today-plan-actions">
+        <button class="today-plan-edit" data-id="{{item.id}}" data-log-id="{{item.logId}}" catchtap="editPlan">编辑</button>
+        <view class="today-plan-check">{{item.done ? '✓' : '○'}}</view>
+      </view>
     </view>
   </view>
 

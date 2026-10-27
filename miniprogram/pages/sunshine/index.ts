@@ -4,7 +4,8 @@ import { openProfileSwitcher } from '../../utils/profile-navigation'
 import { localDate } from '../../utils/date'
 import { getWeatherLocation } from '../../utils/location'
 import { readWeatherRecommendationCache, writeWeatherRecommendationCache } from '../../utils/weather-recommendation-cache'
-import { applySessionSample, clearOutdoorSession, readOutdoorSession, writeOutdoorSession } from '../../utils/outdoor-session'
+import { isAutoPlanLogSource, timeIntervalsOverlap, toMinutes } from '../../utils/outdoor-plan-auto-fill'
+import { readOutdoorSession } from '../../utils/outdoor-session'
 
 interface DisplaySlot extends RecommendationSlot {
   startLabel: string
@@ -34,8 +35,6 @@ interface TodayPlanView {
   logId: number
 }
 
-const AUTO_OUTDOOR_CONFIRMED_KEY = 'autoOutdoorConfirmed'
-
 const EYE_CARE_TASKS: Array<{ task_key: EyeCareTaskKey; title: string; desc: string; icon: string }> = [
   { task_key: 'outdoor_checkin', title: '户外打卡', desc: '累计户外 30 分钟', icon: '🌳' },
   { task_key: 'look_far', title: '远眺休息', desc: '用眼 20 分钟，望远 20 秒', icon: '👀' },
@@ -44,20 +43,17 @@ const EYE_CARE_TASKS: Array<{ task_key: EyeCareTaskKey; title: string; desc: str
   { task_key: 'early_sleep', title: '早睡', desc: '晚上 9 点前上床睡觉', icon: '😴' },
 ]
 
-const SAMPLE_INTERVAL_MS = 5 * 60 * 1000
-
 function shortTime(value: string): string {
   return value && value.length >= 5 ? value.slice(0, 5) : value
 }
 
-/** 计算起止时间差(分钟), 结束早于开始按跨天处理 */
+/** 计算固定时段的同日分钟差；跨日计划在设置页被拒绝。 */
 function diffMinutes(start: string, end: string): number {
-  const [sh, sm] = start.split(':').map(Number)
-  const [eh, em] = end.split(':').map(Number)
-  if ([sh, sm, eh, em].some((n) => !Number.isFinite(n))) return 0
-  let diff = (eh * 60 + em) - (sh * 60 + sm)
-  if (diff < 0) diff += 24 * 60
-  return diff
+  const startMinutes = toMinutes(start)
+  const endMinutes = toMinutes(end)
+  return Number.isFinite(startMinutes) && Number.isFinite(endMinutes) && endMinutes > startMinutes
+    ? endMinutes - startMinutes
+    : 0
 }
 
 Page({
@@ -71,10 +67,6 @@ Page({
     displaySlots: [] as DisplaySlot[],
     todayLogs: [] as TodayLog[],
     todayPlans: [] as TodayPlanView[],
-    // 外出模式
-    outdoorActive: false,
-    outdoorMinutes: 0,
-    outdoorStatus: '',
     // 今日护眼轨迹
     eyeCareTasks: [] as EyeCareTaskView[],
     eyeCareDone: 0,
@@ -82,15 +74,9 @@ Page({
     // 今日知识小卡片
     knowledgeCard: null as KnowledgeCard | null,
   },
-  sampleTimer: null as any,
-
   onShow() {
-    this.restoreOutdoorSession()
     void this.load()
-    void this.autoResumeOutdoor()
   },
-  onHide() { this.stopSampleTimer() },
-  onUnload() { this.stopSampleTimer() },
 
   async load() {
     this.setData({ error: '' })
@@ -183,7 +169,12 @@ Page({
       const logs = await getOutdoorLogs(profileId)
       const todayLogs = logs.filter((log) => log.date === today)
       const views: TodayPlanView[] = todayPlans.map((plan) => {
-        const overlap = todayLogs.find((log) => log.start_time && log.start_time.slice(0, 5) === plan.start_time.slice(0, 5))
+        const planStart = toMinutes(plan.start_time)
+        const planEnd = toMinutes(plan.end_time)
+        const overlap = todayLogs.find((log) => {
+          if (!log.start_time || !log.end_time) return false
+          return timeIntervalsOverlap(toMinutes(log.start_time), toMinutes(log.end_time), planStart, planEnd)
+        })
         return {
           id: plan.id,
           label: `${plan.start_time.slice(0, 5)} – ${plan.end_time.slice(0, 5)}`,
@@ -204,6 +195,14 @@ Page({
     const profileId = Number(wx.getStorageSync('profileId'))
     try {
       if (plan.done && plan.logId) {
+        const logs = await getOutdoorLogs(profileId)
+        const covered = logs.find((log) => log.id === plan.logId)
+        // A manual/timer/voice record may cover a plan, but completing the
+        // plan must never delete that user-created record.
+        if (!covered || !isAutoPlanLogSource(covered.source)) {
+          wx.showToast({ title: '已有记录覆盖此时段，未删除；可到户外记录中编辑', icon: 'none' })
+          return
+        }
         await deleteOutdoorLog(plan.logId)
       } else if (!plan.done) {
         const [start, end] = plan.label.split(' – ')
@@ -229,6 +228,16 @@ Page({
     } catch (error) {
       wx.showToast({ title: (error as Error).message || '操作失败，请重试', icon: 'none' })
     }
+  },
+
+  editPlan(e: any) {
+    const planId = Number(e.currentTarget.dataset.id)
+    const logId = Number(e.currentTarget.dataset.logId)
+    if (logId) {
+      wx.navigateTo({ url: `/pages/outdoor-history/index?edit=${logId}` })
+      return
+    }
+    if (planId) wx.navigateTo({ url: `/pages/outdoor-plan/index?edit=${planId}` })
   },
 
   // ===== 今日护眼轨迹 =====
@@ -285,211 +294,13 @@ Page({
   },
   openKnowledge() { wx.navigateTo({ url: '/pages/knowledge/index' }) },
 
-  // ===== 外出模式 =====
-  restoreOutdoorSession() {
-    const session = readOutdoorSession()
-    if (!session) {
-      this.setData({ outdoorActive: false, outdoorMinutes: 0, outdoorStatus: '' })
+  switchProfile() {
+    if (readOutdoorSession()) {
+      wx.showModal({ title: '还有一段待确认记录', content: '请先在记录页结束并确认或取消位置辅助记录，再切换儿童档案。', showCancel: false, confirmText: '知道了' })
       return
     }
-    this.setData({ outdoorActive: true, outdoorMinutes: session.accumulatedMinutes, outdoorStatus: session.phase === 'returning' ? '已回到起点附近' : '户外进行中' })
-    this.startSampleTimer()
+    openProfileSwitcher('/pages/sunshine/index')
   },
-
-  // 自动户外记录: 有返回状态的会话 → 自动结算; 无会话 → 已授权时自动开始
-  async autoResumeOutdoor() {
-    const session = readOutdoorSession()
-    if (session && session.phase === 'returning') {
-      await this.settleSession(session, false, true)
-      return
-    }
-    await this.tryAutoStartOutdoor()
-  },
-
-  async tryAutoStartOutdoor() {
-    if (readOutdoorSession()) return
-    const profileId = Number(wx.getStorageSync('profileId'))
-    if (!Number.isInteger(profileId) || profileId <= 0) return
-    if (!wx.getStorageSync(AUTO_OUTDOOR_CONFIRMED_KEY)) {
-      const ok = await new Promise<boolean>((resolve) => {
-        wx.showModal({
-          title: '开启自动户外记录？',
-          content: '授权后，进入小程序将根据位置变化自动累计户外时间，回到起点附近自动保存；坐标只存本机不上传。可随时手动结束。',
-          confirmText: '开启',
-          cancelText: '暂不',
-          success: (r: any) => resolve(!!r.confirm),
-          fail: () => resolve(false),
-        })
-      })
-      if (!ok) return
-      wx.setStorageSync(AUTO_OUTDOOR_CONFIRMED_KEY, '1')
-    }
-    wx.getLocation({
-      type: 'wgs84',
-      success: (loc: any) => {
-        if (readOutdoorSession()) return
-        writeOutdoorSession({
-          phase: 'outdoor',
-          profileId,
-          startedAt: Date.now(),
-          startLat: Number(loc.latitude),
-          startLng: Number(loc.longitude),
-          lastLat: Number(loc.latitude),
-          lastLng: Number(loc.longitude),
-          accumulatedMinutes: 0,
-          lastSampleAt: Date.now(),
-          returningSince: null,
-        })
-        this.setData({ outdoorActive: true, outdoorMinutes: 0, outdoorStatus: '户外进行中' })
-        this.startSampleTimer()
-      },
-      fail: () => undefined,
-    })
-  },
-
-  startOutdoor() {
-    wx.getLocation({
-      type: 'wgs84',
-      success: (loc: any) => {
-        const profileId = Number(wx.getStorageSync('profileId'))
-        if (!Number.isInteger(profileId) || profileId <= 0) {
-          wx.showToast({ title: '请先创建或选择儿童档案', icon: 'none' })
-          return
-        }
-        writeOutdoorSession({
-          phase: 'outdoor',
-          profileId,
-          startedAt: Date.now(),
-          startLat: Number(loc.latitude),
-          startLng: Number(loc.longitude),
-          lastLat: Number(loc.latitude),
-          lastLng: Number(loc.longitude),
-          accumulatedMinutes: 0,
-          lastSampleAt: Date.now(),
-          returningSince: null,
-        })
-        this.bindLocationStream()
-        this.setData({ outdoorActive: true, outdoorMinutes: 0, outdoorStatus: '户外进行中' })
-        wx.showToast({ title: '外出模式已开启', icon: 'success' })
-      },
-      fail: (err: any) => {
-        const msg = String(err?.errMsg || '')
-        if (msg.includes('auth deny') || msg.includes('authorize')) {
-          wx.showModal({
-            title: '需要定位权限',
-            content: '外出计时需要定位权限。请先在设置中打开位置权限，回到本页后重新点击“开启外出”；计时不会在未点击前自动开始。',
-            confirmText: '去设置',
-            success: (r: any) => { if (r.confirm) wx.openSetting() },
-          })
-        } else {
-          wx.showToast({ title: '定位不可用，仍可手动记录', icon: 'none' })
-        }
-      },
-    })
-  },
-
-  bindLocationStream() {
-    // 后台持续定位接口(wx.startLocationUpdate / wx.onLocationChange)需微信后台申请权限,
-    // 个人主体小程序无法开通, 统一使用 wx.getLocation 每 5 分钟采样一次轮询,
-    // 功能不变且可正常提交审核。
-    this.startSampleTimer()
-  },
-
-  startSampleTimer() {
-    this.stopSampleTimer()
-    this.sampleTimer = setInterval(() => {
-      wx.getLocation({
-        type: 'wgs84',
-        success: (loc: any) => this.onLocationSample(loc),
-        fail: () => undefined,
-      })
-    }, SAMPLE_INTERVAL_MS)
-  },
-
-  stopSampleTimer() {
-    if (this.sampleTimer) { clearInterval(this.sampleTimer); this.sampleTimer = null }
-  },
-
-  onLocationSample(loc: any) {
-    const session = readOutdoorSession()
-    if (!session) return
-    const next = applySessionSample(session, Number(loc.latitude), Number(loc.longitude))
-    writeOutdoorSession(next)
-    this.setData({
-      outdoorMinutes: next.accumulatedMinutes,
-      outdoorStatus: next.phase === 'returning' ? '已回到起点附近' : '户外进行中',
-    })
-  },
-
-  endOutdoor() {
-    const session = readOutdoorSession()
-    if (!session) return
-    wx.showModal({
-      title: '结束外出并记录？',
-      content: `本次户外约 ${session.accumulatedMinutes} 分钟，结束后写入今日记录。`,
-      confirmText: '结束并记录',
-      success: async (r: any) => {
-        if (!r.confirm) return
-        await this.settleSession(session, false)
-      },
-    })
-  },
-
-  cancelOutdoor() {
-    const session = readOutdoorSession()
-    if (!session) return
-    wx.showModal({
-      title: '取消外出模式？',
-      content: '本次计时不写入记录。',
-      confirmText: '取消计时',
-      success: async (r: any) => {
-        if (!r.confirm) return
-        await this.settleSession(session, true)
-      },
-    })
-  },
-
-  async settleSession(session: any, cancel: boolean, silent = false) {
-    this.stopLocationStream()
-    if (!cancel && session.accumulatedMinutes > 0) {
-      try {
-        // 采样累计分钟与墙钟起止时间不一定相等, 后端要求"起止时间差=时长",
-        // 因此外出模式只上报累计分钟、不带起止时间, 避免 422 校验失败。
-        await createOutdoorLog({
-          profile_id: session.profileId,
-          date: localDate(),
-          start_time: null,
-          end_time: null,
-          duration_minutes: session.accumulatedMinutes,
-          location_text: '外出模式',
-          activity_type: null,
-          source: 'location',
-        })
-        clearOutdoorSession()
-        this.setData({ outdoorActive: false, outdoorMinutes: 0, outdoorStatus: '' })
-        wx.showToast({ title: '已记录户外时间', icon: 'success' })
-        await this.load()
-      } catch (error) {
-        // 失败时保留本地会话与进行态, 用户可再次"结束并记录", 不丢分钟数
-        wx.showToast({ title: (error as Error).message || '记录失败，请重试', icon: 'none' })
-      }
-      return
-    }
-    if (!cancel && !silent) {
-      // 修复: 累计 0 分钟时不再静默清空, 明确提示用户
-      wx.showToast({ title: '本次计时不足 1 分钟，未写入记录', icon: 'none' })
-    }
-    clearOutdoorSession()
-    this.setData({ outdoorActive: false, outdoorMinutes: 0, outdoorStatus: '' })
-  },
-
-  stopLocationStream() {
-    this.stopSampleTimer()
-    try { if (typeof wx.stopLocationUpdate === 'function') wx.stopLocationUpdate() } catch (_) { /* 忽略 */ }
-    try { if (typeof wx.offLocationChange === 'function') wx.offLocationChange() } catch (_) { /* 忽略 */ }
-  },
-
-  switchProfile() { openProfileSwitcher('/pages/sunshine/index') },
   openRecord() { wx.switchTab({ url: '/pages/record/index' }) },
   openLeaderboard() { wx.navigateTo({ url: '/pages/leaderboard/index' }) },
   openHistory() { wx.navigateTo({ url: '/pages/outdoor-history/index' }) },

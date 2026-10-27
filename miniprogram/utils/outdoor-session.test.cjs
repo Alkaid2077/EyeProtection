@@ -52,4 +52,11 @@ const base = {
   assert.equal(failed.phase, base.phase)
 }
 
+// 4) 坏坐标不能把会话推进成 returning 或写入 NaN。
+{
+  const invalid = applySessionSample(base, Number.NaN, 120, 60 * 60_000)
+  assert.equal(invalid.accumulatedMinutes, base.accumulatedMinutes)
+  assert.equal(invalid.lastSampleAt, 60 * 60_000)
+}
+
 console.log('outdoor session tests passed')

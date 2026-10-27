@@ -3,6 +3,7 @@ import type { Me, Profile } from '../../types/models'
 import { approximateAgeLabel, calendarAgeLabel } from '../../utils/age'
 import { localDate } from '../../utils/date'
 import { returnAfterProfileSelection } from '../../utils/profile-navigation'
+import { readOutdoorSession } from '../../utils/outdoor-session'
 
 function isDefaultName(name: string): boolean {
   return !name || name === '开发家长'
@@ -292,6 +293,10 @@ Page({
   },
 
   select(e: any) {
+    if (readOutdoorSession()) {
+      wx.showModal({ title: '还有一段待确认记录', content: '请先在记录页结束并确认或取消位置辅助记录，再切换儿童档案。', showCancel: false, confirmText: '知道了' })
+      return
+    }
     const id = Number(e.currentTarget.dataset.id)
     wx.setStorageSync('profileId', id)
     this.setData({ selectedId: id })
@@ -304,6 +309,10 @@ Page({
   },
 
   remove(e: any) {
+    if (readOutdoorSession()) {
+      wx.showModal({ title: '还有一段待确认记录', content: '请先在记录页结束并确认或取消位置辅助记录，再删除儿童档案。', showCancel: false, confirmText: '知道了' })
+      return
+    }
     const id = Number(e.currentTarget.dataset.id)
     const profile = this.data.profiles.find((item: Profile) => item.id === id)
     wx.showModal({

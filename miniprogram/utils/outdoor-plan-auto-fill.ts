@@ -1,5 +1,5 @@
 // 固定户外时段自动补记: app.ts onShow 触发, 成功完成后每日每档案只跑一次;
-// 当前时间已过计划 end_time、当天该时段(start 前后 60 分钟)无已有记录、本地无补记标记时,
+// 当前时间已过计划 end_time、当天没有与该区间重叠的有时段记录、本地无补记标记时,
 // 补一条 source='auto_plan' 的户外记录。用户可到今日页/往期记录删改。
 import { createOutdoorLog, getOutdoorLogs, getOutdoorPlans } from '../services/api'
 import { localDate } from './date'
@@ -11,9 +11,25 @@ export function shouldMarkAutoPlanDay(pendingFuture: boolean, failed: boolean, d
   return !pendingFuture && !failed && !deferred
 }
 
-function toMinutes(hhmm: string): number {
+export function toMinutes(hhmm: string): number {
   const [hours, minutes] = String(hhmm || '').split(':').map(Number)
   return hours * 60 + minutes
+}
+
+/**
+ * Compare two same-day half-open time ranges.  A boundary touch (10:00–11:00
+ * and 11:00–12:00) is not an overlap; an untimed or malformed range is never
+ * treated as covering a plan.
+ */
+export function timeIntervalsOverlap(startA: number, endA: number, startB: number, endB: number): boolean {
+  if (![startA, endA, startB, endB].every(Number.isFinite)) return false
+  if (endA <= startA || endB <= startB) return false
+  return startA < endB && startB < endA
+}
+
+/** Only an auto-filled row is safe to remove from the plan checkbox action. */
+export function isAutoPlanLogSource(source: unknown): boolean {
+  return source === 'auto_plan'
 }
 
 function nowHhmm(): string {
@@ -37,6 +53,9 @@ export async function autoFillPlansOnce(): Promise<void> {
 
     const [plans, logs] = await Promise.all([getOutdoorPlans(profileId), getOutdoorLogs(profileId)])
     const todayLogs = logs.filter((log) => log.date === date)
+    // Keep successful fills in the in-memory set so two overlapping plans do
+    // not create duplicate minutes during the same open.
+    const consideredLogs = todayLogs.slice() as typeof todayLogs
     // 无起止时间的记录(手动/计时/语音只填了总时长)无法做时段重叠判断,
     // 后端按 duration_minutes 直接累加, 保守起见当天存在这类记录时不再自动补记, 避免重复计分钟。
     const hasUntimedLog = todayLogs.some((log) => !log.start_time || !log.end_time)
@@ -57,12 +76,14 @@ export async function autoFillPlansOnce(): Promise<void> {
         const markKey = `autoPlanFilled:${profileId}:${date}:${plan.id}`
         if (wx.getStorageSync(markKey)) continue
         if (hasUntimedLog) continue
-        // 当天该时段(start 前后 60 分钟内)已有记录则不补
-        const overlapped = todayLogs.some((log) => {
+        // A timed log from any source covers the plan when the actual ranges
+        // overlap.  Do not use a fuzzy start-time window: it both misses real
+        // overlaps and incorrectly suppresses adjacent slots.
+        const overlapped = consideredLogs.some((log) => {
           const ls = log.start_time ? toMinutes(log.start_time) : null
           const le = log.end_time ? toMinutes(log.end_time) : null
           if (ls === null || le === null) return false
-          return !(le < start - 60 || ls > start + 60)
+          return timeIntervalsOverlap(ls, le, start, end)
         })
         if (overlapped) continue
         await createOutdoorLog({
@@ -76,6 +97,18 @@ export async function autoFillPlansOnce(): Promise<void> {
           source: 'auto_plan',
         })
         wx.setStorageSync(markKey, true)
+        consideredLogs.push({
+          id: -plan.id,
+          profile_id: profileId,
+          date,
+          start_time: plan.start_time,
+          end_time: plan.end_time,
+          duration_minutes: end - start,
+          location_text: null,
+          activity_type: null,
+          source: 'auto_plan',
+          created_at: new Date().toISOString(),
+        })
       } catch (error) {
         failed = true
         console.error('auto_plan_fill_one_failed', { planId: plan.id, error })

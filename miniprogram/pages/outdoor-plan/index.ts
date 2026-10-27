@@ -29,8 +29,13 @@ Page({
     saving: false,
     error: '',
   },
+  pendingEditId: 0,
 
   onShow() { void this.load() },
+
+  onLoad(options: any) {
+    this.pendingEditId = Number(options?.edit) || 0
+  },
 
   async load() {
     this.setData({ loading: true, error: '' })
@@ -47,6 +52,17 @@ Page({
         weekendPlans: plans.filter((p: OutdoorPlan) => p.weekday_group === 'weekend'),
         loading: false,
       })
+      if (this.pendingEditId) {
+        const pending = plans.find((plan) => plan.id === this.pendingEditId)
+        this.pendingEditId = 0
+        if (pending) {
+          this.setData({
+            showEditor: true,
+            editingId: pending.id,
+            form: { weekday_group: pending.weekday_group, start_time: pending.start_time, end_time: pending.end_time, enabled: pending.enabled },
+          })
+        }
+      }
     } catch (error) {
       this.setData({ error: (error as Error).message, loading: false })
     }

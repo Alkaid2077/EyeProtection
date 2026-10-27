@@ -1,7 +1,6 @@
 import { ensureAuth, warmup } from './services/api'
 import { getRuntimeConfig } from './config/runtime'
 import { autoFillPlansOnce } from './utils/outdoor-plan-auto-fill'
-import { restoreOutdoorSession } from './utils/outdoor-session'
 
 App({
   onLaunch() {
@@ -42,9 +41,9 @@ App({
   },
 
   onShow() {
-    // 每日一次的固定时段自动补记; 外出模式后台会话低频补记
+    // 每日一次的固定时段自动补记。位置辅助只在记录页前台运行，
+    // 不在 app onShow 或后台静默累计，避免把离线时间误记为户外。
     void autoFillPlansOnce()
-    void restoreOutdoorSession()
   },
 
   checkUpdate() {

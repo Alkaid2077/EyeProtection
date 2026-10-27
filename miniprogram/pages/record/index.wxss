@@ -62,6 +62,20 @@
 .quick-actions { display: flex; gap: 16rpx; width: 100%; max-width: 640rpx; margin: 52rpx auto 0; }
 .quick-action { flex: 1; min-width: 0; min-height: 78rpx; margin: 0; padding: 8rpx 12rpx; font-size: 27rpx; }
 .quick-action::after { border: 0; }
+.auto-record-row { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; width: 100%; max-width: 640rpx; margin: 20rpx auto 0; padding: 24rpx 26rpx; box-sizing: border-box; background: #faf9f5; border: 1rpx solid #ece9e0; border-radius: 18rpx; text-align: left; }
+.auto-record-copy { flex: 1; min-width: 0; }
+.auto-record-title { color: #45453f; font-size: 28rpx; font-weight: 600; }
+.auto-record-desc { margin-top: 8rpx; color: #8a8578; font-size: 23rpx; line-height: 1.5; }
+.location-assist-card { width: 100%; max-width: 640rpx; margin: 16rpx auto 0; padding: 24rpx 26rpx; box-sizing: border-box; background: #f3f7f4; border-radius: 18rpx; text-align: left; }
+.location-assist-title { color: #52745c; font-size: 28rpx; font-weight: 600; }
+.location-assist-desc { margin-top: 8rpx; color: #6f6f68; font-size: 23rpx; line-height: 1.55; }
+.location-assist-error { margin-top: 12rpx; padding: 12rpx 14rpx; color: #9b4b3c; background: #fff1ec; border-radius: 10rpx; font-size: 23rpx; line-height: 1.5; }
+.location-assist-actions { display: flex; gap: 16rpx; margin-top: 18rpx; }
+.location-assist-btn { min-height: 72rpx; margin: 18rpx 0 0; padding: 8rpx 22rpx; background: #e5f1e8; color: #52745c; border-radius: 999rpx; font-size: 25rpx; line-height: 1.4; display: flex; align-items: center; justify-content: center; }
+.location-assist-actions .location-assist-btn { flex: 1; margin-top: 0; }
+.location-assist-btn::after { border: 0; }
+.location-assist-btn.primary { background: #57a06e; color: #fff; }
+.location-assist-btn.ghost { background: #f0ede5; color: #6f6f68; }
 .ai-notice { max-width: 640rpx; margin: 28rpx auto 0; padding: 16rpx 28rpx; border-radius: 12rpx; background: #faf6ec; color: #8a6b32; font-size: 24rpx; line-height: 1.6; text-align: center; letter-spacing: 0.5rpx; }
 .illustration-space { display: flex; align-items: center; justify-content: center; flex: 1; min-height: 260rpx; padding: 42rpx 0 18rpx; box-sizing: border-box; }
 .home-illustration { display: block; width: 620rpx; max-width: 92%; opacity: 0.5; pointer-events: none; }

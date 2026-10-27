@@ -35,11 +35,26 @@
     "backgroundColor": "#FFFDF8",
     "borderStyle": "white",
     "list": [
-      { "pagePath": "pages/record/index", "text": "记录" },
-      { "pagePath": "pages/sunshine/index", "text": "今日" },
-      { "pagePath": "pages/vision/index", "text": "视力" },
-      { "pagePath": "pages/reports/index", "text": "报告" },
-      { "pagePath": "pages/profile/index", "text": "我的" }
+      {
+        "pagePath": "pages/record/index",
+        "text": "记录"
+      },
+      {
+        "pagePath": "pages/sunshine/index",
+        "text": "今日"
+      },
+      {
+        "pagePath": "pages/vision/index",
+        "text": "视力"
+      },
+      {
+        "pagePath": "pages/reports/index",
+        "text": "报告"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的"
+      }
     ]
   },
   "style": "v2",
@@ -49,6 +64,10 @@
       "desc": "用于提供当日天气与户外时段参考，并按位置变化自动累计户外活动时间；位置坐标仅在本机处理，不上传保存"
     }
   },
-  "requiredPrivateInfos": ["getLocation"],
+  "requiredPrivateInfos": [
+    "getLocation",
+    "startLocationUpdate",
+    "onLocationChange"
+  ],
   "sitemapLocation": "sitemap.json"
 }

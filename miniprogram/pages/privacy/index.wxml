@@ -12,7 +12,7 @@
   </view>
   <view class="section">
     <view class="section-title">定位</view>
-    <view class="body">定位可拒绝。允许后仅发送约 0.001 度精度（约百米级）的粗略坐标用于天气参考，不保存定位坐标；拒绝不影响记录功能。</view>
+    <view class="body">定位可拒绝。天气建议只发送约 0.001 度精度（约百米级）的粗略坐标，业务数据库不保存坐标；位置辅助需在记录页主动开启，仅在前台接收位置变化，不能可靠判断室内或户外。拒绝不影响手动记录和计时。</view>
   </view>
   <view class="section">
     <view class="section-title">公开展示</view>
