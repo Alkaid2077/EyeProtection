@@ -517,8 +517,11 @@ Page({
       wx.showModal({
         title: '这段记录跨过日期',
         content: '位置辅助不能安全地把跨日时长合并到一天。请取消这段辅助记录，再按日期使用手动记录或开始计时。',
-        confirmText: '知道了',
-        showCancel: false,
+        confirmText: '取消并丢弃',
+        cancelText: '暂不处理',
+        success: async (result: any) => {
+          if (result.confirm) await this.settleLocationSession(session, true)
+        },
       })
       return
     }
@@ -533,19 +536,15 @@ Page({
     })
   },
 
-  cancelLocationAssist() {
+  async cancelLocationAssist() {
     if (this.data.locationAssistSaving) return
     const session = readOutdoorSession()
-    if (!session) return
-    wx.showModal({
-      title: '取消这段位置辅助？',
-      content: '取消后不写入记录，已估算的分钟数也不会计入今日。',
-      confirmText: '取消并丢弃',
-      cancelText: '继续辅助',
-      success: async (result: any) => {
-        if (result.confirm) await this.settleLocationSession(session, true)
-      },
-    })
+    if (!session) {
+      this.setData({ locationAssistActive: false, locationAssistMinutes: 0, locationAssistStatus: '', locationAssistError: '' })
+      return
+    }
+    await this.settleLocationSession(session, true)
+    wx.showToast({ title: '已取消，未写入记录', icon: 'none' })
   },
 
   async settleLocationSession(session: any, cancel: boolean) {
