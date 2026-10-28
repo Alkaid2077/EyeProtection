@@ -7,10 +7,14 @@ import { getWeatherLocation } from '../../utils/location'
 import { clearWeatherRecommendationCache } from '../../utils/weather-recommendation-cache'
 import { createSpeechRecorder } from '../../utils/speech-plugin'
 import { applyLocationFailure, applySessionSample, clearOutdoorSession, readOutdoorSession, writeOutdoorSession } from '../../utils/outdoor-session'
+import { classifyLocationUpdateFailure, type LocationCapabilityFailure } from '../../utils/location-capability'
 
 type WeatherIcon = '' | 'sunny' | 'cloudy' | 'rainy' | 'snowy' | 'stormy' | 'foggy'
 
 const AUTO_OUTDOOR_ENABLED_KEY = 'autoOutdoorEnabled'
+const LOCATION_INTERFACE_PENDING_KEY = 'locationInterfacePending'
+type LocationAssistCapability = 'ready' | 'checking' | 'unavailable'
+type LocationUpdateResult = { ok: true } | { ok: false; reason: LocationCapabilityFailure }
 
 function weatherIconFor(condition: string): WeatherIcon {
   if (!condition) return ''
@@ -24,7 +28,7 @@ function weatherIconFor(condition: string): WeatherIcon {
 }
 
 Page({
-  data: { loading: false, bootstrapping: true, weatherLoading: false, profile: null as any, metrics: null as any, goalLabel: '', goalSubLabel: '', goalMinutes: 0, goalCompleted: false, weatherTrend: '', weatherTemperature: '', weatherLocationLabel: '', weatherIcon: '' as WeatherIcon, error: '', timerState: null as any, recording: false, recorderStarting: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false, autoOutdoorEnabled: false, locationAssistActive: false, locationAssistMinutes: 0, locationAssistStatus: '', locationAssistError: '', locationAssistStarting: false, locationAssistSaving: false },
+  data: { loading: false, bootstrapping: true, weatherLoading: false, profile: null as any, metrics: null as any, goalLabel: '', goalSubLabel: '', goalMinutes: 0, goalCompleted: false, weatherTrend: '', weatherTemperature: '', weatherLocationLabel: '', weatherIcon: '' as WeatherIcon, error: '', timerState: null as any, recording: false, recorderStarting: false, processing: false, voiceError: '', quota: null as AIQuota | null, voiceResult: null as VoiceParseResponse | null, draft: null as VoiceParseResult | null, useVoiceTimes: false, clarificationInput: '', savingVoice: false, autoOutdoorEnabled: false, locationAssistActive: false, locationAssistMinutes: 0, locationAssistStatus: '', locationAssistError: '', locationAssistStarting: false, locationAssistSaving: false, locationAssistCapability: 'ready' as LocationAssistCapability },
   recorder: null as any,
   pressTimer: null as any,
   stopTimer: null as any,
@@ -245,13 +249,24 @@ Page({
   loadAutoOutdoorState() {
     const enabled = !!wx.getStorageSync(AUTO_OUTDOOR_ENABLED_KEY)
     const session = readOutdoorSession()
+    const apiPresent = typeof wx.startLocationUpdate === 'function' && typeof wx.onLocationChange === 'function'
+    const pending = !!wx.getStorageSync(LOCATION_INTERFACE_PENDING_KEY)
+    if (!apiPresent) {
+      wx.removeStorageSync(AUTO_OUTDOOR_ENABLED_KEY)
+      this.setData({ autoOutdoorEnabled: false, locationAssistCapability: 'unavailable', locationAssistError: '当前微信版本不支持自动记录，请使用手动记录或开始计时。' })
+    } else if (pending && !session) {
+      this.setData({ autoOutdoorEnabled: false, locationAssistCapability: 'unavailable', locationAssistError: '自动记录服务正在开通中，请先使用手动记录或开始计时。' })
+      void this.recheckLocationCapability(true)
+    } else {
+      this.setData({ locationAssistCapability: 'ready' })
+    }
     if (session) {
       // onHide stops sampling.  Advance the cursor before resuming so time
       // spent off this page cannot be silently counted as outdoor time.
       const paused = applyLocationFailure(session)
       writeOutdoorSession(paused)
       this.setData({
-        autoOutdoorEnabled: enabled,
+        autoOutdoorEnabled: apiPresent ? enabled : false,
         locationAssistActive: true,
         locationAssistMinutes: paused.accumulatedMinutes,
         locationAssistStatus: paused.phase === 'returning' ? '已回到起点范围，等待你确认' : '位置变化估算中（不判断室内/户外）',
@@ -262,7 +277,7 @@ Page({
       if (enabled) void this.resumeLocationStream(enabled)
       return
     }
-    this.setData({ autoOutdoorEnabled: enabled, locationAssistActive: false, locationAssistMinutes: 0, locationAssistStatus: '', locationAssistError: '', locationAssistStarting: false, locationAssistSaving: false })
+    if (!pending && apiPresent) this.setData({ autoOutdoorEnabled: enabled, locationAssistActive: false, locationAssistMinutes: 0, locationAssistStatus: '', locationAssistError: '', locationAssistStarting: false, locationAssistSaving: false, locationAssistCapability: 'ready' })
   },
 
   switchAutoOutdoor(e: any) {
@@ -287,6 +302,52 @@ Page({
       return
     }
     await this.startLocationAssist()
+  },
+
+  markLocationInterfacePending() {
+    wx.setStorageSync(LOCATION_INTERFACE_PENDING_KEY, true)
+    wx.removeStorageSync(AUTO_OUTDOOR_ENABLED_KEY)
+    this.setData({
+      autoOutdoorEnabled: false,
+      locationAssistCapability: 'unavailable',
+      locationAssistStatus: '',
+      locationAssistError: '自动记录服务正在开通中，请先使用手动记录或开始计时。',
+    })
+  },
+
+  async recheckLocationCapability(silent = false) {
+    if (this.data.locationAssistActive || this.locationStarting || this.locationResuming) return
+    if (typeof wx.startLocationUpdate !== 'function' || typeof wx.onLocationChange !== 'function') {
+      this.markLocationInterfacePending()
+      return
+    }
+    if (silent) {
+      const settings = await new Promise<any>((resolve) => wx.getSetting({ success: resolve, fail: () => resolve(null) }))
+      if (settings?.authSetting?.['scope.userLocation'] !== true) return
+    } else {
+      const allowed = await this.requestLocationPermission()
+      if (!allowed) return
+    }
+    this.setData({ locationAssistCapability: 'checking', locationAssistError: '正在检测自动记录服务…' })
+    const result = await this.beginLocationUpdates()
+    if (result.ok) {
+      const listenerReady = this.bindLocationListener()
+      this.stopLocationStream()
+      if (!listenerReady) {
+        this.markLocationInterfacePending()
+        return
+      }
+      wx.removeStorageSync(LOCATION_INTERFACE_PENDING_KEY)
+      this.setData({ locationAssistCapability: 'ready', locationAssistError: '' })
+      if (!silent) wx.showToast({ title: '自动记录服务已可用', icon: 'success' })
+      return
+    }
+    if (result.reason === 'interface') this.markLocationInterfacePending()
+    else this.setData({ locationAssistCapability: 'unavailable', locationAssistError: result.reason === 'permission' ? '定位权限尚未开启，请授权后重试，或使用手动记录。' : '自动记录暂时不可用，请稍后重试或使用手动记录。' })
+  },
+
+  retryLocationCapability() {
+    void this.recheckLocationCapability(false)
   },
 
   async disableAutoOutdoor() {
@@ -376,13 +437,17 @@ Page({
         this.setData({ locationAssistError: '暂时无法获取位置，已降级为手动记录或开始计时。', locationAssistStatus: '' })
         return
       }
-      const started = await this.beginLocationUpdates()
-      if (!this.pageVisible || !started) {
-        if (!this.pageVisible && started) {
+      const updateResult = await this.beginLocationUpdates()
+      if (!this.pageVisible || !updateResult.ok) {
+        if (!this.pageVisible && updateResult.ok) {
           try { if (typeof wx.stopLocationUpdate === 'function') wx.stopLocationUpdate() } catch (_) { /* ignore */ }
         }
         if (!this.pageVisible) return
-        this.setData({ locationAssistError: '连续定位暂不可用，已降级为手动记录或开始计时。', locationAssistStatus: '' })
+        if (updateResult.reason === 'interface') this.markLocationInterfacePending()
+        else {
+          wx.removeStorageSync(AUTO_OUTDOOR_ENABLED_KEY)
+          this.setData({ autoOutdoorEnabled: false, locationAssistCapability: 'unavailable', locationAssistError: updateResult.reason === 'permission' ? '定位权限尚未开启，请授权后重试，或使用手动记录。' : '自动记录暂时不可用，请稍后重试或使用手动记录。', locationAssistStatus: '' })
+        }
         return
       }
       const now = Date.now()
@@ -435,20 +500,18 @@ Page({
     })
   },
 
-  beginLocationUpdates(): Promise<boolean> {
+  beginLocationUpdates(): Promise<LocationUpdateResult> {
     return new Promise((resolve) => {
       try {
         wx.startLocationUpdate({
           type: 'wgs84',
-          success: () => resolve(true),
+          success: () => resolve({ ok: true }),
           fail: (error: any) => {
-            const message = String(error?.errMsg || '').toLowerCase()
-            if (message.includes('auth deny') || message.includes('authorize')) void this.requestLocationPermission()
-            resolve(false)
+            resolve({ ok: false, reason: classifyLocationUpdateFailure(error) })
           },
         })
       } catch (_) {
-        resolve(false)
+        resolve({ ok: false, reason: 'temporary' })
       }
     })
   },
@@ -463,13 +526,14 @@ Page({
     }
     this.locationResuming = true
     try {
-      const started = await this.beginLocationUpdates()
-      if (!this.pageVisible || !started) {
-        if (!this.pageVisible && started) {
+      const updateResult = await this.beginLocationUpdates()
+      if (!this.pageVisible || !updateResult.ok) {
+        if (!this.pageVisible && updateResult.ok) {
           try { if (typeof wx.stopLocationUpdate === 'function') wx.stopLocationUpdate() } catch (_) { /* ignore */ }
         }
         if (!this.pageVisible) return
-        this.setData({ locationAssistError: '连续定位暂不可用，请使用手动记录或开始计时。' })
+        if (updateResult.reason === 'interface') this.markLocationInterfacePending()
+        else this.setData({ locationAssistCapability: 'unavailable', locationAssistError: updateResult.reason === 'permission' ? '定位权限尚未开启，请授权后重试，或使用手动记录。' : '自动记录暂时不可用，请稍后重试或使用手动记录。' })
         return
       }
       if (!this.bindLocationListener()) this.setData({ locationAssistError: '连续定位暂不可用，请使用手动记录或开始计时。' })

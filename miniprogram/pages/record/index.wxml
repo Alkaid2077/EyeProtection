@@ -64,14 +64,18 @@
       <view class="auto-record-title">是否开启自动记录</view>
       <view class="auto-record-desc">开启后立即启动前台位置辅助，结束确认后才写入</view>
     </view>
-    <switch checked="{{autoOutdoorEnabled}}" color="#8fbf9f" bindchange="switchAutoOutdoor" aria-label="开启或关闭自动记录" />
+    <switch checked="{{autoOutdoorEnabled}}" disabled="{{locationAssistCapability !== 'ready'}}" color="#8fbf9f" bindchange="switchAutoOutdoor" aria-label="开启或关闭自动记录" />
   </view>
-  <view class="location-assist-card" wx:if="{{autoOutdoorEnabled || locationAssistActive}}">
+  <view class="location-assist-card" wx:if="{{autoOutdoorEnabled || locationAssistActive || locationAssistCapability !== 'ready'}}">
     <view class="location-assist-title">位置辅助记录</view>
     <view class="location-assist-desc" wx:if="{{locationAssistActive}}">已估算 {{locationAssistMinutes}} 分钟 · {{locationAssistStatus}}</view>
+    <view class="location-assist-desc" wx:elif="{{locationAssistCapability === 'unavailable'}}">自动记录当前不可用。请先使用上方的手动记录或开始计时；服务开放后会自动恢复检测。</view>
+    <view class="location-assist-desc" wx:elif="{{locationAssistCapability === 'checking'}}">正在检测自动记录服务，请稍候…</view>
     <view class="location-assist-desc" wx:else>只在当前记录页接收前台位置变化；不能可靠判断室内/户外，不会静默写入。</view>
     <view class="location-assist-error" wx:if="{{locationAssistError}}">{{locationAssistError}}</view>
-    <button wx:if="{{!locationAssistActive}}" class="location-assist-btn" loading="{{locationAssistStarting}}" disabled="{{locationAssistStarting}}" bindtap="startLocationAssist">开始位置辅助</button>
+    <button wx:if="{{!locationAssistActive && locationAssistCapability === 'unavailable'}}" class="location-assist-btn" bindtap="retryLocationCapability">重新检测</button>
+    <button wx:elif="{{!locationAssistActive && locationAssistCapability === 'checking'}}" class="location-assist-btn" loading="{{true}}" disabled="{{true}}">正在检测</button>
+    <button wx:elif="{{!locationAssistActive}}" class="location-assist-btn" loading="{{locationAssistStarting}}" disabled="{{locationAssistStarting}}" bindtap="startLocationAssist">开始位置辅助</button>
     <view wx:else class="location-assist-actions">
       <button class="location-assist-btn primary" loading="{{locationAssistSaving}}" disabled="{{locationAssistSaving}}" bindtap="endLocationAssist">结束并确认</button>
       <button class="location-assist-btn ghost" disabled="{{locationAssistSaving}}" bindtap="cancelLocationAssist">取消</button>
