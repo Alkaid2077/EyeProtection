@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import OutdoorLog, Profile
+from app.repositories.outdoor import deduplicated_outdoor_minutes
 from app.schemas.api import LeaderboardEntry, MonthlyBadge, MonthlyLeaderboard
 
 CHECKIN_MINUTES = 30
@@ -31,22 +32,29 @@ def month_end(target: date) -> date:
 
 
 def _checkin_days(db: Session, profile_ids: list[int], start: date, end: date) -> dict[int, int]:
-    """Return one count per profile after summing all logs for each calendar day."""
+    """Return check-in counts using the same de-duplicated daily totals as metrics."""
     if not profile_ids:
         return {}
     rows = db.execute(
-        select(OutdoorLog.profile_id, OutdoorLog.date, OutdoorLog.duration_minutes).where(
+        select(
+            OutdoorLog.profile_id,
+            OutdoorLog.date,
+            OutdoorLog.start_time,
+            OutdoorLog.end_time,
+            OutdoorLog.duration_minutes,
+        ).where(
             OutdoorLog.profile_id.in_(profile_ids),
             OutdoorLog.date >= start,
             OutdoorLog.date <= end,
         )
     )
-    daily: dict[tuple[int, date], int] = {}
-    for profile_id, logged_date, duration in rows:
+    daily: dict[tuple[int, date], list[tuple]] = {}
+    for profile_id, logged_date, start_time, end_time, duration in rows:
         key = (int(profile_id), logged_date)
-        daily[key] = daily.get(key, 0) + int(duration)
+        daily.setdefault(key, []).append((start_time, end_time, duration))
     counts = {profile_id: 0 for profile_id in profile_ids}
-    for (profile_id, _), total in daily.items():
+    for (profile_id, _), day_rows in daily.items():
+        total = deduplicated_outdoor_minutes(day_rows)
         if total >= CHECKIN_MINUTES:
             counts[profile_id] = counts.get(profile_id, 0) + 1
     return counts

@@ -3,17 +3,30 @@
 .who-endorsement { display: block; width: 100%; margin-top: 20rpx; border-radius: 16rpx; }
 
 /* 今日计划（固定户外时段联动） */
-.today-plans-section { margin-top: 32rpx; }
-.today-plan { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; margin-top: 16rpx; padding: 24rpx 26rpx; background: #fff; border: 2rpx solid #f0eee8; border-radius: 20rpx; }
+.today-plans-section { margin: 22rpx 0 28rpx; padding-top: 22rpx; border-top: 1rpx solid #f0eee8; }
+.today-plan-heading { color: #6b501d; font-size: 26rpx; font-weight: 600; }
+.plan-error { margin-top: 12rpx; padding: 12rpx 16rpx; border-radius: 10rpx; background: #fff1ec; color: #9b4b3c; font-size: 23rpx; line-height: 1.5; }
+.today-plan { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; margin-top: 14rpx; padding: 22rpx 24rpx; background: #fff; border: 2rpx solid #f0eee8; border-radius: 20rpx; }
 .today-plan.done { background: #f3f7f4; border-color: #d8e6dc; }
+.today-plan.coverage-existing { background: #fffaf0; border-color: #ead9b4; }
+.today-plan.coverage-partial { background: #fffaf0; border-color: #ead9b4; }
+.today-plan.coverage-unknown { background: #fffaf0; border-color: #ead9b4; }
+.today-plan.coverage-invalid { background: #fff5f1; border-color: #f0d2c9; }
+.today-plan.future { background: #faf9f5; }
 .today-plan-main { flex: 1; min-width: 0; }
 .today-plan-time { font-size: 29rpx; font-weight: 600; color: #252522; display: block; }
-.today-plan-state { margin-top: 4rpx; font-size: 23rpx; color: #77776f; display: block; }
+.today-plan-state { margin-top: 5rpx; font-size: 23rpx; line-height: 1.45; color: #77776f; display: block; }
+.coverage-existing .today-plan-state { color: #8a6b32; }
+.coverage-partial .today-plan-state { color: #8a6b32; }
+.coverage-unknown .today-plan-state { color: #8a6b32; }
+.future .today-plan-state { color: #77776f; }
+.coverage-invalid .today-plan-state { color: #9b4b3c; }
 .today-plan-actions { display: flex; align-items: center; gap: 12rpx; flex-shrink: 0; }
-.today-plan-edit { min-width: 72rpx; min-height: 56rpx; margin: 0; padding: 6rpx 8rpx; background: transparent; color: #6b501d; font-size: 23rpx; line-height: 1.4; display: flex; align-items: center; justify-content: center; }
+.today-plan-edit { min-width: 92rpx; min-height: 56rpx; margin: 0; padding: 6rpx 8rpx; background: transparent; color: #6b501d; font-size: 23rpx; line-height: 1.4; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
 .today-plan-edit::after { border: 0; }
 .today-plan-check { width: 48rpx; height: 48rpx; border-radius: 50%; border: 2rpx solid #cfc9ba; color: #fff; font-size: 28rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.today-plan.done .today-plan-check { background: #8fbf9f; border-color: #8fbf9f; }
+.today-plan-check.checked, .today-plan.done .today-plan-check { background: #8fbf9f; border-color: #8fbf9f; }
+.today-plan-check.disabled { background: #ead9b4; border-color: #ead9b4; color: #fff; }
 
 /* 今日护眼轨迹 */
 .eye-section { padding: 42rpx 0; border-bottom: 1rpx solid #ece9e0; }

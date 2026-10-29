@@ -1,17 +1,23 @@
-import { ensureAuth, getProfiles, warmup } from '../../services/api'
+import { ensureAuth, warmup } from '../../services/api'
+import { localDate } from '../../utils/date'
+
+const ONBOARDING_LAST_SHOWN_DATE_KEY = 'onboardingLastShownDate'
 
 Page({
   data: {
     ready: false,
     initFailed: false,
     initError: '',
-    profile: null as any,
-    avatarText: '',
-    birthYearLabel: '',
+    replayMode: false,
   },
   preparing: false,
+  replayMode: false,
 
-  onLoad() { void this.prepare() },
+  onLoad(options: any) {
+    this.replayMode = options?.replay === '1'
+    this.setData({ replayMode: this.replayMode, ready: this.replayMode })
+    if (!this.replayMode) void this.prepare()
+  },
   onReady() { if (!this.data.ready) void this.prepare() },
 
   async prepare() {
@@ -19,19 +25,9 @@ Page({
     this.preparing = true
     this.setData({ initFailed: false, initError: '' })
     try {
-      // 后台初始化: 鉴权 + 数据库探活 + 档案读取，完成前不放行主按钮。
+      // 后台初始化: 鉴权 + 数据库探活，完成前不放行主按钮。
       await ensureAuth()
       await warmup()
-      const profiles = await getProfiles()
-      const selectedId = Number(wx.getStorageSync('profileId'))
-      const profile = profiles.find((item: any) => item.id === selectedId) || profiles[0]
-      if (profile) {
-        this.setData({
-          profile,
-          avatarText: String(profile.nickname || '娃').slice(0, 1),
-          birthYearLabel: profile.birth_year ? `${profile.birth_year}年出生` : '',
-        })
-      }
       this.setData({ ready: true })
     } catch (error) {
       console.error('onboarding prepare failed', error)
@@ -46,7 +42,14 @@ Page({
       wx.showToast({ title: this.data.initError || '正在准备，请稍等', icon: 'none' })
       return
     }
+    // Keep the first-entry gate one-time per day. Replay is a presentation
+    // action only and must not advance the daily gate or require the API.
+    if (this.replayMode) {
+      wx.navigateBack({ delta: 1, fail: () => wx.switchTab({ url: '/pages/record/index' }) })
+      return
+    }
     wx.setStorageSync('onboardingDone', true)
+    wx.setStorageSync(ONBOARDING_LAST_SHOWN_DATE_KEY, localDate())
     wx.switchTab({ url: '/pages/record/index' })
   },
 })

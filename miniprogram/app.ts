@@ -1,6 +1,9 @@
 import { ensureAuth, warmup } from './services/api'
 import { getRuntimeConfig } from './config/runtime'
 import { autoFillPlansOnce } from './utils/outdoor-plan-auto-fill'
+import { localDate } from './utils/date'
+
+const ONBOARDING_LAST_SHOWN_DATE_KEY = 'onboardingLastShownDate'
 
 App({
   onLaunch() {
@@ -9,8 +12,10 @@ App({
       // 先完成 wx.cloud.init, 再触发 ensureAuth, 避免并发撞上未初始化的云环境
       wx.cloud?.init?.({ env: runtime.cloudEnvId, traceUser: true })
     }
-    // 首次启动(未看过开屏): 直接进开屏页, 由开屏页 onLoad 完成 ensureAuth + warmup
-    if (!wx.getStorageSync('onboardingDone')) {
+    // 首次启动或新的一天第一次进入: 展示一次完整开屏；同一天再次进入
+    // 直接进入主页。重播按钮使用 replay=1，不会修改这个日期门槛。
+    const needsOnboarding = !wx.getStorageSync('onboardingDone') || wx.getStorageSync(ONBOARDING_LAST_SHOWN_DATE_KEY) !== localDate()
+    if (needsOnboarding) {
       wx.reLaunch({ url: '/pages/onboarding/index' })
       this.checkUpdate()
       return

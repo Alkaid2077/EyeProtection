@@ -17,6 +17,15 @@ function toMinutes(hhmm: string): number {
   return hours * 60 + minutes
 }
 
+function shortTime(value: string): string {
+  const text = String(value || '')
+  return text.length >= 5 ? text.slice(0, 5) : text
+}
+
+function displayPlan(plan: OutdoorPlan): OutdoorPlan {
+  return { ...plan, start_time: shortTime(plan.start_time), end_time: shortTime(plan.end_time) }
+}
+
 Page({
   data: {
     loading: true,
@@ -45,7 +54,8 @@ Page({
         wx.redirectTo({ url: '/pages/profile/index' })
         return
       }
-      const plans = await getOutdoorPlans(profileId)
+      // API/旧数据可能带 HH:mm:ss；固定时段页面和后续编辑统一只展示、提交 HH:mm。
+      const plans = (await getOutdoorPlans(profileId)).map(displayPlan)
       this.setData({
         plans,
         weekdayPlans: plans.filter((p: OutdoorPlan) => p.weekday_group === 'weekday'),
@@ -106,7 +116,11 @@ Page({
 
   async save() {
     if (this.data.saving) return
-    const form = this.data.form
+    const form = {
+      ...this.data.form,
+      start_time: shortTime(this.data.form.start_time),
+      end_time: shortTime(this.data.form.end_time),
+    }
     if (!form.start_time || !form.end_time) {
       this.setData({ error: '请选择开始和结束时间' })
       return
@@ -152,6 +166,22 @@ Page({
   toggleEnabled(e: any) {
     const plan = this.data.plans.find((p: OutdoorPlan) => p.id === Number(e.currentTarget.dataset.id))
     if (!plan) return
+    if (!plan.enabled) {
+      const start = toMinutes(plan.start_time)
+      const end = toMinutes(plan.end_time)
+      const clash = this.data.plans.find((other: OutdoorPlan) =>
+        other.id !== plan.id &&
+        other.enabled &&
+        other.weekday_group === plan.weekday_group &&
+        start < toMinutes(other.end_time) &&
+        toMinutes(other.start_time) < end,
+      )
+      if (clash) {
+        this.setData({ error: `与已启用的 ${clash.start_time}–${clash.end_time} 时段重叠，请先调整或停用原时段` })
+        return
+      }
+    }
+    this.setData({ error: '' })
     void updateOutdoorPlan(plan.id, { enabled: !plan.enabled })
       .then(() => this.load())
       .catch((error) => this.setData({ error: (error as Error).message }))

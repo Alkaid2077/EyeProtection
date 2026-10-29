@@ -1,17 +1,18 @@
 .group { margin-top: 36rpx; }
 .group-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
-.group-title { font-size: 30rpx; font-weight: 600; color: #2d2a26; }
-.add-btn { min-height: 64rpx; margin: 0; padding: 6rpx 22rpx; background: #e5f1e8; color: #52745c; font-size: 24rpx; border-radius: 999rpx; }
+.group-title { flex: 1; min-width: 0; font-size: 30rpx; font-weight: 600; line-height: 1.4; color: #2d2a26; }
+.add-btn { flex-shrink: 0; min-height: 64rpx; margin: 0; padding: 6rpx 22rpx; background: #e5f1e8; color: #52745c; font-size: 24rpx; border-radius: 999rpx; }
 .add-btn::after { border: 0; }
 
 .empty-tip { margin: 18rpx 0; font-size: 25rpx; }
 
-.plan-row { display: flex; align-items: center; gap: 18rpx; margin-top: 18rpx; padding: 22rpx 24rpx; background: #faf9f5; border-radius: 20rpx; }
+.plan-row { display: grid; grid-template-columns: minmax(0, 1fr) 92rpx 100rpx; align-items: center; column-gap: 12rpx; margin-top: 18rpx; padding: 22rpx 24rpx; background: #faf9f5; border-radius: 20rpx; }
 .plan-row.disabled { opacity: 0.6; }
-.plan-main { flex: 1; min-width: 0; }
-.plan-time { font-size: 30rpx; font-weight: 600; color: #2d2a26; }
+.plan-main { min-width: 0; padding: 4rpx 0; }
+.plan-time { font-size: 30rpx; font-weight: 600; line-height: 1.35; color: #2d2a26; white-space: nowrap; }
 .plan-state { margin-top: 6rpx; font-size: 23rpx; color: #77776f; }
-.row-action { min-width: 96rpx; min-height: 64rpx; margin: 0; padding: 6rpx 12rpx; background: transparent; font-size: 23rpx; }
+.plan-toggle { display: flex; align-items: center; justify-content: center; min-height: 64rpx; }
+.row-action { width: 100rpx; min-height: 64rpx; margin: 0; padding: 6rpx 8rpx; background: transparent; font-size: 23rpx; line-height: 1.4; }
 .row-action::after { border: 0; }
 .row-action.danger { color: #8f5148; }
 

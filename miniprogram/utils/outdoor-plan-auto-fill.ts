@@ -3,6 +3,8 @@
 // 补一条 source='auto_plan' 的户外记录。用户可到今日页/往期记录删改。
 import { createOutdoorLog, getOutdoorLogs, getOutdoorPlans } from '../services/api'
 import { localDate } from './date'
+import { readOutdoorSession } from './outdoor-session'
+import { readTimerState } from './timer'
 
 let inflight = false
 
@@ -27,6 +29,30 @@ export function timeIntervalsOverlap(startA: number, endA: number, startB: numbe
   return startA < endB && startB < endA
 }
 
+export type TimeIntervalCoverage = 'none' | 'partial' | 'full'
+
+/** Classify whether a timed log fully satisfies or only intersects a plan. */
+export function classifyTimeIntervalCoverage(startA: number, endA: number, startB: number, endB: number): TimeIntervalCoverage {
+  if (!timeIntervalsOverlap(startA, endA, startB, endB)) return 'none'
+  return startA <= startB && endA >= endB ? 'full' : 'partial'
+}
+
+/** Return true when the union of valid intervals covers the whole target. */
+export function timeIntervalsCoverRange(intervals: Array<[number, number]>, targetStart: number, targetEnd: number): boolean {
+  if (![targetStart, targetEnd].every(Number.isFinite) || targetEnd <= targetStart) return false
+  let cursor = targetStart
+  const ranges = intervals
+    .filter(([start, end]) => Number.isFinite(start) && Number.isFinite(end) && end > start && end > targetStart && start < targetEnd)
+    .map(([start, end]) => [Math.max(start, targetStart), Math.min(end, targetEnd)] as [number, number])
+    .sort((a, b) => a[0] - b[0])
+  for (const [start, end] of ranges) {
+    if (start > cursor) return false
+    cursor = Math.max(cursor, end)
+    if (cursor >= targetEnd) return true
+  }
+  return false
+}
+
 /** Only an auto-filled row is safe to remove from the plan checkbox action. */
 export function isAutoPlanLogSource(source: unknown): boolean {
   return source === 'auto_plan'
@@ -41,6 +67,12 @@ export async function autoFillPlansOnce(): Promise<void> {
   if (inflight) return
   const profileId = Number(wx.getStorageSync('profileId'))
   if (!profileId) return
+  // A foreground location session or timer may later create a real row for
+  // the same period.  Defer plan filling until that session is confirmed or
+  // cancelled so the estimate cannot race the real record.
+  const outdoorSession = readOutdoorSession()
+  const timerState = readTimerState()
+  if (outdoorSession?.profileId === profileId || timerState?.profileId === profileId) return
   const date = localDate()
   const dayMark = `autoPlanRun:${profileId}:${date}`
   if (wx.getStorageSync(dayMark)) return
@@ -64,7 +96,7 @@ export async function autoFillPlansOnce(): Promise<void> {
     let failed = false
     // 有无起止时间的记录时无法安全判断时段重叠，先延期到用户修改/删除后
     // 再由下一次打开重试，不能把当天标记成“已完成”。
-    const deferred = hasUntimedLog
+    let deferred = hasUntimedLog
 
     for (const plan of plans) {
       try {
@@ -76,16 +108,24 @@ export async function autoFillPlansOnce(): Promise<void> {
         const markKey = `autoPlanFilled:${profileId}:${date}:${plan.id}`
         if (wx.getStorageSync(markKey)) continue
         if (hasUntimedLog) continue
-        // A timed log from any source covers the plan when the actual ranges
-        // overlap.  Do not use a fuzzy start-time window: it both misses real
-        // overlaps and incorrectly suppresses adjacent slots.
-        const overlapped = consideredLogs.some((log) => {
+        // Only a log that fully contains the planned range satisfies it. A
+        // partial intersection is deferred for user review; creating another
+        // row would double-count the shared minutes.
+        let hasPartialConflict = false
+        const ranges: Array<[number, number]> = []
+        consideredLogs.forEach((log) => {
           const ls = log.start_time ? toMinutes(log.start_time) : null
           const le = log.end_time ? toMinutes(log.end_time) : null
-          if (ls === null || le === null) return false
-          return timeIntervalsOverlap(ls, le, start, end)
+          if (ls === null || le === null) return
+          const coverage = classifyTimeIntervalCoverage(ls, le, start, end)
+          if (coverage === 'partial') hasPartialConflict = true
+          if (coverage !== 'none') ranges.push([ls, le])
         })
-        if (overlapped) continue
+        const coveredByUnion = timeIntervalsCoverRange(ranges, start, end)
+        if (coveredByUnion || hasPartialConflict) {
+          if (!coveredByUnion) deferred = true
+          continue
+        }
         await createOutdoorLog({
           profile_id: profileId,
           date,

@@ -240,6 +240,10 @@ Page({
     }
     openProfileSwitcher('/pages/record/index')
   },
+  replayOnboarding() {
+    if (this.data.bootstrapping) return
+    wx.navigateTo({ url: '/pages/onboarding/index?replay=1' })
+  },
   openManual() { wx.navigateTo({ url: '/pages/manual-log/index' }) },
   openTimer() { wx.navigateTo({ url: '/pages/timer/index' }) },
 

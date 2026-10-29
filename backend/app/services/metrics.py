@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.timeutil import shanghai_today
 from app.models import OutdoorLog, Profile
-from app.repositories.outdoor import daily_total
+from app.repositories.outdoor import daily_total, deduplicated_outdoor_minutes
 from app.schemas.api import DailyMetrics, PeriodMetrics
 
 CHECKIN_MINUTES = 30
@@ -52,14 +52,14 @@ def previous_period_bounds(period_type: PeriodType, start: date) -> tuple[date, 
 
 def _daily_totals(db: Session, profile_id: int, start: date, end: date) -> dict[date, int]:
     rows = db.execute(
-        select(OutdoorLog.date, OutdoorLog.duration_minutes)
+        select(OutdoorLog.date, OutdoorLog.start_time, OutdoorLog.end_time, OutdoorLog.duration_minutes)
         .where(OutdoorLog.profile_id == profile_id, OutdoorLog.date >= start, OutdoorLog.date <= end)
         .order_by(OutdoorLog.date)
     )
-    totals: dict[date, int] = {}
-    for logged_date, duration in rows:
-        totals[logged_date] = totals.get(logged_date, 0) + int(duration)
-    return totals
+    grouped: dict[date, list[tuple]] = {}
+    for logged_date, start_time, end_time, duration in rows:
+        grouped.setdefault(logged_date, []).append((start_time, end_time, duration))
+    return {logged_date: deduplicated_outdoor_minutes(day_rows) for logged_date, day_rows in grouped.items()}
 
 
 def _longest_streak(checkin_dates: set[date]) -> int:

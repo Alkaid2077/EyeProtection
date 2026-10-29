@@ -1,6 +1,7 @@
 <view class="splash">
-  <image class="splash-bg" src="/assets/splash-intro.jpg" mode="aspectFill"></image>
+  <image class="splash-bg" src="/assets/splash-intro.jpg" mode="aspectFit"></image>
 
+  <!-- 素材已经包含产品介绍、孩子插画和背书；档案 chip 与按钮分列在顶部留白处。 -->
   <view class="profile-chip" wx:if="{{profile}}">
     <view class="profile-avatar">{{avatarText}}</view>
     <view class="profile-info">
@@ -8,14 +9,11 @@
       <view class="profile-birth" wx:if="{{birthYearLabel}}">{{birthYearLabel}}</view>
     </view>
   </view>
-
-  <view class="boot-hint" wx:if="{{!ready && !initFailed}}">正在准备，请稍等…</view>
-  <view class="boot-hint failed" wx:elif="{{initFailed}}">{{initError}} 可点击下方按钮重试。</view>
-
-  <view class="bottom-area">
-    <button wx:if="{{ready}}" class="start-btn" bindtap="start">开始使用</button>
-    <button wx:elif="{{initFailed}}" class="start-btn retry-btn" bindtap="prepare">重试初始化</button>
-    <button wx:else class="start-btn disabled-btn" disabled>正在准备…</button>
-    <view class="slogan">记录是许愿 · 陪伴是答案</view>
+  <button wx:if="{{ready}}" class="start-btn" bindtap="start">开始使用</button>
+  <button wx:elif="{{initFailed}}" class="start-btn retry-btn" bindtap="prepare">重试初始化</button>
+  <button wx:else class="start-btn disabled-btn" disabled>准备中…</button>
+  <view class="cover-status" wx:if="{{!ready || initFailed}}">
+    <view class="boot-hint" wx:if="{{!ready && !initFailed}}">正在准备，请稍等…</view>
+    <view class="boot-hint failed" wx:elif="{{initFailed}}">{{initError}} 可点击右上角按钮重试。</view>
   </view>
 </view>

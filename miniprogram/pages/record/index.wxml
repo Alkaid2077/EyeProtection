@@ -5,10 +5,13 @@
   </view>
   <view class="profile-selector">
     <view class="profile-name-module"><text>{{profile.nickname || '加载中…'}}</text></view>
-    <button class="profile-switch-module" bindtap="openProfiles" aria-label="切换儿童档案">
-      <text>切换档案</text>
-      <view class="chevron"></view>
-    </button>
+    <view class="profile-actions">
+      <button class="profile-switch-module" bindtap="openProfiles" aria-label="切换儿童档案">
+        <text>切换档案</text>
+        <view class="chevron"></view>
+      </button>
+      <button class="profile-replay-module" bindtap="replayOnboarding" aria-label="重播开屏介绍">重播封面</button>
+    </view>
   </view>
   <view class="goal-summary {{goalCompleted ? 'goal-complete' : ''}}">
     <view class="goal-label">{{bootstrapping ? '正在加载今日记录…' : goalLabel}}</view>

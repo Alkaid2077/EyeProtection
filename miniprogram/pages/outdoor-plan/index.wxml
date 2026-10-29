@@ -1,6 +1,6 @@
 <view class="page">
   <view class="heading">固定户外时段</view>
-  <view class="muted">按工作日、周末安排每天的户外时间；下次打开小程序时，会补记已经结束且没有重叠记录的时段，可随时删改。单条失败会留待下次打开重试。</view>
+  <view class="muted">按工作日、周末安排每天的户外时间；当天结束后再次进入小程序时，会补记已结束且没有重叠记录的时段，可随时删改。不会后台自动计时，单条失败会留待当天再次打开重试。</view>
 
   <view class="group" wx:for="{{[{key:'weekday',title:'工作日（周一至周五）',list:weekdayPlans},{key:'weekend',title:'周末（周六周日）',list:weekendPlans}]}}" wx:key="key">
     <view class="group-head">
@@ -15,7 +15,7 @@
         <view class="plan-time">{{plan.start_time}} – {{plan.end_time}}</view>
         <view class="plan-state">{{plan.enabled ? '已启用' : '已停用'}}</view>
       </view>
-      <switch checked="{{plan.enabled}}" color="#8fbf9f" data-id="{{plan.id}}" bindchange="toggleEnabled" />
+      <view class="plan-toggle"><switch checked="{{plan.enabled}}" color="#8fbf9f" data-id="{{plan.id}}" bindchange="toggleEnabled" /></view>
       <button class="row-action danger" data-id="{{plan.id}}" catchtap="remove">删除</button>
     </view>
   </view>

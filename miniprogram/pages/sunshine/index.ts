@@ -4,7 +4,7 @@ import { openProfileSwitcher } from '../../utils/profile-navigation'
 import { localDate } from '../../utils/date'
 import { getWeatherLocation } from '../../utils/location'
 import { readWeatherRecommendationCache, writeWeatherRecommendationCache } from '../../utils/weather-recommendation-cache'
-import { isAutoPlanLogSource, timeIntervalsOverlap, toMinutes } from '../../utils/outdoor-plan-auto-fill'
+import { classifyTimeIntervalCoverage, isAutoPlanLogSource, timeIntervalsCoverRange, toMinutes } from '../../utils/outdoor-plan-auto-fill'
 import { readOutdoorSession } from '../../utils/outdoor-session'
 
 interface DisplaySlot extends RecommendationSlot {
@@ -28,11 +28,20 @@ interface EyeCareTaskView {
   logId: number
 }
 
+type TodayPlanCoverage = 'none' | 'auto_plan' | 'existing' | 'partial' | 'unknown' | 'invalid'
+
 interface TodayPlanView {
   id: number
   label: string
+  start_time: string
+  end_time: string
   done: boolean
   logId: number
+  logCount: number
+  canToggle: boolean
+  coverage: TodayPlanCoverage
+  stateText: string
+  actionText: string
 }
 
 const EYE_CARE_TASKS: Array<{ task_key: EyeCareTaskKey; title: string; desc: string; icon: string }> = [
@@ -61,6 +70,7 @@ Page({
     loading: false,
     bootstrapping: true,
     error: '',
+    planError: '',
     profile: null as Profile | null,
     recommendation: null as WeatherRecommendation | null,
     progressPercent: 0,
@@ -73,13 +83,14 @@ Page({
     eyeCareScore: 0,
     // 今日知识小卡片
     knowledgeCard: null as KnowledgeCard | null,
+    savingPlanId: 0,
   },
   onShow() {
     void this.load()
   },
 
   async load() {
-    this.setData({ error: '' })
+    this.setData({ error: '', planError: '' })
     try {
       const profiles = await getProfiles()
       if (!profiles.length) {
@@ -168,18 +179,73 @@ Page({
       const today = localDate()
       const logs = await getOutdoorLogs(profileId)
       const todayLogs = logs.filter((log) => log.date === today)
+      const hasUntimedTodayLog = todayLogs.some((log) => !log.start_time || !log.end_time)
       const views: TodayPlanView[] = todayPlans.map((plan) => {
-        const planStart = toMinutes(plan.start_time)
-        const planEnd = toMinutes(plan.end_time)
-        const overlap = todayLogs.find((log) => {
-          if (!log.start_time || !log.end_time) return false
-          return timeIntervalsOverlap(toMinutes(log.start_time), toMinutes(log.end_time), planStart, planEnd)
-        })
+        const startTime = shortTime(plan.start_time)
+        const endTime = shortTime(plan.end_time)
+        const planStart = toMinutes(startTime)
+        const planEnd = toMinutes(endTime)
+        const validRange = Number.isFinite(planStart) && Number.isFinite(planEnd) && planEnd > planStart
+        const now = new Date()
+        const nowMinutes = now.getHours() * 60 + now.getMinutes()
+        const matchItems = validRange ? todayLogs
+          .map((log) => {
+            if (!log.start_time || !log.end_time) return false
+            const coverage = classifyTimeIntervalCoverage(toMinutes(log.start_time), toMinutes(log.end_time), planStart, planEnd)
+            return coverage === 'none' ? false : { log, coverage }
+          })
+          .filter((item): item is { log: typeof todayLogs[number]; coverage: 'partial' | 'full' } => !!item)
+          // Prefer a full user-created record, then a full auto-plan record,
+          // and only then expose a partial conflict for manual correction.
+          .sort((a, b) => {
+            const rank = (item: { log: typeof todayLogs[number]; coverage: 'partial' | 'full' }) => item.coverage === 'full' ? (isAutoPlanLogSource(item.log.source) ? 1 : 0) : 2
+            return rank(a) - rank(b)
+          }) : []
+        const overlap = matchItems[0]?.log
+        const coveredByUnion = validRange && timeIntervalsCoverRange(
+          matchItems.map((item) => [toMinutes(item.log.start_time as string), toMinutes(item.log.end_time as string)]),
+          planStart,
+          planEnd,
+        )
+        const canToggle = !hasUntimedTodayLog && validRange && (coveredByUnion || nowMinutes >= planEnd)
+        const coverage: TodayPlanCoverage = !validRange
+          ? 'invalid'
+          : hasUntimedTodayLog
+            ? 'unknown'
+            : !matchItems.length
+              ? 'none'
+              : !coveredByUnion
+                ? 'partial'
+                : matchItems.length === 1 && isAutoPlanLogSource(matchItems[0].log.source) && matchItems[0].coverage === 'full'
+                  ? 'auto_plan'
+                  : 'existing'
+        const done = !hasUntimedTodayLog && coveredByUnion
+        const stateText = coverage === 'invalid'
+          ? '时间无效 · 请编辑这个计划'
+          : coverage === 'unknown'
+            ? '已有未填时段记录 · 先补时间或确认'
+            : coverage === 'existing'
+              ? '已有记录覆盖 · 保留原记录'
+              : coverage === 'partial'
+                ? '已有记录部分覆盖 · 请编辑记录确认'
+                : coverage === 'auto_plan'
+                  ? '已按计划记录 · 可编辑'
+                  : canToggle ? '计划时段 · 点击勾选保存' : '计划时段 · 结束后可勾选保存'
         return {
           id: plan.id,
-          label: `${plan.start_time.slice(0, 5)} – ${plan.end_time.slice(0, 5)}`,
-          done: !!overlap,
-          logId: overlap?.id || 0,
+          label: `${startTime} – ${endTime}`,
+          start_time: startTime,
+          end_time: endTime,
+          done,
+          logId: matchItems.length === 1 ? matchItems[0].log.id : 0,
+          // Untimed records are not in matchItems, but still make a one-tap
+          // auto-plan unsafe. Count a synthetic row so “查看记录” opens the
+          // history page instead of falling through to plan editing.
+          logCount: hasUntimedTodayLog ? matchItems.length + 1 : matchItems.length,
+          canToggle,
+          coverage,
+          stateText,
+          actionText: hasUntimedTodayLog || matchItems.length > 1 ? '查看记录' : overlap ? '改记录' : '改计划',
         }
       })
       this.setData({ todayPlans: views })
@@ -191,31 +257,28 @@ Page({
   async togglePlan(e: any) {
     const id = Number(e.currentTarget.dataset.id)
     const plan = this.data.todayPlans.find((p: TodayPlanView) => p.id === id)
-    if (!plan) return
+    if (!plan || this.data.savingPlanId === id || !plan.canToggle || plan.coverage === 'existing' || plan.coverage === 'partial' || plan.coverage === 'unknown' || plan.coverage === 'invalid') return
     const profileId = Number(wx.getStorageSync('profileId'))
+    this.setData({ savingPlanId: id, planError: '' })
     try {
       if (plan.done && plan.logId) {
         const logs = await getOutdoorLogs(profileId)
         const covered = logs.find((log) => log.id === plan.logId)
-        // A manual/timer/voice record may cover a plan, but completing the
-        // plan must never delete that user-created record.
-        if (!covered || !isAutoPlanLogSource(covered.source)) {
-          wx.showToast({ title: '已有记录覆盖此时段，未删除；可到户外记录中编辑', icon: 'none' })
-          return
-        }
+        // A manual/timer/voice record may cover a plan, but the plan checkbox
+        // must never delete that user-created record. The row is visibly
+        // disabled for this state, so this is only a race-condition guard.
+        if (!covered || !isAutoPlanLogSource(covered.source)) return
         await deleteOutdoorLog(plan.logId)
       } else if (!plan.done) {
-        const [start, end] = plan.label.split(' – ')
-        const minutes = diffMinutes(start, end)
+        const minutes = diffMinutes(plan.start_time, plan.end_time)
         if (minutes <= 0) {
-          wx.showToast({ title: '时段无效，请到设置中检查', icon: 'none' })
           return
         }
         await createOutdoorLog({
           profile_id: profileId,
           date: localDate(),
-          start_time: start,
-          end_time: end,
+          start_time: plan.start_time,
+          end_time: plan.end_time,
           duration_minutes: minutes,
           location_text: '固定时段',
           activity_type: null,
@@ -226,14 +289,21 @@ Page({
       await this.loadTodayLogs(profileId)
       void this.load()
     } catch (error) {
-      wx.showToast({ title: (error as Error).message || '操作失败，请重试', icon: 'none' })
+      this.setData({ planError: (error as Error).message || '计划保存失败，请稍后重试' })
+    } finally {
+      this.setData({ savingPlanId: 0 })
     }
   },
 
   editPlan(e: any) {
     const planId = Number(e.currentTarget.dataset.id)
     const logId = Number(e.currentTarget.dataset.logId)
-    if (logId) {
+    const plan = this.data.todayPlans.find((item: TodayPlanView) => item.id === planId)
+    if (plan?.coverage === 'unknown' || (plan?.logCount && plan.logCount > 1)) {
+      wx.navigateTo({ url: '/pages/outdoor-history/index' })
+      return
+    }
+    if (logId && plan?.coverage !== 'invalid') {
       wx.navigateTo({ url: `/pages/outdoor-history/index?edit=${logId}` })
       return
     }
