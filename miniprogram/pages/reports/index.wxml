@@ -14,8 +14,17 @@
   </view>
 
   <view class="tabs" role="tablist" aria-label="报告周期">
-    <button class="tab {{activeTab === 'week' ? 'active' : ''}}" data-tab="week" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'week'}}" aria-label="查看周报"><text>本周</text></button>
-    <button class="tab {{activeTab === 'month' ? 'active' : ''}}" data-tab="month" bindtap="selectTab" role="tab" aria-selected="{{activeTab === 'month'}}" aria-label="查看月报"><text>本月</text></button>
+    <button class="tab {{activeTab === 'week' ? 'active' : ''}}" data-tab="week" bindtap="selectTab" disabled="{{changingPeriod}}" role="tab" aria-selected="{{activeTab === 'week'}}" aria-label="查看周报"><text>本周</text></button>
+    <button class="tab {{activeTab === 'month' ? 'active' : ''}}" data-tab="month" bindtap="selectTab" disabled="{{changingPeriod}}" role="tab" aria-selected="{{activeTab === 'month'}}" aria-label="查看月报"><text>本月</text></button>
+  </view>
+
+  <view class="period-nav" wx:if="{{activeReport}}" aria-label="切换统计周期">
+    <button class="period-arrow" data-direction="-1" bindtap="changePeriod" disabled="{{changingPeriod}}" aria-label="查看上一{{activeTab === 'week' ? '周' : '月'}}">‹</button>
+    <view class="period-nav-center">
+      <view class="period-nav-label">{{periodLabel}}</view>
+      <view class="period-nav-status" wx:if="{{changingPeriod}}">正在加载…</view>
+    </view>
+    <button class="period-arrow" data-direction="1" bindtap="changePeriod" disabled="{{changingPeriod || !canGoNext}}" aria-label="查看下一{{activeTab === 'week' ? '周' : '月'}}">›</button>
   </view>
 
   <!-- 周报/月报 -->
@@ -44,10 +53,10 @@
 
     <!-- 周趋势折线图 -->
     <view class="chart-card" wx:if="{{activeTab === 'week' && weeklyTrendPoints.length >= 2}}">
-      <view class="card-title">本周趋势</view>
+      <view class="card-title">{{periodLabel}}趋势</view>
       <canvas id="weekly-trend" class="trend-canvas" canvas-id="weekly-trend"></canvas>
     </view>
-    <view class="empty-note" wx:if="{{activeTab === 'week' && weeklyTrendPoints.length === 0}}">本周还没有户外记录</view>
+    <view class="empty-note" wx:if="{{activeTab === 'week' && weeklyTrendPoints.length === 0}}">这个周期还没有户外记录</view>
 
     <!-- 月度热力图 -->
     <view class="heatmap-card" wx:if="{{activeTab === 'month' && heatmapDays.length}}">

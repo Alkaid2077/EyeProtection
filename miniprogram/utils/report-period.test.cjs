@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict')
+const { formatReportPeriodLabel, isCurrentReportPeriod, shiftReportTarget } = require('../../.timer-test-build/utils/report-period.js')
+
+assert.equal(isCurrentReportPeriod('week', '2026-11-09', '2026-11-10'), true)
+assert.equal(isCurrentReportPeriod('week', '2026-11-08', '2026-11-10'), false)
+assert.equal(shiftReportTarget('week', '2026-11-10', -1, '2026-11-10'), '2026-11-02')
+assert.equal(shiftReportTarget('week', '2026-11-02', 1, '2026-11-10'), '2026-11-10')
+assert.equal(shiftReportTarget('month', '2026-11-10', -1, '2026-11-10'), '2026-10-01')
+assert.equal(shiftReportTarget('month', '2026-10-01', 1, '2026-11-10'), '2026-11-10')
+assert.equal(shiftReportTarget('month', '2026-01-12', -1, '2026-11-10'), '2025-12-01')
+assert.equal(isCurrentReportPeriod('week', '2026-11-15', '2026-11-10'), true, '同一自然周内的日期都属于本周')
+assert.equal(formatReportPeriodLabel('week', '2026-11-09', '2026-11-15', true), '本周 · 11月9日—11月15日')
+assert.equal(formatReportPeriodLabel('month', '2026-10-01', '2026-10-31', false), '2026年10月')
+
+console.log('report period tests passed')

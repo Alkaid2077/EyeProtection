@@ -2,6 +2,7 @@ import { downloadReportAudio, getOutdoorLogs, getPeriodReport, getProfiles } fro
 import type { OutdoorLog, PeriodReport, Profile, ReportPeriod } from '../../types/models'
 import { localDate } from '../../utils/date'
 import { openProfileSwitcher } from '../../utils/profile-navigation'
+import { formatReportPeriodLabel, isCurrentReportPeriod, shiftReportTarget } from '../../utils/report-period'
 
 type ReportTab = ReportPeriod
 
@@ -64,6 +65,11 @@ Page({
     trendPoints: [] as { date: string; minutes: number; future?: boolean }[],
     weeklyTrendPoints: [] as { date: string; minutes: number; future?: boolean }[],
     timeDistribution: [] as { hour: string; minutes: number; height: number }[],
+    weekTargetDate: localDate(),
+    monthTargetDate: localDate(),
+    periodLabel: '',
+    canGoNext: false,
+    changingPeriod: false,
   },
   audio: null as any,
 
@@ -82,8 +88,17 @@ Page({
       const selectedId = Number(wx.getStorageSync('profileId'))
       const profile = profiles.find((item) => item.id === selectedId) || profiles[0]
       wx.setStorageSync('profileId', profile.id)
-      this.setData({ profile, weekly: null, monthly: null, activeReport: null, comparisonText: '' })
-      await this.fetchReport(this.data.activeTab, profile.id, localDate())
+      const today = localDate()
+      this.setData({
+        profile,
+        weekly: null,
+        monthly: null,
+        activeReport: null,
+        comparisonText: '',
+        weekTargetDate: today,
+        monthTargetDate: today,
+      })
+      await this.fetchReport(this.data.activeTab, profile.id, today)
     } catch (error) {
       this.setData({ error: (error as Error).message })
     } finally {
@@ -94,20 +109,12 @@ Page({
   async selectTab(event: any) {
     const tab = event.currentTarget.dataset.tab as ReportTab
     this.destroyAudio()
-    const cached = this.data[tab === 'week' ? 'weekly' : 'monthly']
-    if (cached) {
-      this.setData({
-        activeTab: tab,
-        activeReport: cached,
-        comparisonText: comparisonText(cached, tab),
-      }, () => this.redrawActiveCanvas(tab))
-      return
-    }
     const profile = this.data.profile as Profile | null
     if (!profile) return
+    const targetDate = tab === 'week' ? this.data.weekTargetDate : this.data.monthTargetDate
     this.setData({ activeTab: tab, loading: true, error: '' })
     try {
-      await this.fetchReport(tab, profile.id, localDate())
+      await this.fetchReport(tab, profile.id, targetDate)
     } catch (error) {
       this.setData({ error: (error as Error).message })
     } finally {
@@ -134,10 +141,17 @@ Page({
       weekday_average_minutes: Math.round(report.weekday_average_minutes),
       weekend_average_minutes: Math.round(report.weekend_average_minutes),
     }
-    this.setData({ [key]: normalized, activeReport: normalized, comparisonText: comparisonText(normalized, tab) })
+    const current = isCurrentReportPeriod(tab, targetDate, localDate())
+    this.setData({
+      [key]: normalized,
+      activeReport: normalized,
+      comparisonText: comparisonText(normalized, tab),
+      periodLabel: formatReportPeriodLabel(tab, normalized.start_date, normalized.end_date, current),
+      canGoNext: !current,
+    })
 
     if (tab === 'week') {
-      await this.loadWeeklyTrend(profileId)
+      await this.loadWeeklyTrend(profileId, normalized.start_date, normalized.end_date)
     } else if (tab === 'month') {
       await this.loadMonthlyDetail(profileId, normalized.start_date, normalized.end_date)
     }
@@ -163,30 +177,17 @@ Page({
     }
   },
 
-  async loadWeeklyTrend(profileId: number) {
+  async loadWeeklyTrend(profileId: number, startDate: string, endDate: string) {
     try {
       const logs = await getOutdoorLogs(profileId)
-      const today = new Date()
-      // 周一为一周起点: getDay() 周日=0、周一=1 … 周六=6;
-      // (getDay()+6)%7 把周日映射成 6(回退6天到上周一), 其余日映射成 getDay()-1。
-      // 手算验证:
-      //   2026-10-25 周日 → (0+6)%7=6 → 起点 10-19(周一), 区间 10-19~10-25(本周日)
-      //   2026-10-26 周一 → (1+6)%7=0 → 起点 10-26(周一), 区间 10-26~11-01(本周日)
-      const weekStart = new Date(today)
-      weekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7))
-      weekStart.setHours(0, 0, 0, 0)
-      const weekEnd = new Date(weekStart)
-      weekEnd.setDate(weekStart.getDate() + 6)
-      // 区间终点取本周日与今天的较早者: 今天是周中时不纳入未来日期, 周日当天也不会把起点推到下周一
-      const rangeEnd = today.getTime() < weekEnd.getTime() ? today : weekEnd
-      // 用零填充 ISO 日期串比较, 避开 new Date('YYYY-MM-DD') 的 UTC/本地时区解析差
-      const toDateStr = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-      const weekStartStr = toDateStr(weekStart)
-      const rangeEndStr = toDateStr(rangeEnd)
+      const [year, month, day] = startDate.split('-').map(Number)
+      const weekStart = new Date(year, month - 1, day)
+      const currentPeriod = isCurrentReportPeriod('week', startDate, localDate())
+      const rangeEndStr = currentPeriod && localDate() < endDate ? localDate() : endDate
 
       const byDate: Record<string, number> = {}
       logs.forEach((log) => {
-        if (log.date >= weekStartStr && log.date <= rangeEndStr) {
+        if (log.date >= startDate && log.date <= rangeEndStr) {
           byDate[log.date] = (byDate[log.date] || 0) + (log.duration_minutes || 0)
         }
       })
@@ -203,6 +204,28 @@ Page({
       this.setData({ weeklyTrendPoints: points }, () => this.drawWeeklyTrend())
     } catch (e) {
       console.error('weekly_trend_load_failed', e)
+    }
+  },
+
+  async changePeriod(event: any) {
+    if (this.data.changingPeriod) return
+    const direction = Number(event.currentTarget.dataset.direction) as -1 | 1
+    if (direction === 1 && !this.data.canGoNext) return
+    const profile = this.data.profile as Profile | null
+    if (!profile) return
+    const tab = this.data.activeTab
+    const key = tab === 'week' ? 'weekTargetDate' : 'monthTargetDate'
+    const previousTarget = this.data[key]
+    const nextTarget = shiftReportTarget(tab, previousTarget, direction, localDate())
+    this.destroyAudio()
+    this.setData({ changingPeriod: true, error: '', [key]: nextTarget })
+    try {
+      await this.fetchReport(tab, profile.id, nextTarget)
+    } catch (error) {
+      this.setData({ [key]: previousTarget })
+      wx.showToast({ title: (error as Error).message || '该周期读取失败，请重试', icon: 'none' })
+    } finally {
+      this.setData({ changingPeriod: false })
     }
   },
 
@@ -412,7 +435,8 @@ Page({
     if (this.audio && this.data.audioState === 'paused') { this.audio.play(); this.setData({ audioState: 'playing' }); return }
     this.setData({ audioState: 'loading' })
     try {
-      const filePath = await downloadReportAudio(profile.id, tab, localDate())
+      const targetDate = tab === 'week' ? this.data.weekTargetDate : this.data.monthTargetDate
+      const filePath = await downloadReportAudio(profile.id, tab, targetDate)
       this.attachAndPlay(filePath)
     } catch (error) {
       const message = (error as Error).message || '语音服务暂时不可用'
