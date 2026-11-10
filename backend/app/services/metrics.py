@@ -88,8 +88,12 @@ def calculate_period_metrics(
     target_date: date,
 ) -> PeriodMetrics:
     start, calendar_end = period_bounds(period_type, target_date)
-    is_current_period = target_date == shanghai_today()
-    end = target_date if is_current_period else calendar_end
+    today = shanghai_today()
+    # Any date inside the current calendar week/month must represent the same
+    # partial period. API callers are not required to pass exactly today's
+    # date, and including future zero-value days would understate averages.
+    is_current_period = start <= today <= calendar_end
+    end = today if is_current_period else calendar_end
     previous_start, previous_calendar_end = previous_period_bounds(period_type, start)
     days = (end - start).days + 1
     previous_end = (

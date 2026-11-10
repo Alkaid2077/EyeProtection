@@ -155,6 +155,36 @@ def test_current_month_excludes_future_days_and_compares_equal_elapsed_days(clie
     assert body["period_over_period_change"] == 1.0
 
 
+def test_any_date_inside_current_period_still_excludes_future_days(client, auth, monkeypatch):
+    from app.services import metrics
+
+    today = date(2026, 11, 10)
+    monkeypatch.setattr(metrics, "shanghai_today", lambda: today)
+    headers = auth()
+    profile = _profile(client, headers)
+    _log(client, headers, profile["id"], today, 60)
+
+    weekly = client.get(
+        "/metrics/weekly",
+        headers=headers,
+        params={"profile_id": profile["id"], "date": "2026-11-09"},
+    ).json()
+    assert weekly["start_date"] == "2026-11-09"
+    assert weekly["end_date"] == today.isoformat()
+    assert weekly["days_in_period"] == 2
+    assert weekly["daily_average_minutes"] == 30
+
+    monthly = client.get(
+        "/metrics/monthly",
+        headers=headers,
+        params={"profile_id": profile["id"], "date": "2026-11-01"},
+    ).json()
+    assert monthly["start_date"] == "2026-11-01"
+    assert monthly["end_date"] == today.isoformat()
+    assert monthly["days_in_period"] == 10
+    assert monthly["daily_average_minutes"] == 6
+
+
 def test_report_profile_isolation_and_failed_llm_keeps_metrics(client, auth, monkeypatch):
     owner = auth("owner")
     other = auth("other")

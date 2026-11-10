@@ -1,19 +1,21 @@
 <view class="splash">
-  <image class="splash-bg" src="/assets/splash-intro.jpg" mode="aspectFit"></image>
+  <image class="splash-bg" src="/assets/splash-intro.jpg" mode="aspectFill"></image>
 
-  <!-- 素材已经包含产品介绍、孩子插画和背书；档案 chip 与按钮分列在顶部留白处。 -->
-  <view class="profile-chip" wx:if="{{profile}}">
-    <view class="profile-avatar">{{avatarText}}</view>
-    <view class="profile-info">
-      <view class="profile-name">{{profile.nickname}}</view>
-      <view class="profile-birth" wx:if="{{birthYearLabel}}">{{birthYearLabel}}</view>
-    </view>
-  </view>
-  <button wx:if="{{ready}}" class="start-btn" bindtap="start">开始使用</button>
-  <button wx:elif="{{initFailed}}" class="start-btn retry-btn" bindtap="prepare">重试初始化</button>
-  <button wx:else class="start-btn disabled-btn" disabled>准备中…</button>
+  <!-- 素材承载小孩插画与产品预览；“开始使用”按钮由代码浮层实现。 -->
+  <button wx:if="{{ready}}" class="start-btn" style="{{btnStyle}}" bindtap="start">开始使用</button>
+  <button wx:elif="{{initFailed}}" class="start-btn retry-btn" style="{{btnStyle}}" bindtap="prepare">重试初始化</button>
+  <button wx:else class="start-btn disabled-btn" style="{{btnStyle}}" disabled>准备中…</button>
+
   <view class="cover-status" wx:if="{{!ready || initFailed}}">
     <view class="boot-hint" wx:if="{{!ready && !initFailed}}">正在准备，请稍等…</view>
     <view class="boot-hint failed" wx:elif="{{initFailed}}">{{initError}} 可点击右上角按钮重试。</view>
+  </view>
+
+  <!-- 权威背书改为代码渲染，覆盖素材内旧的烘焙文案，保证逐字准确、高清不糊。 -->
+  <view class="endorsement-bar">
+    <view class="endorsement-pill">
+      <text class="endorsement-icon">☀</text>
+      <text class="endorsement-text">国家卫生健康委建议：儿童每天户外活动至少2小时</text>
+    </view>
   </view>
 </view>

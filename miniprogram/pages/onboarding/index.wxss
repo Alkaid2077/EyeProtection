@@ -1,17 +1,21 @@
 .splash { position: relative; width: 100%; height: 100vh; background: #fffdf8; overflow: hidden; }
 
-.splash-bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+/* aspectFill 让素材始终铺满屏幕，底部旧的烘焙背书条被下方代码背书栏可靠覆盖。 */
+.splash-bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; }
 
-.profile-chip { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 24rpx); left: 24rpx; display: flex; align-items: center; gap: 8rpx; width: 154rpx; height: 54rpx; padding: 4rpx 10rpx; background: rgba(255, 253, 248, .92); border: 1rpx solid #ece9e0; border-radius: 999rpx; box-sizing: border-box; }
-.profile-avatar { width: 38rpx; height: 38rpx; border-radius: 50%; background: #8fbf9f; color: #fff; font-size: 20rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.profile-info { flex: 1; min-width: 0; }
-.profile-name { color: #2d2a26; font-size: 20rpx; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.profile-birth { margin-top: 1rpx; color: #6f6f68; font-size: 16rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.start-btn { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 24rpx); right: 24rpx; width: 170rpx; height: 72rpx; margin: 0; display: flex; align-items: center; justify-content: center; background: #57a06e; color: #fff; font-size: 28rpx; font-weight: 600; border-radius: 999rpx; box-shadow: 0 4rpx 12rpx rgba(45, 93, 58, .16); }
+/* top/right 由 index.ts 依据微信胶囊真实像素动态绑定，不再用 rpx 猜测状态栏位置。 */
+.start-btn { position: absolute; z-index: 5; min-width: 88px; height: 48px; padding: 0 22px; margin: 0; display: flex; align-items: center; justify-content: center; background: #57a06e; color: #fff; font-size: 15px; font-weight: 600; line-height: 1; border-radius: 999px; box-shadow: 0 4rpx 12rpx rgba(45, 93, 58, .16); box-sizing: border-box; }
 .start-btn::after { border: 0; }
 .disabled-btn { opacity: .55; }
 .retry-btn { background: #52745c; }
-.cover-status { position: absolute; z-index: 2; left: 24rpx; right: 24rpx; bottom: calc(env(safe-area-inset-bottom) + 24rpx); padding: 18rpx 22rpx; border: 1rpx solid #ece9e0; border-radius: 16rpx; background: rgba(255, 253, 248, .95); box-sizing: border-box; }
+
+/* 初始化状态提示上移到背书栏之上，避免与背书栏重叠遮挡。 */
+.cover-status { position: absolute; z-index: 3; left: 24rpx; right: 24rpx; bottom: calc(env(safe-area-inset-bottom) + 132rpx); padding: 14rpx 22rpx; border: 1rpx solid #ece9e0; border-radius: 16rpx; background: rgba(255, 253, 248, .95); box-sizing: border-box; }
 .boot-hint { text-align: center; color: #8a8578; font-size: 24rpx; line-height: 1.45; }
 .boot-hint.failed { color: #8f5148; }
+
+/* 权威背书：代码渲染，逐字准确，覆盖素材内旧文案。 */
+.endorsement-bar { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; min-height: 104rpx; padding: 16rpx 24rpx calc(env(safe-area-inset-bottom) + 20rpx); background: linear-gradient(#fffdf800, #fffdf8 22%); box-sizing: border-box; display: flex; align-items: flex-end; }
+.endorsement-pill { display: flex; align-items: center; justify-content: center; gap: 10rpx; width: 100%; min-height: 60rpx; padding: 12rpx 20rpx; background: #eaf3ec; border-radius: 999rpx; box-sizing: border-box; }
+.endorsement-icon { color: #f4b942; font-size: 28rpx; line-height: 1; }
+.endorsement-text { color: #52745c; font-size: 26rpx; font-weight: 600; line-height: 1.3; }

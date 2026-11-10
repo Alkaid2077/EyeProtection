@@ -17,7 +17,8 @@
     "test:age": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/utils/age.ts && node miniprogram/utils/age.test.cjs",
     "test:profile-navigation": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/types/global.d.ts miniprogram/utils/profile-navigation.ts && node miniprogram/utils/profile-navigation.test.cjs",
     "test:location-capability": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/utils/location-capability.ts && node miniprogram/utils/location-capability.test.cjs",
-    "test:report-period": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/types/models.ts miniprogram/utils/report-period.ts && node miniprogram/utils/report-period.test.cjs"
+    "test:report-period": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/types/models.ts miniprogram/utils/report-period.ts && node miniprogram/utils/report-period.test.cjs",
+    "test:report-log-metrics": "tsc --target ES2020 --module commonjs --outDir .timer-test-build miniprogram/types/models.ts miniprogram/utils/report-log-metrics.ts && node miniprogram/utils/report-log-metrics.test.cjs"
   },
   "devDependencies": { "typescript": "5.9.2" }
 }

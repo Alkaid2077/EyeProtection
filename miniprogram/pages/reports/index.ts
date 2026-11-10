@@ -3,6 +3,7 @@ import type { OutdoorLog, PeriodReport, Profile, ReportPeriod } from '../../type
 import { localDate } from '../../utils/date'
 import { openProfileSwitcher } from '../../utils/profile-navigation'
 import { formatReportPeriodLabel, isCurrentReportPeriod, shiftReportTarget } from '../../utils/report-period'
+import { deduplicatedOutdoorMinutes, groupLogsByDate, mergeTimedIntervals } from '../../utils/report-log-metrics'
 
 type ReportTab = ReportPeriod
 
@@ -21,9 +22,7 @@ type HeatmapDay = { date: string; day: number; minutes: number; hours: string; l
 
 function buildHeatmap(logs: OutdoorLog[], year: number, month: number) {
   const byDate: Record<string, number> = {}
-  logs.forEach((log) => {
-    byDate[log.date] = (byDate[log.date] || 0) + (log.duration_minutes || 0)
-  })
+  Object.entries(groupLogsByDate(logs)).forEach(([date, dayLogs]) => { byDate[date] = deduplicatedOutdoorMinutes(dayLogs) })
   const firstDay = new Date(year, month - 1, 1)
   const daysInMonth = new Date(year, month, 0).getDate()
   // 周一作为一周第一列：周日=0 → 0，周一=1 → 1，… 周六=6 → 6
@@ -68,6 +67,7 @@ Page({
     weekTargetDate: localDate(),
     monthTargetDate: localDate(),
     periodLabel: '',
+    periodError: '',
     canGoNext: false,
     changingPeriod: false,
   },
@@ -78,7 +78,7 @@ Page({
   onUnload() { this.destroyAudio() },
 
   async load() {
-    this.setData({ loading: true, error: '' })
+    this.setData({ loading: true, error: '', periodError: '' })
     try {
       const profiles = await getProfiles()
       if (!profiles.length) {
@@ -112,7 +112,7 @@ Page({
     const profile = this.data.profile as Profile | null
     if (!profile) return
     const targetDate = tab === 'week' ? this.data.weekTargetDate : this.data.monthTargetDate
-    this.setData({ activeTab: tab, loading: true, error: '' })
+    this.setData({ activeTab: tab, loading: true, error: '', periodError: '' })
     try {
       await this.fetchReport(tab, profile.id, targetDate)
     } catch (error) {
@@ -186,10 +186,8 @@ Page({
       const rangeEndStr = currentPeriod && localDate() < endDate ? localDate() : endDate
 
       const byDate: Record<string, number> = {}
-      logs.forEach((log) => {
-        if (log.date >= startDate && log.date <= rangeEndStr) {
-          byDate[log.date] = (byDate[log.date] || 0) + (log.duration_minutes || 0)
-        }
+      Object.entries(groupLogsByDate(logs)).forEach(([date, dayLogs]) => {
+        if (date >= startDate && date <= rangeEndStr) byDate[date] = deduplicatedOutdoorMinutes(dayLogs)
       })
 
       const points: { date: string; minutes: number; future: boolean }[] = []
@@ -209,7 +207,9 @@ Page({
 
   async changePeriod(event: any) {
     if (this.data.changingPeriod) return
-    const direction = Number(event.currentTarget.dataset.direction) as -1 | 1
+    const rawDirection = Number(event.currentTarget.dataset.direction)
+    if (rawDirection !== -1 && rawDirection !== 1) return
+    const direction = rawDirection as -1 | 1
     if (direction === 1 && !this.data.canGoNext) return
     const profile = this.data.profile as Profile | null
     if (!profile) return
@@ -218,12 +218,12 @@ Page({
     const previousTarget = this.data[key]
     const nextTarget = shiftReportTarget(tab, previousTarget, direction, localDate())
     this.destroyAudio()
-    this.setData({ changingPeriod: true, error: '', [key]: nextTarget })
+    this.setData({ changingPeriod: true, error: '', periodError: '', [key]: nextTarget })
     try {
       await this.fetchReport(tab, profile.id, nextTarget)
     } catch (error) {
       this.setData({ [key]: previousTarget })
-      wx.showToast({ title: (error as Error).message || '该周期读取失败，请重试', icon: 'none' })
+      this.setData({ periodError: (error as Error).message || '该周期读取失败，请重试' })
     } finally {
       this.setData({ changingPeriod: false })
     }
@@ -235,26 +235,18 @@ Page({
     const startDate = `${year}-${monthStr}-01`
     const endDate = `${year}-${monthStr}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`
 
-    logs.forEach((log) => {
-      if (log.date < startDate || log.date > endDate) return
-      if (!log.start_time || !log.end_time) return
-
-      const [startH, startM] = log.start_time.split(':').map(Number)
-      const [endH, endM] = log.end_time.split(':').map(Number)
-      const startMinutes = startH * 60 + startM
-      const endMinutes = endH * 60 + endM
-      if (endMinutes <= startMinutes) return
-      const total = log.duration_minutes || (endMinutes - startMinutes)
-      const span = endMinutes - startMinutes
-
-      // 按真实起止时刻与每个整点小时(06:00–23:00)的重叠比例分摊时长,
-      // 旧实现把整段时长均匀摊到 17 个抽象槽位, 与实际时段几乎无关, 柱状图基本为空
-      for (let i = 0; i < 17; i++) {
-        const slotStart = 6 * 60 + i * 60
-        const slotEnd = slotStart + 60
-        const overlap = Math.max(0, Math.min(endMinutes, slotEnd) - Math.max(startMinutes, slotStart))
-        if (overlap > 0) buckets[i] += (overlap / span) * total
-      }
+    Object.entries(groupLogsByDate(logs)).forEach(([date, dayLogs]) => {
+      if (date < startDate || date > endDate) return
+      // 与统计卡共用同日区间并集，重叠的手动/计时/定位/计划记录只画一次。
+      mergeTimedIntervals(dayLogs).forEach(([startMinutes, endMinutes]) => {
+        const span = endMinutes - startMinutes
+        for (let i = 0; i < 17; i++) {
+          const slotStart = 6 * 60 + i * 60
+          const slotEnd = slotStart + 60
+          const overlap = Math.max(0, Math.min(endMinutes, slotEnd) - Math.max(startMinutes, slotStart))
+          if (overlap > 0) buckets[i] += overlap
+        }
+      })
     })
 
     const totalMinutes = buckets.reduce((sum, value) => sum + value, 0)

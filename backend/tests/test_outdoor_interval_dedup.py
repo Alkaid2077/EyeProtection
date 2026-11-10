@@ -2,7 +2,6 @@ from datetime import date, time
 
 from app.repositories.outdoor import deduplicated_outdoor_minutes
 
-
 TARGET_DATE = date(2026, 10, 26)
 
 
