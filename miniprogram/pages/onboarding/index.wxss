@@ -6,14 +6,6 @@
 /* top/right 由 index.ts 依据微信胶囊真实像素动态绑定，不再用 rpx 猜测状态栏位置。 */
 .start-btn { position: absolute; z-index: 5; min-width: 88px; height: 48px; padding: 0 22px; margin: 0; display: flex; align-items: center; justify-content: center; background: #57a06e; color: #fff; font-size: 15px; font-weight: 600; line-height: 1; border-radius: 999px; box-shadow: 0 4rpx 12rpx rgba(45, 93, 58, .16); box-sizing: border-box; }
 .start-btn::after { border: 0; }
-.disabled-btn { opacity: .55; }
-.retry-btn { background: #52745c; }
-
-/* 初始化状态提示上移到背书栏之上，避免与背书栏重叠遮挡。 */
-.cover-status { position: absolute; z-index: 3; left: 24rpx; right: 24rpx; bottom: calc(env(safe-area-inset-bottom) + 132rpx); padding: 14rpx 22rpx; border: 1rpx solid #ece9e0; border-radius: 16rpx; background: rgba(255, 253, 248, .95); box-sizing: border-box; }
-.boot-hint { text-align: center; color: #8a8578; font-size: 24rpx; line-height: 1.45; }
-.boot-hint.failed { color: #8f5148; }
-
 /* 权威背书：代码渲染，逐字准确，覆盖素材内旧文案。 */
 .endorsement-bar { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; min-height: 104rpx; padding: 16rpx 24rpx calc(env(safe-area-inset-bottom) + 20rpx); background: linear-gradient(#fffdf800, #fffdf8 22%); box-sizing: border-box; display: flex; align-items: flex-end; }
 .endorsement-pill { display: flex; align-items: center; justify-content: center; gap: 10rpx; width: 100%; min-height: 60rpx; padding: 12rpx 20rpx; background: #eaf3ec; border-radius: 999rpx; box-sizing: border-box; }

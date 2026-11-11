@@ -2,14 +2,7 @@
   <image class="splash-bg" src="/assets/splash-intro.jpg" mode="aspectFill"></image>
 
   <!-- 素材承载小孩插画与产品预览；“开始使用”按钮由代码浮层实现。 -->
-  <button wx:if="{{ready}}" class="start-btn" style="{{btnStyle}}" bindtap="start">开始使用</button>
-  <button wx:elif="{{initFailed}}" class="start-btn retry-btn" style="{{btnStyle}}" bindtap="prepare">重试初始化</button>
-  <button wx:else class="start-btn disabled-btn" style="{{btnStyle}}" disabled>准备中…</button>
-
-  <view class="cover-status" wx:if="{{!ready || initFailed}}">
-    <view class="boot-hint" wx:if="{{!ready && !initFailed}}">正在准备，请稍等…</view>
-    <view class="boot-hint failed" wx:elif="{{initFailed}}">{{initError}} 可点击右上角按钮重试。</view>
-  </view>
+  <button class="start-btn" style="{{btnStyle}}" bindtap="start">开始使用</button>
 
   <!-- 权威背书改为代码渲染，覆盖素材内旧的烘焙文案，保证逐字准确、高清不糊。 -->
   <view class="endorsement-bar">

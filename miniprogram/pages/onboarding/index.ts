@@ -26,9 +26,8 @@ function readWindowInfo(): WindowInfo {
 
 Page({
   data: {
-    ready: false,
-    initFailed: false,
-    initError: '',
+    // 开屏是产品介绍，不得被网络、鉴权或云托管冷启动阻塞。
+    ready: true,
     replayMode: false,
     // 按钮真实像素定位（不能用 rpx 猜状态栏/胶囊），初始化即算好，保证首屏可点。
     actionTop: 0,
@@ -42,14 +41,12 @@ Page({
   onLoad(options: any) {
     this.computeLayout()
     this.replayMode = options?.replay === '1'
-    // replay 是纯展示动作：立即放行按钮，不依赖网络初始化。
-    this.setData({ replayMode: this.replayMode, ready: this.replayMode })
+    this.setData({ replayMode: this.replayMode })
     if (!this.replayMode) void this.prepare()
   },
   onReady() {
     // 某些机型 onLoad 阶段胶囊 rect 尚未就绪，这里再兜底计算一次。
     if (!this.data.actionReady) this.computeLayout()
-    if (!this.data.ready) void this.prepare()
   },
 
   computeLayout() {
@@ -84,17 +81,14 @@ Page({
   },
 
   async prepare() {
-    if (this.preparing || this.data.ready) return
+    if (this.preparing) return
     this.preparing = true
-    this.setData({ initFailed: false, initError: '' })
     try {
-      // 后台初始化: 鉴权 + 数据库探活，完成前不放行主按钮。
+      // 仅后台预热。失败由各业务页按需重试，不能锁死开屏入口。
       await ensureAuth()
       await warmup()
-      this.setData({ ready: true })
     } catch (error) {
       console.error('onboarding prepare failed', error)
-      this.setData({ ready: false, initFailed: true, initError: '首次准备没有完成，请检查网络后重试。' })
     } finally {
       this.preparing = false
     }
@@ -104,10 +98,6 @@ Page({
     // replay 模式无需等待初始化即可返回记录页。
     if (this.replayMode) {
       wx.navigateBack({ delta: 1, fail: () => wx.switchTab({ url: '/pages/record/index' }) })
-      return
-    }
-    if (!this.data.ready) {
-      wx.showToast({ title: this.data.initError || '正在准备，请稍等', icon: 'none' })
       return
     }
     // Keep the first-entry gate one-time per day.
