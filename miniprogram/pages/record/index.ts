@@ -8,6 +8,7 @@ import { clearWeatherRecommendationCache } from '../../utils/weather-recommendat
 import { createSpeechRecorder } from '../../utils/speech-plugin'
 import { applyLocationFailure, applySessionSample, clearOutdoorSession, readOutdoorSession, writeOutdoorSession } from '../../utils/outdoor-session'
 import { classifyLocationUpdateFailure, type LocationCapabilityFailure } from '../../utils/location-capability'
+import { maybeShowServiceNotice } from '../../utils/service-notice'
 
 type WeatherIcon = '' | 'sunny' | 'cloudy' | 'rainy' | 'snowy' | 'stormy' | 'foggy'
 
@@ -68,7 +69,7 @@ Page({
       }
     })
   },
-  onShow() { this.pageVisible = true; this.loadAutoOutdoorState(); void this.load() },
+  onShow() { this.pageVisible = true; maybeShowServiceNotice(); this.loadAutoOutdoorState(); void this.load() },
   onHide() { this.pageVisible = false; this.stopLocationStream(); this.cancelRecording() },
   onUnload() { this.pageVisible = false; this.stopLocationStream(); this.cancelRecording() },
   clearStopTimer() {
