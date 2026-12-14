@@ -1,4 +1,48 @@
-# 户眼侠
+# 户眼侠 (HuYanXia) — Open-Source Public-Welfare Mini-Program for Children's Eye Protection
+
+> **Mission**: Helping families protect children's vision through accessible, science-backed daily outdoor activity tracking—built as a free, non-commercial, open-source public-welfare tool.
+
+## Why This Project Exists
+
+Childhood myopia has become a severe public health challenge in China, with myopia rates rising rapidly among school-age children. Clinical and epidemiological research consistently shows that **adequate daily outdoor time** is one of the simplest, safest, and most effective ways to prevent and slow the onset of myopia in children.
+
+However, in day-to-day life, parents often lack a lightweight, trustworthy tool to track outdoor time, pick suitable weather windows, and keep children motivated—without exposing their children's privacy or being bombarded by commercial ads.
+
+**HuYanXia (户眼侠)** was created to bridge that gap:
+- **Public-Welfare & Free**: Built and maintained as an open-source, non-profit initiative for families, with no ads and no paywalls.
+- **Child-Privacy First**: Weekly and monthly progress share cards intentionally strip out children's nicknames, locations, and clinical vision data.
+- **Medical Safety Guardrails**: Unverified eye-exercise animations or medical advice are strictly gated (`ready=false`) and never dynamically hallucinated by LLMs.
+
+## Real-World Impact & Production Status
+
+- **Live Deployment**: Actively running in production on WeChat CloudRun.
+- **Community Adoption**: Currently serving **73+ cumulative users** (families & children) as of December 13, 2026, with steady organic growth and ongoing active maintenance.
+
+<p align="left">
+  <img src="doc/assets/user-stats-2026-12-13.png" alt="WeChat Mini-Program Active Users Overview (73 cumulative users)" width="320" />
+</p>
+
+## Key Features
+
+- **Child Profiles & Privacy-Safe Sharing**: Multi-child profiles and anonymized weekly/monthly check-in share cards.
+- **Outdoor Activity Tracking**: Manual logging, live timer sessions, and child-friendly voice handoff/logging (ASR + LLM).
+- **Weather-Aware Recommendations**: Suggests optimal outdoor time windows based on real-time local weather.
+- **Reports & Vision Trends**: Weekly/monthly reports, historical period browsing, monthly check-in leaderboard, and TTS audio report summaries.
+
+## Tech Stack
+
+- **Frontend**: WeChat Mini-Program (TypeScript, WXML/WXSS)
+- **Backend**: Python, FastAPI, SQLAlchemy, Alembic
+- **Database**: SQLite (local dev) / PostgreSQL or CloudBase MySQL (production)
+- **Deployment**: Docker & WeChat CloudRun (`wx.cloud.callContainer`)
+
+## License
+
+This project is open-sourced under the [MIT License](LICENSE).
+
+---
+
+## 中文说明（项目基线与开发指南）
 
 当前已完成 Roadmap M1–M10 的代码基线：儿童档案、手动/计时/语音户外记录、天气时段建议、周月报告、视力趋势、眼保健操安全占位与计划、月度打卡榜、儿童语音交接、报告 TTS 接口，以及上线前的稳定性和隐私保护。
 
