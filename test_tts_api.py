@@ -1,6 +1,6 @@
 """Test SiliconFlow TTS API to verify configuration."""
 import asyncio
-import base64
+import os
 from pathlib import Path
 
 import httpx
@@ -8,7 +8,9 @@ import httpx
 
 async def test_siliconflow_tts():
     """Test TTS with SiliconFlow API."""
-    api_key = "sk-btoiwmhyrtpltxmbnvcapktysiipxswfwrtvdtdsztykwgwv"
+    api_key = os.environ.get("AI_API_KEY", "")
+    if not api_key:
+        raise RuntimeError("AI_API_KEY environment variable is required")
     base_url = "https://api.siliconflow.cn/v1"
     model = "FunAudioLLM/CosyVoice2-0.5B"
     voice = "FunAudioLLM/CosyVoice2-0.5B:alex"
